@@ -28,8 +28,9 @@ function knownBox(){
  k.label.hidden=true;k.box.append(k.label,k.said,k.list,k.by);return k.box
 }
 async function loadKnown(){
- const current=session,k=seekin.known;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
- if(current!==session||seekin.known!==k)return
+ const current=session,k=seekin.known,mine=k.asks=(k.asks||0)+1;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
+ // What a later reading already showed is newer.
+ if(current!==session||seekin.known!==k||mine!==k.asks)return
  const old=k.data,waits=!k.getting&&(k.lost||old?.getting),again=()=>{if(jobs.view==='settings'&&jobs.part==='employers')k.poll=setTimeout(loadKnown,5000)}
  if(!d){
   if(old){if(waits)again();return}
@@ -76,9 +77,17 @@ async function loadPlaces(){
 // What Atlas holds now. Changes can be taken back one after another, the newest first, while nothing was changed elsewhere.
 function placeHeld(d){if(d.revision!==seekin.rev)seekin.backs=[];seekin.rev=d.revision;seekin.data=d;drawPlaces()}
 const WORKDAY_CHECKS='Workday checks for automated visitors, so Atlas leaves it alone'
-const placeWent=e=>!e.readable?'Atlas cannot read this site yet':!e.on?'Paused':!e.last?'Not read yet':e.last.later&&!e.last.at?'Not asked yet: '+flat(e.last.later):placeRead(e)+(e.last.at?', asked '+bankWhen(e.last.at):'')
+// Behind Workday's check nothing is read, so what was read before is said with its day and not as if it still were so.
+const placeShut=e=>e.on&&e.last?.later===WORKDAY_CHECKS
+const placeWent=e=>!e.readable?'Atlas cannot read this site yet':!e.on?'Paused':placeShut(e)?'Not read: '+WORKDAY_CHECKS+(e.last.at&&e.last.ok?'. Last read '+bankWhen(e.last.at):''):!e.last?'Not read yet':e.last.later&&!e.last.at?'Not asked yet: '+flat(e.last.later):placeRead(e)+(e.last.at?', asked '+bankWhen(e.last.at):'')
 const placeRead=e=>e.last.ok==null?'Read, but another employer has the same name, so not known how it went':!e.last.ok?'Not read last time: '+flat(e.last.why):many(e.last.found??0,'posting')+' listed'+(e.last.why?', only partly read: '+flat(e.last.why):'')
-const placeBad=e=>!e.readable||e.on&&e.last?.ok===false
+const placeBad=e=>!e.readable||placeShut(e)||e.on&&e.last?.ok===false
+// Adzuna, a job search service, is asked about the Workday employers (JOB-28).
+function serviceSays(v){
+ if(!v.on)return 'Atlas can ask Adzuna, a free job search service, about them. That needs a key of your own. HOST.md says how.'
+ const all=Object.entries(v.seen),none=all.filter(([,n])=>!n).map(([name])=>flat(name)).sort(),lost=v.last?.ok===false?' Not read last time: '+flat(v.last.why)+'.':''
+ return (all.length?'Adzuna is asked about them once a day, and had postings of '+(all.length-none.length)+' of '+many(all.length,'employer')+' on '+bankWhen(v.at)+'.'+(none.length?' None of '+none.join(', ')+'.':''):'Adzuna is asked about them from the next fetch on.')+lost
+}
 const searchName=s=>flat(s.term)+', '+(s.remote?'remote':s.location?'within '+many(s.distance,'mile')+' of '+flat(s.location):'anywhere')
 function drawPlaces(){
  const d=seekin.data,q=seekin.parts,held=seekin.box.contains(document.activeElement)&&document.activeElement,key=held&&held.key,open=!!q.employers.querySelector('details')?.open
@@ -87,7 +96,7 @@ function drawPlaces(){
  q.state.replaceChildren(el('p','Atlas reads these from the next fetch on. After a change that fetch looks at every posting again, so it takes longer.'+(d.at?' Last fetched '+bankWhen(d.at)+'.':'')),...(d.fetching?[]:[el('p','Fetching is switched off on the PC, so nothing here is read. HOST.md says how to switch it on.')]))
  const list=d.employers.map((e,n)=>({...e,n})).sort((a,b)=>a.name.localeCompare(b.name)),bad=list.filter(placeBad),good=list.filter(e=>!placeBad(e)),paused=good.filter(e=>!e.on).length
  const all=el('details',''),s=el('summary',many(good.length,'employer')+(bad.length?' without trouble':'')+(paused?', '+paused+' paused':''));s.key='all employers';all.open=open||good.length<=12;all.append(s,...good.map(placeRow))
- q.employers.className='day-card';q.employers.replaceChildren(el('h4','Employers, '+list.length),...(list.length?[]:[el('p','None yet. Add one by the link of its jobs page.')]),...(bad.length?[el('p',bad.length===1?'One was not read:':bad.length+' were not read:'),...bad.map(placeRow)]:[]),...(good.length?[all]:[]),...(list.some(e=>e.site==='Workday')?[el('p',list.some(e=>e.last?.why===WORKDAY_CHECKS||e.last?.later===WORKDAY_CHECKS)?'Workday checks for automated visitors. Atlas does not try to get past that, so it leaves Workday alone and looks once a month whether the check is gone.':'Workday asks to be read slowly, so its employers are asked about once a day, some in each fetch, and postings there are looked at again when their turn comes.')]:[]),...(list.length?[el('p','A paused employer is not read. What was found there stays under All jobs as it was last seen.')]:[]))
+ q.employers.className='day-card';q.employers.replaceChildren(el('h4','Employers, '+list.length),...(list.length?[]:[el('p','None yet. Add one by the link of its jobs page.')]),...(bad.length?[el('p',bad.length===1?'One was not read:':bad.length+' were not read:'),...bad.map(placeRow)]:[]),...(good.length?[all]:[]),...(list.some(e=>e.site==='Workday')?[el('p',list.some(e=>e.last?.why===WORKDAY_CHECKS||e.last?.later===WORKDAY_CHECKS)?'Workday checks for automated visitors. Atlas does not try to get past that, so it leaves Workday alone and looks once a month whether the check is gone.':'Workday asks to be read slowly, so its employers are asked about once a day, some in each fetch, and postings there are looked at again when their turn comes.')]:[]),...(list.some(e=>e.site==='Workday')&&d.service?[el('p',serviceSays(d.service))]:[]),...(list.length?[el('p','A paused employer is not read. What was found there stays under All jobs as it was last seen.')]:[]))
  const chips=(kind,rows,name)=>{const c=el('div','');c.className='chips';c.append(...rows.map((r,n)=>{const b=jobButton(name(r),e=>placeOnce(e)&&changePlace({do:'take',kind,n},'Taken away: '+name(r)+'.',{do:'back',kind,n,entry:r.entry}),'take '+kind+' '+n),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+name(r);return b}));return c}
  const sites=k=>{const a=d.asked[k];return a?k+': '+(a.ok?a.found==null?flat(a.why):many(a.found,'posting')+' found last time'+(a.why?', only partly read: '+flat(a.why):''):'not read last time: '+flat(a.why)):''},went=['LinkedIn','Indeed'].map(sites).filter(Boolean)
  q.searches.replaceChildren(el('p',d.asking&&d.fetching?'Each search is asked about once a day.':'Switched off on the PC, so these are not asked yet. HOST.md says how to switch it on.'),chips('searches',d.searches,searchName),...(went.length?[el('p',went.join('. ')+'.')]:[]))

@@ -39,6 +39,7 @@ def posting_data(text):
         if "application/ld+json" not in head: continue
         try: found = json.loads(body,strict=False)
         except ValueError: continue
+        if isinstance(found,dict) and isinstance(found.get("@graph"),list): found = found["@graph"]
         for x in found if isinstance(found,list) else [found]:
             if isinstance(x,dict) and x.get("@type")=="JobPosting": return x
     raise ValueError

@@ -1,5 +1,5 @@
 """Shared setup for browser checks: a temporary Atlas on loopback and one signed-in page."""
-import os, time
+import json, os, time, urllib.error, urllib.request
 from contextlib import contextmanager
 from playwright.sync_api import sync_playwright
 from acceptance import serve
@@ -67,8 +67,18 @@ def caught(page,requests,many):
     """How many requests a route has caught, once there are that many. Playwright hands them over only while it is asked something."""
     return comes(lambda:(page.evaluate("1"),len(requests))[1],many)
 
-def sign_in(page,url,token=TOKEN,to="Status"):
-    """Signed in, with one section open. Atlas itself opens on Today (to=None)."""
+def read_news(url,token):
+    """Close what is new (NEWS-01), so that a check sees the screen as it is every other day."""
+    def post(path,**body):
+        ask = urllib.request.Request(url+"/v1/whats-new/"+path,json.dumps(dict(body,request_id=f"news-{time.time_ns()}")).encode(),{"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+        with urllib.request.urlopen(ask,timeout=PATIENCE) as r: return json.load(r)
+    try:
+        if entries := post("look")["entries"]: post("close",upto=entries[0]["id"])
+    except urllib.error.HTTPError as e:
+        if e.code not in (401,403): raise     # a sign-in that is not the owner's is shown nothing
+def sign_in(page,url,token=TOKEN,to="Status",news=False):
+    """Signed in, with one section open. Atlas itself opens on Today (to=None). What is new is closed, unless the check is about it."""
+    if not news and url.startswith("http://127.0.0.1"): read_news(url,token)
     page.set_default_timeout(PATIENCE*1000); page.goto(url)
     page.fill("#token",token); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for()
     if to: tab(page,to).click()

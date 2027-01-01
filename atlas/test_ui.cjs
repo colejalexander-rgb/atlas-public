@@ -5,6 +5,7 @@ assert.doesNotMatch(html,/\son[a-z]+=/i,'Inline handlers would need a weaker con
 function node(){return {style:{},children:[],focus(){},setAttribute(k,v){this[k]=v},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}}}
 const nodes={}, $=id=>nodes[id]??=node()
 const data={overview:{identity:{name:'owner',scopes:['read','task','memory','home','worker','owner']},usage:[{provider:'script',passed:1,attempts:1}],tasks:[],attempts:[],accepted:0,device:{state:'unknown'},memory:[]},
+ 'whats-new/look':{entries:[]},
  samples:{shifts:4,replay_added:0,bank_entries:0,totals:{spendableCents:9271,preTaxCents:13037,reserveCents:3766},job:{outcome:'passed',evidence:'test'}}}
 const asked=[]
 let tick
@@ -226,7 +227,7 @@ async function test(){
  data.overview.identity=owner
  await $('#connect').onclick()
  // GIG-03: the offer check reads what is typed on the page and asks Atlas, which knows the saved goal and costs.
- vm.runInNewContext(require('node:fs').readFileSync('../gigcheck/core.js','utf8'),ctx)
+ vm.runInNewContext(require('node:fs').readFileSync('../apps/gigcheck/core.js','utf8'),ctx)
  const deep=n=>typeof n==='string'?[]:[n,...(n.children||[]).flatMap(deep)]
  const offer=vm.runInNewContext('offerForm()',ctx),[form,answer]=offer.children,inputs=deep(form).filter(n=>n.className==='field')
  assert.deepEqual(inputs.map(n=>n.said),['Pay offered','Miles to drop off','Miles back','Total minutes with waiting','Tolls','Bonus','Trips done','Trips needed','Chance if taken','Chance if skipped'])
@@ -398,8 +399,8 @@ async function localReportCheck(){
 }
 // FIN-04: what Apps > Finance says about bills, the budget and how long the cash lasts. Every record is made up, and so is the time.
 function finPlanChecks(){
- for(const f of ['figures','plan'])vm.runInNewContext(require('node:fs').readFileSync('../finance/'+f+'.js','utf8'),ctx)
- const owner=JSON.parse(require('node:fs').readFileSync('../finance/owner.sample.json','utf8')),lender=owner.words.lenders[0]
+ for(const f of ['figures','plan'])vm.runInNewContext(require('node:fs').readFileSync('../apps/finance/'+f+'.js','utf8'),ctx)
+ const owner=JSON.parse(require('node:fs').readFileSync('../apps/finance/owner.sample.json','utf8')),lender=owner.words.lenders[0]
  const row=(id,amount,description,date)=>[id,{id,accountId:'a',amount,date,description,counterparty:description,category:'uncategorized',status:'posted'}]
  const rows=['06','07','08','09','10','11','12'].flatMap(m=>[row('r'+m,'300.00','Paper room','2026-'+m+'-05'),...['01','09','16','23',m==='12'?'29':'30'].map(d=>row('s'+m+d,'1.00','Paper shop','2026-'+m+'-'+d))])
  rows.push(row('g','64.20',owner.words.categories.groceries[0],'2026-12-28'),row('d','23.50',owner.words.categories.dining[0],'2026-12-29'))
@@ -462,7 +463,7 @@ function finPlanChecks(){
 }
 // BURBLE-03: which drop zones are listed, in what order and in what words. The weather is made up and nothing is asked.
 function burbleChecks(){
- vm.runInNewContext(require('node:fs').readFileSync('../burble/weather.js','utf8'),ctx)
+ vm.runInNewContext(require('node:fs').readFileSync('../apps/burble/weather.js','utf8'),ctx)
  const now=Date.UTC(2030,5,10,15),day='2030-06-11',plain=x=>JSON.parse(JSON.stringify(x)),run=(code,given)=>plain(vm.runInNewContext(code,Object.assign(ctx,{given})))   // one name, so that nothing of the page stands in its way
  const hours=Array.from({length:96},(_,n)=>new Date(Date.UTC(2030,5,9,n)).toISOString().slice(0,16)),units={time:'iso8601',cloud_cover_low:'%',cloud_cover_mid:'%',cloud_cover_high:'%',precipitation_probability:'%',precipitation:'mm',wind_speed_10m:'kn',wind_gusts_10m:'kn',visibility:'m'}
  const forecast=(p,change={})=>({latitude:p.lat,longitude:p.lon,utc_offset_seconds:-7200,hourly_units:units,hourly:{time:hours,...Object.fromEntries(Object.entries({cloud_cover_low:5,cloud_cover_mid:5,cloud_cover_high:0,precipitation_probability:5,precipitation:0,wind_speed_10m:6,wind_gusts_10m:8,visibility:16000,...change}).map(([k,v])=>[k,hours.map(()=>v)]))}})

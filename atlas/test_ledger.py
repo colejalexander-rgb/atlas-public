@@ -1,4 +1,4 @@
-"""FIN-01: the older finance app's records are kept exactly. Everything here is made up. finance/older-records.json was
+"""FIN-01: the older finance app's records are kept exactly. Everything here is made up. apps/finance/older-records.json was
 written by that app's own code on made-up input."""
 import copy, json, os, shutil, sqlite3, subprocess, tempfile, unittest
 from pathlib import Path
@@ -7,7 +7,7 @@ from api_case import ApiCase, lasting
 import app, ledger, recovery
 import ledger_shape as shape
 
-FILE = Path(__file__).parent.parent/"finance/older-records.json"
+FILE = Path(__file__).parent.parent/"apps/finance/older-records.json"
 RAW = json.loads(FILE.read_text(encoding="utf-8")) if FILE.is_file() else None
 OLDER = RAW and shape.leave_out(RAW)[0]      # as the import sends it
 ANALYSIS = os.environ.get("ATLAS_OLDER_ANALYSIS")   # read here, because a test starts without Atlas settings
@@ -140,7 +140,7 @@ class Saved(unittest.TestCase):
     def test_same(self):
         for a,b,is_ in ((1,1,True),(1,1.0,False),(1,True,False),("1",1,False),("a","a",True),(0.0,-0.0,False),(None,None,True),(dict(a=1,b=2),dict(b=2,a=1),True),([1],[1.0],False),(10**30,10**30,True)): self.assertIs(is_,shape.same(a,b),(a,b))
 
-@unittest.skipUnless(OLDER,"needs finance/older-records.json, which the image leaves out")
+@unittest.skipUnless(OLDER,"needs apps/finance/older-records.json, which the image leaves out")
 class Kept(ApiCase):
     def bring(self,files=OLDER,**more): return self.ok("owner","ledger/import",records=shape.write(files),**more)
     def back(self): return json.loads(self.get("owner","ledger/records")["records"])

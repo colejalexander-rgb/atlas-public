@@ -1,10 +1,11 @@
-<!-- Last edited 31 December 2026 -->
+<!-- Last edited 1 January 2027 -->
 **Phone summary** — What can the owner do now? What remains blocked or needs a decision?
 
 ## User outcome and scope
-Say whether this change is **small or large** by [the rule](../DEVELOPMENT.md#small-changes-and-large-ones), and for a small one why in one line. Include the request source, the outcome and what is left out. For a large change add the baseline spec ID and revision, or quote the owner's agreement that stands in for it, and the affected packages and ordered dependencies.
+If the owner can see the change, add a file to atlas/whats-new/ (NEWS-01).
+Say whether this change is **small or large** by [the rule](../docs/ai/DEVELOPMENT.md#small-changes-and-large-ones), and for a small one why in one line. Include the request source, the outcome and what is left out. For a large change add the baseline spec ID and revision, or quote the owner's agreement that stands in for it, and the affected packages and ordered dependencies.
 
-**Reuse** — For new capabilities, name the existing or open-source candidate, the choice and any gap. [Guidance](../DEVELOPMENT.md#reuse-before-building)
+**Reuse** — For new capabilities, name the existing or open-source candidate, the choice and any gap. [Guidance](../docs/ai/DEVELOPMENT.md#reuse-before-building)
 
 ## Acceptance evidence
 Give the tested SHA and environment once. List each command or check, the expected result and the actual result. For a large change cover each applicable SPEC.md outcome. Link reusable evidence and summarize failures. Distinguish simulations from live passes. Say what was skipped.

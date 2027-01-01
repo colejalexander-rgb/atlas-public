@@ -2,7 +2,7 @@
 const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div','')
 settingsBox.id='settings'
 // What opens the Settings tab of an app. An app that is not drawn yet draws it once its records are there.
-const APPSET={'Job Search':()=>{if(hunt.shown)openJobSettings();else{jobs.part='';jobs.view='settings'}},'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
+const APPSET={'Job Search':()=>{if(hunt.shown)openJobSettings();else{jobs.part='';jobs.view='settings'}},'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},Food:()=>{eat.view='Settings';if(eat.shown)goFood('Settings')},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
 function goAppSettings(name){APPSET[name]?.();leadTo(name,()=>{APPSET[name]?.();return [...document.querySelectorAll('.apptabs [aria-current=true]')].find(n=>n.getClientRects().length)})}
 // Stands first under an app's Settings tab.
 function atlasSettingsLink(name,line='These are only for '+name+'. Devices, alerts and the look are Atlas’s own.'){
@@ -11,7 +11,7 @@ function atlasSettingsLink(name,line='These are only for '+name+'. Devices, aler
 }
 function setCard(title,...nodes){const box=el('div','');box.className='host';box.append(el('h3',title),...nodes);return box}
 function setRow(name,line,text,run,label){const b=el('button',text),box=el('div',''),words=el('div','');b.type='button';if(label)b.ariaLabel=label;b.onclick=run;box.className='row set-row';words.append(el('b',name),...(line?[el('small',line)]:[]));box.append(words,b);return box}
-const APPLINE={'Job Search':'Limits, employers, search words and places','GigCheck':'Goals and driving costs','Finance':'Bank connection, limits, income and travel','Burble':'Home position and drop zones','Income experiments':'Usual costs and what auctions to look for'}
+const APPLINE={'Job Search':'Limits, employers, search words and places','GigCheck':'Goals and driving costs','Finance':'Bank connection, limits, income and travel','Burble':'Home position and drop zones',Food:'Names on receipts and hidden recipes','Income experiments':'Usual costs and what auctions to look for'}
 // Settings that work on what a section shows are set there, beside what they change.
 const ELSEWHERE=[['Automatic updates','Development','Whether Atlas installs new versions by itself'],['Backups and computers','Status','When the last copy was made and what reports'],['Agents and their limits','Agents','Who may start, with what and how much'],['Work, quiet hours and providers','Work','When agents may work and which AI is on'],['Subscriptions and allowance','Usage','Readings of what is left']]
 function lookSet(){
@@ -24,7 +24,7 @@ function drawSettings(){
  if(!overview?.identity.scopes.includes('owner'))return
  if(!settingsBox.children.length){
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split'
-  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
+  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('What’s new',newsPast),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
   setPeople.className='host';setPeople.replaceChildren(el('h3','Who can sign in'),...signInsView(),devicesBox)
  }
  const apps=(overview.apps||[]).join(),places=tabs.join()

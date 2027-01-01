@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from api_case import ApiCase
 import burble_weather as weather
 
-BURBLE = Path(__file__).parent.parent/"burble"
+BURBLE = Path(__file__).parent.parent/"apps/burble"
 REAL = dict(weather.HOSTS)
 DAY = "2026-12-28"          # the test clock starts at 12:00 UTC, which is 10:00 at 30 degrees west
 HOME = (12.3456,-30.9876)

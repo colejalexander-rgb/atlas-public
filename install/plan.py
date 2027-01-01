@@ -85,8 +85,8 @@ def plan(facts):
     b = table(f.get("backup")); hours = b.get("newest_copy_hours")
     if b.get("status")!="present": add("backup_folder","blocked" if b.get("status") in ("missing","not_given") else "unknown",
         {"missing":"The backup folder is missing or its drive is not connected.","not_given":"No backup folder was named."}.get(b.get("status"),"The backup folder could not be read."),
-        "Connect the drive, or make an empty folder on a healthy internal drive that is not E:, then add -BackupFolder. linux/SETUP.md step 12 shares it later." if b.get("status") in ("missing","not_given")
-        else "Once linux/SETUP.md step 12 has locked it, only an administrator can read it. Run the plan in an administrator window.")
+        "Connect the drive, or make an empty folder on a healthy internal drive that is not E:, then add -BackupFolder. docs/ai/setup/SETUP.md step 12 shares it later." if b.get("status") in ("missing","not_given")
+        else "Once docs/ai/setup/SETUP.md step 12 has locked it, only an administrator can read it. Run the plan in an administrator window.")
     elif str(b.get("drive")).upper()=="E" and said!="Checked": add("backup_folder","blocked","The backup folder is on E:, whose health is not settled.","Choose another internal drive.")
     elif str(b.get("drive")).upper() not in disks: add("backup_folder","unknown","The backup folder is there, but not which internal drive it is on.","Give its full path with the drive letter, such as D:\\AtlasBackup, without links or a network path.")
     else: add("backup_folder","ready","The backup folder is there.")
@@ -95,9 +95,9 @@ def plan(facts):
         elif not 0<=hours<=MAX_HOURS: add("backup_age","blocked",f"The newest copy is {int(hours)} hours old. The limit is {MAX_HOURS}.","Find out why backups stopped before changing anything.")
         else: add("backup_age","ready",f"The newest copy is {int(hours)} hours old.")
     if owner.get("backup_password_saved") is True: add("backup_password","ready","You said the backup password is in your password manager.")
-    else: add("backup_password","blocked","You have not confirmed that the backup password is saved.","Make a long random one in your password manager now, then add -BackupPasswordSaved. linux/SETUP.md step 12 uses it. Never type it here.")
+    else: add("backup_password","blocked","You have not confirmed that the backup password is saved.","Make a long random one in your password manager now, then add -BackupPasswordSaved. docs/ai/setup/SETUP.md step 12 uses it. Never type it here.")
     s = table(f.get("share")); others = count(s.get("other_open_shares"))
-    if s.get("status")=="missing": add("backup_share","note","The backup share does not exist yet.","Only a Linux host needs it. Make it with linux/SETUP.md step 12.",False)
+    if s.get("status")=="missing": add("backup_share","note","The backup share does not exist yet.","Only a Linux host needs it. Make it with docs/ai/setup/SETUP.md step 12.",False)
     elif s.get("status")!="observed" or others is None: add("backup_share","unknown","Who can open the backup share could not be read.","Run Get-SmbShareAccess AtlasBackup in an administrator window.",False)
     elif s.get("only_backup_account") is not True: add("backup_share","blocked","Accounts other than atlas-backup can open the backup share.","Remove them. The copies are encrypted, but anyone with access could delete them.")
     elif others: add("backup_share","blocked",f"{others} other shared folders are open to every account, so the backup account can open them too.","Restrict or stop sharing them.")

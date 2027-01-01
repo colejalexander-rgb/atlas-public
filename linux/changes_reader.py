@@ -14,7 +14,7 @@ import argparse, contextlib, hashlib, http.client, json, math, os, re, subproces
 from datetime import datetime, timezone
 from pathlib import Path
 import dns_reporter, reporter
-sys.path.append(str(Path(__file__).resolve().parent.parent/"process"))
+sys.path.append(str(Path(__file__).resolve().parent.parent/"tools"))
 import loc
 
 SERVICE = """[Unit]

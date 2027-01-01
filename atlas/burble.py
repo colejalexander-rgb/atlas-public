@@ -1,8 +1,8 @@
-"""The owner's Burble settings and list of drop zones, and the weather for them. burble/weather.js does the scoring.
+"""The owner's Burble settings and list of drop zones, and the weather for them. apps/burble/weather.js does the scoring.
 
 These show where the owner jumps and lives, so only the owner's sign-in reads or changes them. What a change returns is
 written to the audit list, and a refusal is shown and logged, so neither holds more than a count or the name of a field.
-Both are kept in the older app's own shape, which is what board() in burble/weather.js takes.
+Both are kept in the older app's own shape, which is what board() in apps/burble/weather.js takes.
 """
 import json, re
 from datetime import date, datetime, timedelta, timezone

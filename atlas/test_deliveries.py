@@ -36,11 +36,11 @@ class Offered(Case):
         self.ok("owner","deliveries/before/send",digest=self.row("before")["digest"]); self.assertEqual("before",self.next()["delivery"]["task"])
     def test_what_is_never_offered(self):
         self.on(); self.done("practice",real=False); self.done("other",project="sample"); self.done("none",project=None,test=None)
-        self.done("x-design",output=isolated.DESIGN.format("x-design"),diff=new("process/designs/x-design.md","a")); self.done("x-tests",output=isolated.tests_at("x-tests"),diff=new("atlas/test_x.py","a"),exit_code=1)
+        self.done("x-design",output=isolated.DESIGN.format("x-design"),diff=new("docs/ai/designs/x-design.md","a")); self.done("x-tests",output=isolated.tests_at("x-tests"),diff=new("atlas/test_x.py","a"),exit_code=1)
         self.ok("owner","tasks",id="typed",title="x",project="atlas",test="unit"); self.ok("t","tasks/typed/attempt",revision=1,provider="claude",outcome="passed",evidence="x",commit="b"*40); self.accept("typed")
         self.assertEqual((None,[]),(self.next()["delivery"],self.list()["deliveries"]))
     def test_the_whole_workflow_in_one(self):
-        self.on(); flow = dict(workflow="k"); self.done("k-design",output=isolated.DESIGN.format("k-design"),diff=new("process/designs/k-design.md","a"),**flow); self.done("k-tests",output=isolated.tests_at("k-tests"),diff=new("atlas/test_k.py","a"),needs=["k-design"],exit_code=1,**flow)
+        self.on(); flow = dict(workflow="k"); self.done("k-design",output=isolated.DESIGN.format("k-design"),diff=new("docs/ai/designs/k-design.md","a"),**flow); self.done("k-tests",output=isolated.tests_at("k-tests"),diff=new("atlas/test_k.py","a"),needs=["k-design"],exit_code=1,**flow)
         self.done("k",needs=["k-design","k-tests"],**flow); d = self.next()["delivery"]; self.assertEqual(["k-design","k-tests","k"],[p["task"] for p in d["parts"]]); self.assertEqual("k",d["task"])
         # Taken back, it is no longer offered, and neither is work on an older part.
         self.ok("owner","tasks/k-design/reopen",revision=self.t("k-design")["revision"]); self.assertIsNone(self.next()["delivery"]); self.assertFalse(self.row("k")["current"])

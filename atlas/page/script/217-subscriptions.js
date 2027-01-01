@@ -1,4 +1,4 @@
-// The charges that come again and again, which went up and which are worth a look (SUBS-02). finance/subscriptions.js works them out here, on the page (SUBS-01).
+// The charges that come again and again, which went up and which are worth a look (SUBS-02). apps/finance/subscriptions.js works them out here, on the page (SUBS-01).
 const SUBS='Subscriptions and repeating charges',SUB_EVERY={week:'a week',two_weeks:'every 2 weeks',four_weeks:'every 4 weeks',month:'a month',two_months:'every 2 months',quarter:'a quarter',half_year:'every half year',year:'a year'}
 const SUB_MONTHS={month:1,two_months:2,quarter:3,half_year:6,year:12}
 function finSubs(newest){

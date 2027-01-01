@@ -6,6 +6,7 @@
   python install/desktop_backup.py restore FOLDER  put the newest copy back into a stopped Atlas, with every limited sign-in and device
                                                    signed out. The replaced file stays beside it under a dated name
       --copy atlas-DATE.db                         for drill and restore: an older one instead of the newest
+                                                   (atlas-DATE.before-update marks one from just before an update)
   python install/desktop_backup.py status FOLDER   say how old the newest good copy is. Exit code 1 after 48 hours
 
 A failed run changes no earlier copy. linux/backup.py does the same with encryption on a Linux host.
@@ -21,6 +22,8 @@ import recovery
 
 PROJECT = "atlas"      # the Compose project, which names the container, the image and the volume
 DAYS,WEEKS,MAX_HOURS = 7,4,48
+UPDATES = 5      # the copies from just before this many updates stay, however many are made in a day
+MARK = ".before-update"
 FEW = 10      # records of an app. So few are not worth a copy of their own
 NAME = re.compile(r"atlas-(\d{8}-\d{6})\.db")
 # Runs inside the container: one consistent copy, streamed out and not left behind.
@@ -93,8 +96,10 @@ def counted(path):
     try: return json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))["counts"]
     except (OSError,ValueError,KeyError): return {}
 def spare(found):
-    """Copies that are neither the newest of one of the last seven days that have one, nor of the last four weeks, nor fuller than the newest."""
+    """Copies that are neither the newest of one of the last seven days that have one, nor of the last four weeks, nor fuller than
+    the newest, nor from just before one of the last updates."""
     found = past(found); keep = set(fuller(found)) if found else set()
+    keep |= set([p for p in found if p.with_suffix(MARK).is_file()][:UPDATES])
     for size,label in ((DAYS,lambda t:t.date()),(WEEKS,lambda t:t.isocalendar()[:2])):
         firsts = {}
         for p in found: firsts.setdefault(label(when(p)),p)
@@ -112,12 +117,15 @@ def run(folder):
         part = Path(d)/"copy.db"; fetch(part); known = facts(part)
         note = Path(d)/"copy.json"; note.write_text(json.dumps(known,indent=1),encoding="utf-8")
         os.rename(part,folder/(name+".db")); os.rename(note,folder/(name+".json"))      # the note last: it marks the copy as finished
-    for p in spare(copies(folder)): p.with_suffix(".json").unlink(); p.unlink()
+    for p in spare(copies(folder)): p.with_suffix(".json").unlink(); p.with_suffix(MARK).unlink(missing_ok=True); p.unlink()
     return dict(copy=name+".db",rows=sum(known["counts"].values()),kept=len(copies(folder)))
 def newest(folder):
     found = copies(folder) if Path(folder).is_dir() else []
     if not found: raise ValueError("There is no finished copy")
     return (past(found) or found)[0]
+def mark(folder):
+    """Says that the newest copy is the one from just before an update."""
+    newest(folder).with_suffix(MARK).touch()
 def chosen(folder,name=None):
     if not name: return newest(folder)
     return next((p for p in copies(folder) if p.name==name),None) or fail(f"There is no finished copy named {name}")

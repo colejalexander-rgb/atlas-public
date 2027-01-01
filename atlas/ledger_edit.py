@@ -9,11 +9,12 @@ Only the owner's sign-in gets here. A change returns a count and nothing else, s
 import json, re, uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, ClassVar, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Header
 from pydantic import Field, TypeAdapter, ValidationError, field_validator
 import bank, bank_merge, ledger, screen
 import ledger_shape as shape
-from core import Request, Strict, digest, fail, mutate, stamp
+from core import Request, Strict, authenticate, digest, fail, mutate, stamp, store as opened
 
 router = APIRouter(prefix="/v1/ledger/edit")
 SETTINGS,BUDGET = "analysis-settings","budget-settings"
@@ -145,7 +146,13 @@ class Balance(Retirement):
     op:Literal["balance"]
     id:str=RowId
     cents:int=Cents(-1_000_000_000,1_000_000_000)      # for a card what is owed, so never below 0
-CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel|Balance|Retirement,Field(discriminator="op")])
+class Checked(Strict):
+    op:Literal["checked"]                       # the owner says that the monthly income and the commitments are right
+    day:str=Field(min_length=10,max_length=10)
+    @field_validator("day")
+    @classmethod
+    def real_day(cls,value): return past(value)
+CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel|Balance|Retirement|Checked,Field(discriminator="op")])
 
 def read(files,path):
     node = files
@@ -229,6 +236,10 @@ def income(files,given):
     path = (SETTINGS,"runway","monthlyIncome"); was = read(files,path)
     return "income",[] if was and amount(was[0])==given.cents else [(path,[shape.number(given.cents)])]
 
+def checked(files,given):
+    held(files,(SETTINGS,"runway"),dict)
+    return "checked",[((SETTINGS,"runway","checkedOn"),[given.day])]
+
 def listed(files,path,given,name,what,fields,prefix):
     """Add, change or remove one of a list. It is named by its place, which the version keeps true."""
     found = held(files,path,list)
@@ -307,7 +318,36 @@ def counted(files):
     """A day that a sync already kept shows the balances as they are now. Without one, the next sync brings them in."""
     data = files[shape.RECORDS]; day = bank.today(); kept = data.get("balanceSnapshots")
     if day and isinstance(kept,list) and all(isinstance(s,dict) for s in kept) and any(s.get("date")==day for s in kept): bank_merge.snapshot(data,day)
-OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel,balance=balance,retirement=retirement)
+OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel,balance=balance,retirement=retirement,checked=checked)
+
+NEAR,FAR = 7,14        # how many days old the balance may be that "a week ago" starts from
+@router.get("/week")
+def week(today:str,zone:str,authorization:str|None=Header(None)):
+    """What FIN-17 needs to work out the day the cash ran out as of a week ago. today is the day where the owner
+    is, and zone is that place, as the clocks can change within the week. The settings come as the places that changed since and what stood there, the newest first."""
+    try: day,place = date.fromisoformat(today),ZoneInfo(zone)
+    except (ValueError,OSError,ZoneInfoNotFoundError): day = None
+    if not day or not 2000<=day.year<=2100: fail(422,"today has to be a day, and zone a time zone")
+    with opened(False) as c:
+        authenticate(c,authorization,"owner")
+        files = ledger.held(c)
+        if not files: return dict(week=None,version=None)
+        version = state(c,files)["version"]
+        kept = [(d,cents) for d,cents in ledger.balances(files[shape.RECORDS]) if str(day-timedelta(days=FAR))<=d<=str(day-timedelta(days=NEAR))]
+        if not kept: return dict(week=None,version=version)
+        then,cash = kept[-1]; end = datetime.combine(date.fromisoformat(then)+timedelta(days=1),datetime.min.time(),place).astimezone(timezone.utc).isoformat()
+        # Each change since was made, was undone, or both. Taken back in turn, the newest first.
+        turns = []
+        for id,at,what,cells,undone in c.execute("SELECT id,at,what,cells,undone FROM ledger_changes WHERE at>=? OR undone>=?",(end,end)):
+            cells = json.loads(cells)
+            if at>=end: turns.append((at,id,what,[(path,was) for path,was,_ in reversed(cells)]))
+            if undone and undone>=end: turns.append((undone,id,what,[(path,new) for path,_,new in cells]))
+        turns.sort(key=lambda t:t[:2],reverse=True); edits = [(path,value) for *_,found in turns for path,value in found if path[0]==SETTINGS]
+        # A place that is written again later in the row needs only its last value.
+        seen,short = set(),[]
+        for path,value in reversed(edits):
+            if (key := tuple(path)) not in seen: seen.add(key); short.append([path[1:],value])
+        return dict(week=dict(day=then,cash=cash,edits=short[::-1],typed=any(what in ("balance","account") for _,_,what,_ in turns)),version=version)
 
 class Undo(Request):
     version:str=Field(min_length=1,max_length=64)     # of what the page showed

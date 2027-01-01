@@ -1,4 +1,4 @@
-// Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
+// Finance on the owner's own records, a copy from the older app (FIN-05). apps/finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:''}
 finBox.id='fin'
 // Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
@@ -137,7 +137,7 @@ function drawFin(){
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
-const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count',balance:'a balance',retirement:'the retirement balance'}
+const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count',balance:'a balance',retirement:'the retirement balance',checked:'that income and fixed costs are right'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
 const finValue=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0,finShown=v=>finValue(v)?finValue(v).toFixed(2):''
 const finOwn=name=>fin.files?.['analysis-settings']?.[name]
@@ -275,10 +275,16 @@ function finCommitments(){
  const runway=finOwn('runway')||{},items=Array.isArray(runway.items)?runway.items:[]
  const income=item('Monthly income',finValue(runway.monthlyIncome)?dollars(finValue(runway.monthlyIncome)):'not set')
  income.append(finEdit('income','Change','Change income',({field})=>{const n=field('income','Monthly income, $',finShown(runway.monthlyIncome));n.inputMode='decimal';return {read:()=>[{op:'income',cents:finCents(n,'Monthly income')},'Saved. The monthly income was changed.']}}))
- return finFold('Monthly income and commitments',income,...items.map((c,at)=>{
+ return [finChecked(runway.checkedOn),finFold('Monthly income and commitments',income,...items.map((c,at)=>{
   const every=+c?.everyMonths||1,box=finItem(flat(c?.name??''),dollars(finValue(c?.amount)),[c?.dueDay&&'due day '+c.dueDay,every>1&&'every '+every+' months',c?.nextDate&&'from '+dayText(c.nextDate),c?.decision==='cancel'&&'cancellation planned',c?.decision==='cancelled'&&'cancelled '+dayText(c.cancelledOn)])
   box.append(finDueForm('c'+at+'|'+(c?.id??c?.name),'Change','Change '+flat(c?.name??''),'commitment',at,c));return box
- }),finDueForm('c+','Add a commitment','','commitment',null,null))
+ }),finDueForm('c+','Add a commitment','','commitment',null,null))]
+}
+// The owner says that what the day the cash ends stands on is right. Today asks for it again after a month (FIN-17).
+function finChecked(on){
+ const box=el('div',''),said=el('p',''),day=today(),known=FinanceFigures.parts.isRealDay(String(on||''));said.role='status'
+ const b=finButton('Income and commitments are right','',()=>finSend('change',{change:JSON.stringify({op:'checked',day})},'Saved. Today counts on them for '+FinanceEndDay.parts.CHECKED_DAYS+' days.','checked',said));fin.openers.set('checked',b)
+ box.append(el('p',known?'You said on '+dayText(on)+' that your monthly income and commitments are right.':'Look through your monthly income and commitments below. Then say that they are right, so that Today can count on the day.'),...(on===day?[]:[b]),said);return box
 }
 function finBills(v){
  const own=Array.isArray(finOwn('manualBills'))?finOwn('manualBills'):[],gone=Array.isArray(finOwn('dismissedBills'))?finOwn('dismissedBills'):[],said=el('p','');said.role='status'
@@ -334,7 +340,7 @@ function finCopy(){
   :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank under Settings, or bring in a copy of your older Finance app':'They come from a copy of your older Finance app, brought in')+' on the desktop with atlas/ledger_import.py.'
  if(label)label.textContent=fed?'Last bank update':'That app’s last bank update'
 }
-// Bills, budget and how long the cash lasts (FIN-04). finance/plan.js works them out here, on the page. Missed payments are listed
+// Bills, budget and how long the cash lasts (FIN-04). apps/finance/plan.js works them out here, on the page. Missed payments are listed
 // under Needs attention, so here they are only counted.
 function finPlan(f,newest,work){
  let p
@@ -350,7 +356,7 @@ function finPlan(f,newest,work){
  const current=part=>ended?{value:null,doubts:[],unknown:[ended,...part.unknown]}:part
  const box=el('div','')
  const cash=finPlanCard('How long the cash lasts',current(runway),age,finPlanRunway),due=finPlanCard('Bills due',current(p.bills),age,v=>finPlanBills(v,p.today)),spend=finPlanCard('Budget',budget.value?current(budget):budget,age,finPlanBudget)
- cash.append(finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
+ cash.append(...finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
  box.append(finPair(cash,due),
   finPair(spend,...(p.missed.value?.length?[ended?finPlanCard('Missed payments',current(p.missed),age):finPlanMissed(p.missed)]:[])))
  return box

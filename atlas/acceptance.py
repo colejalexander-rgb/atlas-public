@@ -127,7 +127,7 @@ def home(s):
         assert "accepted" in say("what's the project status")["reply"]
         return "Scene and project status answered by the voice path; no lamp or microphone"
     def television():
-        sys.path.insert(0,str(HERE.parent/"media"))
+        sys.path.insert(0,str(HERE.parent/"apps/media"))
         from media import SamplePlayer, play
         got = play(SamplePlayer(["Sample Film"]),"Sample Film")
         assert got["awake"] and got["playing"]=="Sample Film"

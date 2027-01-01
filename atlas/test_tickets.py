@@ -62,7 +62,7 @@ class Tickets(Case):
     def jobs(self): return {t["id"]:t for t in self.get("owner","overview")["tasks"]}
     def test_a_design_first_makes_both_jobs_at_once(self):
         self.ok("owner","crew",id="arch",name="Arch",duty="x",part="staff",provider="claude"); seq, = self.propose(ticket(size="large")); id = f"ticket-{seq}"; n = self.revision(seq)
-        one = self.designed(seq,rid="same"); self.assertEqual(one,self.designed(seq,rid="same",revision=n)); self.assertIn("approved already",self.designed(seq,409)); self.assertEqual((id,id+"-design"),(one["task"],one["design"])); jobs = self.jobs(); self.assertEqual({id,id+"-design"},set(jobs)); plan,build = jobs[id+"-design"],jobs[id]; at = f"process/designs/{id}-design.md"
+        one = self.designed(seq,rid="same"); self.assertEqual(one,self.designed(seq,rid="same",revision=n)); self.assertIn("approved already",self.designed(seq,409)); self.assertEqual((id,id+"-design"),(one["task"],one["design"])); jobs = self.jobs(); self.assertEqual({id,id+"-design"},set(jobs)); plan,build = jobs[id+"-design"],jobs[id]; at = f"docs/ai/designs/{id}-design.md"
         self.assertEqual(("arch","atlas","design",[],id,at,True,"Design: Show the age"),tuple(plan[k] for k in ("agent","project","test","needs","workflow","output","needs_review","title")))
         self.assertEqual(("dev","atlas","unit",[id+"-design"],[id+"-design"],id,None,True,"Show the age"),tuple(build[k] for k in ("agent","project","test","needs","blocked_by","workflow","output","needs_review","title")))
         told = [self.get("owner",f"tasks/{x}/details")["details"] for x in (id+"-design",id)]
@@ -77,7 +77,7 @@ class Tickets(Case):
         self.assertEqual(("test","atlas","ticket",[],id,at,True,True),tuple(first[k] for k in ("agent","project","test","needs","workflow","output","needs_review","passes_on"))); self.assertEqual(at,isolated.first(first)); self.assertEqual(("dev","unit",[id+"-tests"],None,False),tuple(work[k] for k in ("agent","test","needs","output","passes_on")))
         a,b = (self.get("owner",f"tasks/{x}/details")["details"] for x in (id+"-tests",id)); self.assertIn(at,a); self.assertIn("that they fail now is right",a); self.assertNotIn("design",a+b); self.assertIn(f"in this folder as {at}",b); self.assertTrue(all(x.endswith(tickets.written(ticket())) for x in (a,b)))
         both = self.designed(two,tester="test",tests_test="ticket"); id = f"ticket-{two}"; jobs = self.jobs(); self.assertEqual({"ticket":two,"state":"approved","task":id,"design":id+"-design","tests":id+"-tests"},both); self.assertEqual(([],[id+"-design"],[id+"-design",id+"-tests"]),tuple(sorted(jobs[x]["needs"]) for x in (id+"-design",id+"-tests",id))); self.assertEqual([False,True,False],[jobs[x]["passes_on"] for x in (id+"-design",id+"-tests",id)])
-        self.assertIn(f"process/designs/{id}-design.md",self.get("owner",f"tasks/{id}-tests/details")["details"])
+        self.assertIn(f"docs/ai/designs/{id}-design.md",self.get("owner",f"tasks/{id}-tests/details")["details"])
     def test_tests_first_or_nothing(self):
         self.crew("arch","test"); seq, = self.propose(ticket()); given = dict(tester="test",tests_test="ticket")
         for code,more in ((422,dict(tester=None)),(422,dict(tests_test=None)),(422,dict(tester="dev")),(404,dict(tester="nobody")),(409,dict(tester=A)),(422,dict(tests_test="../x"))):

@@ -5,7 +5,7 @@ from pathlib import Path
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 import ledger_import, ledger_settings
 
-OWNER = Path(__file__).resolve().parent.parent/"finance/owner.sample.json"
+OWNER = Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"
 NOW = date(2026,12,30)
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None

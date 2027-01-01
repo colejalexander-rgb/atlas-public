@@ -139,7 +139,7 @@ class Coordinator:
         n = task.get("version") if self.agent and task.get("agent")==self.agent else None
         if self.agent and not task.get("agent"): n = next((a["version"] for a in self.s.ok("overview")["crew"] if a["id"]==self.agent),None)      # the job names nobody, so the agent's own
         own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded,shows = self.place(dict(job,id=task["id"],output=task.get("output"))); first = isolated.first(task); only = isolated.design(task) or first; also = self.also(task)
-        guarded = [*guarded,*(isolated.DESIGN.format(id) for id in task.get("needs") or ()),*filter(None,map(isolated.tests_at,task.get("needs") or ()))]      # a design and tests that it builds from are not its to change
+        guarded = [*guarded,*(at for id in task.get("needs") or () for at in isolated.designs(id)),*filter(None,map(isolated.tests_at,task.get("needs") or ()))]      # a design and tests that it builds from are not its to change
         if own["model"] and not fits(provider,own["model"]): raise Off(f"Version {n} works with the model {own['model']}, which {provider} does not have")
         known = self.s.ok(f"app-notes/for/{task['id']}")["text"] if task["id"].startswith("ticket-") else None
         return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--model",own["model"]] if own["model"] else []),*(["--brief",job["brief"]] if job["brief"] else []),*(["--box",self.box] if self.box else []),
