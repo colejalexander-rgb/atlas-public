@@ -42,9 +42,15 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Today: the counts, the picks and the next steps in order.
     expect(box.locator(".jobway div").evaluate_all("l=>l.map(n=>n.lastChild.textContent)")==["18","9","6","3","1"],f"DAY-7 the counts: {box.locator('.jobway').inner_text()}")
     card = lambda name:box.locator(".day-card",has=page.get_by_role("heading",name=name,exact=True)); rows = box.locator(".jobline-pick"); expect(rows.count()==9 and "Greenhouse Coordinator" in rows.first.inner_text() and rows.first.inner_text().split("\n")[0]=="93" and rows.first.inner_text().endswith("new"),"DAY-1 the picks: "+text())
-    steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Ask how it stands","Prepare for the interview","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
+    card("What to do next").locator("summary").click()
+    steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Prepare for the interview","Ask how it stands","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
     # DAY-3. One job, beside what Atlas knows of the owner. The whole posting on demand.
     expect(not box.locator(".jobpick").is_visible(),"VIEW-2 both on a phone"); rows.first.click(); comes(title,"Greenhouse Coordinator"); expect(active()=="pick title","DAY-11 the focus after starting: "+active())
+    glance = box.locator(".jobglance").inner_text(); compare = box.locator(".jobcompare")
+    expect(all(w in glance for w in ("$50,000 to $60,000 a year","compost","pruning")) and compare.get_attribute("open") is None and not box.locator(".jobfacts").is_visible(),"DAY-3 a phone first: "+glance)
+    says("they can miss what it asks"); expect(comes(lambda:box.locator(".jobtext a").is_visible(),True),"DAY-3 the original is hidden")
+    paint = lambda name:box.locator(".jobbar button",has_text=name).evaluate("b=>getComputedStyle(b).backgroundImage"); expect(paint("Get ready to apply")!=paint("I applied"),"DAY-3 the two buttons look alike")
+    every("glance"); compare.locator("summary").click()
     for words in ("$50,000 to $60,000 a year","Up to $20,000 above your lowest","3 years asked","You have 2 years","Not on your resume: pruning","12 minutes away","close to the last job","asks for weekends","they can miss what it asks"): says(words)
     expect(not box.locator("pre").is_visible(),"the whole posting is open unasked"); box.locator(".jobtext summary").click(); expect("Keep the bench tidy." in box.locator("pre").inner_text() and box.locator(".jobtext a").get_attribute("rel")=="noopener noreferrer","DAY-3 the posting"); every("decide")
     # DAY-4. Applied: a day to follow up, said, and Undo.
@@ -55,13 +61,62 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     key("l"); expect(comes(title,EVIL)==EVIL and about(1)["decision"] is None and "comes back after the others" in told(),"DAY-4 later: "+told())
     # Not interested, one press on a reason. X again puts the reasons away.
     key("x"); expect(active()=="why experience","DAY-11 the reasons are not reached: "+active()); every("why"); page.keyboard.press("x"); expect(not box.locator(".jobwhy").is_visible() and active()=="do X","the reasons stay: "+active()); page.keyboard.press("x")
-    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click(); says("is out. Reason: "); expect(about(2)["decision"]["status"]=="passed","DAY-4 not interested"); says("Head Gardener"); view("Today").click(); says("1, see why"); box.locator(".lookmore").click(); says("Jobs like one you refused for its pay"); says("1 left out"); box.locator(".lookmore").click()
+    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click(); says("is out. Reason: "); expect(about(2)["decision"]["status"]=="passed","DAY-4 not interested"); says("Head Gardener"); view("Today").click(); box.get_by_text("Search rules and results",exact=True).click(); says("1, see why"); box.locator(".lookmore").click(); says("Jobs like one you refused for its pay"); says("1 left out"); box.locator(".lookmore").click()
+    # An independent client changes the same stage with another reason before this request reaches Atlas.
+    pick = box.locator(".jobline-pick",has_text="Head Gardener")
+    pick.click()
+    def other_first(route):
+        given = route.request.post_data_json
+        call(url,"job-search/decide",request_id="other-reason",posting=id(3),version=given["version"],
+            change=json.dumps(dict(status="passed",reasons=["location"],day=day(0))))
+        route.abort()
+    page.route("**/job-search/decide",other_first,times=1)
+    pressed("Not interested")
+    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click()
+    comes(lambda:page.evaluate("!jobs.busy"),True)
+    expect("Reason: Pay too low" not in told() and press("Undo").count()==0,
+        "Another device's refusal was reported as this one and could be undone: "+told())
+    c = about(3)
+    expect("Location or commute" in c["decision"]["notes"],"The independent refusal was lost")
+    call(url,"job-search/undo",request_id="reset-other",posting=id(3),version=c["version"])
+    page.evaluate("loadJobs()")
+    view("Today").click(); pick.wait_for()
+    prior = len(about(3)["history"])
     # A lost answer: the press can be repeated and counts once.
-    box.locator(".jobline-pick",has_text="Head Gardener").click(); comes(title,"Head Gardener with a very long title "+"Unbroken"*9); page.route("**/job-search/decide",lambda r:(r.fetch(max_retries=2),r.abort())); page.route("**/job-search/postings/*",lambda r:r.abort()); pressed("Save"); says("may be saved or not."); page.unroute("**/job-search/decide"); page.unroute("**/job-search/postings/*")
-    press("Try again").click(); comes(title,"Seed Packer 4"); expect("may be saved or not" not in told() and "is saved." in told() and press("Undo").count()==1,"DAY-10 a lost press is not settled: "+told())
-    expect(comes(lambda:len(about(3)["history"]),1)==1,"DAY-4 a lost answer counts twice")
+    box.locator(".jobline-pick",has_text="Head Gardener").click(); comes(title,"Head Gardener with a very long title "+"Unbroken"*9); page.route("**/job-search/decide",lambda r:(r.fetch(max_retries=2),r.abort())); page.route("**/job-search/postings/*",lambda r:r.abort()); pressed("Save"); says("Couldn’t confirm this change."); page.unroute("**/job-search/decide"); page.unroute("**/job-search/postings/*")
+    press("Retry change").click(); says("is saved."); comes(title,"Seed Packer 4"); expect("Couldn’t confirm" not in told() and "is saved." in told() and press("Undo").count()==1,"DAY-10 a lost press is not settled: "+told())
+    expect(comes(lambda:len(about(3)["history"]),prior+1)==prior+1,"DAY-4 a lost answer counts twice")
     # Another tab was first: said, and nothing overwritten.
     comes(title,"Seed Packer 4"); before = title(); call(url,"job-search/decide",request_id="t1",posting=id(4),version=about(4)["version"],change='{"status":"offer"}'); pressed("Save"); says("The page shows what Atlas holds now."); expect(before=="Seed Packer 4" and about(4)["decision"]["status"]=="offer","DAY-4 a conflict overwrites: "+before)
+    # The first write takes effect, but its response is lost. Another client edits before refresh.
+    latest = []
+    def original_then_other(route):
+        assert route.fetch().ok
+        n = int(route.request.post_data_json["posting"],16)
+        latest.append(n)
+        call(url,"job-search/decide",request_id="later-"+str(n),posting=id(n),version=about(n)["version"],
+            change=json.dumps(dict(status="shortlisted",note="Another note",day=day(0))))
+        route.abort()
+    page.route("**/job-search/decide",original_then_other,times=1)
+    pressed("Save"); says("Couldn’t confirm this change.")
+    press("Retry change").click(); says("The page shows the newer edit.")
+    expect(press("Undo").count()==0 and "Another note" in about(latest[0])["decision"]["notes"],
+        "Retry offered Undo for the later edit")
+    # A competing edit during a lost Undo must never be reported as undone.
+    pressed("Save"); says("is saved.")
+    undone = []
+    def undo_dropped(route):
+        given = route.request.post_data_json
+        n = int(given["posting"],16)
+        undone.append(n)
+        call(url,"job-search/decide",request_id="during-undo",posting=id(n),version=given["version"],
+            change=json.dumps(dict(note="Keep this note",day=day(0))))
+        route.abort()
+    page.route("**/job-search/undo",undo_dropped,times=1)
+    press("Undo").click(); says("Couldn’t confirm this change.")
+    expect("Undone." not in told(),"a later edit was reported as an Undo")
+    press("Retry change").click(); says("The page shows what Atlas holds now.")
+    expect("Keep this note" in about(undone[0])["decision"]["notes"],"Retry erased a competing edit")
     # The connection drops: what was read stays, with its time.
     page.route("**/job-search/day*",lambda r:r.abort()); page.evaluate("loadJobs()"); says("Not updated. This was read at"); expect(bool(title()),"DAY-10 a lost connection empties the page"); page.unroute("**/job-search/day*"); press("Try again").click(); comes(lambda:"Not updated" in text(),False); expect("Not updated" not in text(),"DAY-10 coming back")
     # Typing and an open dialog keep the keys, and so does the switch for single keys.
@@ -73,8 +128,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     more = f"Today{page.evaluate('jobs.data.waiting')+1}"; page.route("**/job-search/day*",better); page.evaluate("loadJobs()"); comes(lambda:more in view("Today").inner_text().replace("\n",""),True); expect(title()==stays,"a new pick takes the place of the one on the screen: "+title()); page.unroute("**/job-search/day*")
     # Undo that another tab was faster than is not called undone. One whose answer never came can be pressed again.
     key("s"); comes(lambda:press("Undo").count(),1); m = int(stays.split()[-1]); call(url,"job-search/decide",request_id="t2",posting=id(m),version=about(m)["version"],change='{"status":"interview"}'); press("Undo").click(); says("The page shows what Atlas holds now."); expect("Undone" not in told() and about(m)["decision"]["status"]=="interview","DAY-4 a refused undo: "+told())
-    key("s"); comes(lambda:press("Undo").count(),1); page.route("**/job-search/undo",lambda r:r.abort()); press("Undo").click(); says("The undo of"); says("did not go through, so your decision stands"); page.unroute("**/job-search/undo"); press("Undo").click(); says("Undone.")
-    page.route("**/job-search/decide",lambda r:r.abort()); page.route("**/job-search/postings/*",lambda r:r.fulfill(status=404,json=dict(detail="No such posting"))); pressed("Save"); says("was not saved. Press again."); expect("Not updated" not in text(),"DAY-10 a posting that is gone stops the page"); page.unroute("**/job-search/decide"); page.unroute("**/job-search/postings/*")
+    key("s"); comes(lambda:press("Undo").count(),1); page.route("**/job-search/undo",lambda r:r.abort()); press("Undo").click(); says("Couldn’t confirm this change."); page.unroute("**/job-search/undo"); press("Retry change").click(); says("Undone.")
+    page.route("**/job-search/decide",lambda r:r.abort()); page.route("**/job-search/postings/*",lambda r:r.fulfill(status=404,json=dict(detail="No such posting"))); pressed("Save"); says("Couldn’t confirm this change."); expect("Not updated" not in text(),"DAY-10 a posting that is gone stops the page"); page.unroute("**/job-search/decide"); page.unroute("**/job-search/postings/*")
     # To the end of the list.
     while box.locator(".jobpick").count(): was = title(); key("s"); expect(comes(lambda:title()!=was and page.evaluate("!jobs.busy"),True),"a pick stays")
     says("You have decided about every job"); says("Nothing else is worth a look right now."); every("done")
@@ -87,6 +142,26 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     box.locator(".jobtwo details summary").click(); expect("Orchard Hand 34" in text(),"the ended ones"); every("applied"); row = box.locator(".jobapp",has_text="Orchard Hand 31"); row.focus(); page.keyboard.press("Enter"); hunt = page.locator("#hunt"); hunt.get_by_text("What the posting said").wait_for(); hunt.get_by_role("button",name="Back to Applied").click(); expect(box.locator(".jobapp").first.is_visible() and not hunt.is_visible() and active()=="job "+id(31),"DAY-5 the way back: "+active())
     # DAY-8. The list leaves out weak matches, says so, and shows them on a press.
     all_jobs(page); hunt.get_by_text("Show 3 weak matches too").click(); comes(lambda:hunt.get_by_text("Hide weak matches").count(),1); expect(hunt.get_by_text("18 postings").count()>0,"DAY-8 the weak matches: "+hunt.inner_text()[:500]); every("all")
+    # A saved role stays available from a separate desktop browser.
+    desktop = b.new_page(viewport=dict(width=1440,height=900))
+    sign_in(desktop,url); section(desktop,"Apps")
+    desktop.locator("#jobday").get_by_role("button",name="Saved",exact=False).first.click()
+    result = desktop.locator("#hunt .post",has_text="Head Gardener")
+    result.wait_for()
+    expect("Saved" in result.inner_text(),"the saved role did not survive across devices")
+    result.click()
+    desktop.get_by_text("What the posting said",exact=True).wait_for()
+    desktop.get_by_role("button",name="Get ready to apply",exact=True).click()
+    desktop.get_by_role("heading",name="Apply: Head Gardener",exact=False).wait_for()
+    expect(about(3)["decision"]["status"]=="shortlisted","preparation changed the application stage")
+    desktop.get_by_role("button",name="I sent it",exact=True).dblclick()
+    after = lambda:about(3)["decision"]
+    expect(comes(lambda:after()["status"],"applied")=="applied","manual application did not save")
+    expect(after()["next_action"]=="Follow up" and after()["next_action_at"][:10]==desktop.evaluate("inWeek()"),
+        "the manual application did not set the next follow-up")
+    expect(sum(h["what"][:2]==["shortlisted","applied"] and h["undone"] is None for h in about(3)["history"])==1,
+        "the manual application recorded more than one change")
+    desktop.close()
     # DAY-9. Nothing private in an address or kept by the browser, and gone after signing out.
     expect(not any(w in u for u in asked for w in ("Seed","Orchard",TOKEN)) and "Packer" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"DAY-9 what leaves the page"); page.click("#disconnect"); expect(page.evaluate("jobs.data===null&&!jobs.texts.size&&!jobDay.children.length"),"DAY-9 signing out")
     expect(not page.evaluate("window.ran") and not errors,"script errors: "+"; ".join(errors))

@@ -1,6 +1,6 @@
 # Changing a Job Search decision
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for the owner's own use.*
 
@@ -22,10 +22,12 @@
 2. DECIDE-2. Not interested takes the older app's nine reasons, with which experience and a note, or nothing at all. Hiding an employer, showing it again and taking an answer back work as above. Showing an employer again keeps the other reasons of an answer that has some. Example: an answer with the reasons Pay too low and Not this company keeps Pay too low.
 3. DECIDE-3. The opened posting lists each change made in Atlas with its time. Undo takes back the last one and puts back exactly what was there, also when that was no decision. It can be repeated down to the first. A change that a later one from another posting builds on is not undone before that one. An undone change stays in the list, marked as undone.
 4. DECIDE-4. A decision or answer the owner changed in Atlas wins over every import, with and without --update. Everything else is imported as before. The importer names each one that was kept. When the older app changed the same one too, the page says what the older app holds and that Atlas kept the owner's, and a filter finds those postings. Undoing the owner's changes then takes the older app's. A change that was undone no longer holds an import back.
-5. DECIDE-5. A repeated press, or a second try after a lost answer, counts once. A change from a view that is out of date is not saved and says so: what was typed stays, the rest shows what Atlas holds now, and saving again puts only the typed parts in. When Atlas already holds what was typed, the page says that it is saved.
+5. DECIDE-5. A repeated press, or a second try after a lost answer, counts once. A change from a view that is out of date is not saved and says so: what was typed stays, the rest shows what Atlas holds now, and saving again puts only the typed parts in. The page reports a save only when Atlas confirms the request.
 6. DECIDE-6. A posting that repeats another one has one decision. When it is kept on another copy, the change goes there and the page says so.
 7. DECIDE-7. Only the owner's sign-in can change or read any of this. No request log, audit text, address or browser storage holds a note, a reason, a name or a stage. Text that looks like a password or key is refused without repeating it. A recovery copy holds the decisions, their history and what an import kept.
 8. DECIDE-8. At 320, 390, 768 and 1440 pixels in both themes nothing scrolls sideways, every control has a label and is at least 44 pixels high, and touch and the keyboard reach all of it. After a change the keyboard stays where it was, or goes to Undo when the row is gone. What is typed about one posting is still there after opening another.
+
+9. DECIDE-9. A decision or undo returns its resulting revision with the count. A replay returns that same receipt. The audit keeps the count alone. Following a lost reply, the owner can retry with the original request ID and version. A matching stage or a changed version alone cannot confirm a write. A quick Undo belongs only to a confirmed change still current at refresh, and Atlas refuses it if the revision has since moved.
 
 **Different from the older app, on purpose.** Atlas can undo, and it has a history. A next step, its day and the resume can be emptied. The resume is typed, with the names already used as suggestions, because its list of names is private. The day of a note is the day on the owner's device, and Atlas refuses one that is more than a day off.
 

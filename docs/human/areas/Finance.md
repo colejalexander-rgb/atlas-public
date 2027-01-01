@@ -20,7 +20,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 - Works out how long the cash lasts, with and without the loans.
 - Takes a balance you type for an account that no bank sends, and lets you try another monthly income.
 - Shows on **Today** the day the cash runs out, what moved it since about a week ago, and when not to count on the date. This arrives with a desktop update.
-- Lets you correct categories, bills, loans and limits, and undo it.
+- Lets you correct categories, bills, loans and limits, and undo it. Enter 0 for no monthly income. A saved zero stays visible when you reopen the form.
 
 **Worth knowing**
 

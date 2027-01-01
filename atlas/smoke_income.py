@@ -40,7 +40,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
 
     # EXP-1 and EXP-2. One list, with retail arbitrage first, and the way into it.
     section(page,"Apps","Income experiments"); said("Retail arbitrage, on paper")
-    expect(box.locator(".plan b").first.inner_text()=="Retail arbitrage, on paper" and word("Retail arbitrage")=="Keep going" and "0 of 20 records" in text(),"EXP-2 the first one: "+text())
+    expect(box.locator(".plan b").first.inner_text()=="Retail arbitrage, on paper" and word("Retail arbitrage")=="Awaiting evidence" and "0 of 20 records" in text(),"EXP-2 the first one: "+text())
+    first = box.locator(".plan.tested"); seen = first.inner_text()
+    expect("0 of 20 records" in seen and "ends " in seen and not first.get_by_text("Promising if").is_visible() and box.locator(".plan").first.get_attribute("class").endswith("tested"),"the tested one first: "+seen)
+    press("Check an item: Retail arbitrage, on paper"); page.locator("#resale").get_by_label("Price in the shop, $").wait_for(); comes(lambda:page.evaluate("document.activeElement.parentElement.textContent"),"Item"); page.locator("#resale").get_by_role("button",name="Clear and close").click(); view("Experiments")
     expect("except" not in page.locator("header .tag").inner_text(),"nothing of the owner's is here yet"); opened("Retail arbitrage"); every("empty")
     press("Open the test: Retail arbitrage, on paper"); page.locator("#resale").get_by_text("No items yet",exact=False).wait_for(); expect(page.evaluate("document.activeElement.textContent")=="Retail arbitrage","the keyboard is not at the open view"); view("Experiments")
 
@@ -82,7 +85,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     TWO = "Second made-up one"; two = call(url,"income",request_id="two",id="two",name=TWO,question="Is it so?",continue_if="Yes.",stop_if="No.",next_step="",needs_owner=False,records=10,passes=1,minutes=90,hourly_dollars=5,end_date=on(9))
     call(url,"income",request_id="tri",id="tri",name="Third made-up one",question="",continue_if="",stop_if="",next_step="",needs_owner=True,records=None,passes=None,minutes=None,hourly_dollars=None,end_date=None)
     call(url,f"income/two/stage?today={on(0)}",request_id="go",revision=1,stage="paper"); page.evaluate("loadPlans()"); box.locator(".plan",has_text=TWO).wait_for()
-    expect([n.split(" ")[0] for n in box.locator(".plan .standing").all_inner_texts()]==["Keep","Keep","Idea","Waiting","Parked","Ended"],"EXP-2 the order: "+str(box.locator(".plan .standing").all_inner_texts()))
+    expect([n.split(" ")[0] for n in box.locator(".plan .standing").all_inner_texts()]==["Awaiting","Keep","Idea","Waiting","Parked","Ended"],"EXP-2 the order: "+str(box.locator(".plan .standing").all_inner_texts()))
     expect("3 of 4 records · 0 passed · 3 of 60 minutes" in card(LONG).inner_text() and "Stop: 2 passes can no longer be reached" in card(LONG).inner_text(),"EXP-2 the ended one: "+card(LONG).inner_text())
     # EXP-6. While a save is on its way nothing can be typed. While the list is read again the form can be opened anew, and keeps the keyboard.
     opened(TWO); focused = lambda:page.evaluate("document.activeElement.said||document.activeElement.ariaLabel||document.activeElement.textContent"); held_back = []

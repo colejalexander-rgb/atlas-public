@@ -114,7 +114,7 @@ def standings(c,every,day,since):
         step = next_day(row["next_action_at"]); talk,accepted = about_step(row["id"],row["next_action"],row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=talk,accepted=accepted)
-        if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
+        if row["status"] in job_list.PREPARING: saved.append(a)
         if row["status"] not in SENT: continue
         events = stages(c,row)
         # A posting that only closed was never applied to.
@@ -163,4 +163,4 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),unfiltered=worth_,**marks,left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
-            steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))
+            steps=steps([a for a in applied if a["open"]]+saved),saved=len(saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

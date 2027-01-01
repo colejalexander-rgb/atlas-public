@@ -33,7 +33,7 @@ async function loadApply(){
 }
 // The words stand at the top of the window, wherever the button was.
 // A press that can still be undone keeps its words and its Undo in front. unread: gone with the next reading that gets through.
-function applySay(t,unread){const {undo,base,text}=jobs.told,first=undo?base||text:'';jobs.told={text:[first,t].filter(Boolean).join(' '),base:first,undo,unread};drawJobs()}
+function applySay(t,unread){const {undo,retry,base,text}=jobs.told,first=undo||retry?base||text:'';jobs.told={text:[first,t].filter(Boolean).join(' '),base:first,undo,retry,unread};drawJobs()}
 // When the browser does not let Atlas copy, the text is marked, so that the owner can.
 async function applyCopy(text,where,name){
  try{await navigator.clipboard.writeText(text);applySay(name+' is copied.')}

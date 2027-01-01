@@ -12,3 +12,5 @@
 @media(max-width:699px){.hero{min-height:0;margin:4px 0 12px;padding:14px 5%;border-radius:15px}.hero>div{max-width:100%}.hero h1{font-size:clamp(25px,7.4vw,34px);margin:6px 0 2px;max-width:60%}.hero h1 i{display:block}.hero canvas{top:28px;bottom:auto;height:84px;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}.hero p{display:none}.counts{gap:0 14px}.hero .solid{margin-top:4px}.day-card{padding:8px 14px}.motion{bottom:4px;right:4px}}
 @media(min-width:1000px){.day-cards{grid-template-columns:minmax(0,1.36fr) minmax(0,1fr)}.day-card.wide{grid-column:1/-1}}
 .day-card .doubt{margin:10px 0;padding:10px 14px;border:1px solid var(--warn);border-radius:12px}.doubt b{color:var(--warn)}.doubt p{margin:6px 0 0;overflow-wrap:anywhere}.day-card .moved{margin:12px 0 4px}.day-card h3{margin:16px 0 0}.day-card h3+.sum{font-size:24px}@media(max-width:699px){.day-card .sum{font-size:28px}.day-card h3+.sum{font-size:22px}}
+
+.hero .read-failed{display:block;overflow:visible}

@@ -160,6 +160,14 @@ def follow(results,today):
         c.executemany("INSERT OR IGNORE INTO income_lab_predictions VALUES(?,?,?,?,?,?)",bought)
         count = c.execute("SELECT count(*) FROM income_lab_rules").fetchone()[0]
         for rule,stage,since,again in live:
+            # Compare exact cents over all paper trades before either promotion.
+            if today.isoformat()>DEADLINE:
+                gain,n = c.execute("SELECT sum(gain),count(*) FROM income_lab_predictions WHERE rule=? AND at>?",
+                                   (rule,since)).fetchone()
+                if n and gain < LEAST*n:
+                    c.execute("UPDATE income_lab_rules SET stage='stopped',why=? WHERE rule=?",
+                              (f"Under {LEAST} cents a contract after February 28",rule))
+                    continue
             f = figures(c,rule,again or since)
             # The deadline looks at everything since the rule was frozen, and never at no trades. It comes first: a rule
             # that passes its check on the same day is stopped by it all the same.

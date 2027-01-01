@@ -430,7 +430,8 @@ function finPlanChecks(){
  has(cards.Budget,'left this month','Free to spend this week','Categories with a limit','$13.50 over','$35.80 left')
  assert.ok(cards.Budget.indexOf('$13.50 over')<cards.Budget.indexOf('$35.80 left'),'the worst category comes first')
  assert.equal(cards['Missed payments'],undefined,'no card without a missed payment')
- assert.ok(Object.keys(cards).indexOf('Spending')<Object.keys(cards).indexOf('How long the cash lasts'))
+ const order=['Daily review','How long the cash lasts','Spending'].map(t=>Object.keys(cards).indexOf(t))
+ assert.ok(order[0]>=0&&order[0]<order[1]&&order[1]<order[2],'the daily review leads, then the cash, then the history: '+order)
  // A missed payment is counted here and named once, under Needs attention.
  ;({cards,text}=draw(files({extra:['2026-09-20','2026-10-20','2026-11-20'].map((d,i)=>row('p'+i,'200.00',lender,d))})))
  has(cards['Missed payments'],'1 payment looks missed','listed under Needs attention');has(cards['Needs attention'],'payment seen since 2026-11-20')
@@ -444,7 +445,7 @@ function finPlanChecks(){
  // What is missing says why, and what would make it known. The other figures stay.
  ;({cards}=draw(files({items:[],budget:{}})))
  has(cards['How long the cash lasts'],'Not known','Not known: No commitments are entered.','To know it: add or change it under Monthly income and commitments','Add a commitment');has(cards.Budget,'Not known: No monthly limit is set.','To know it: set it with Set the limits','Set the limits');has(cards['Bills due'],'due','Add a bill','All bills')
- assert.doesNotMatch(cards.Budget+cards['How long the cash lasts'],/\$|No gaps/)
+ assert.doesNotMatch(cards.Budget+worked(cards['How long the cash lasts']),/\$|No gaps/)   // a saved income of zero reads $0.00 in the list below
  ;({cards}=draw(files(),{...owner,plan:{billWords:[]}}))
  has(cards['How long the cash lasts'],'Not known: 2 private settings are missing','plan.unlistedCards','plan.neverBills','atlas/ledger_settings.py');has(cards.Budget,'left this month')
  ;({cards}=draw(files(),null))

@@ -31,3 +31,5 @@
 **Checks.** atlas/test_job_looks.py for LOOK-2 to 7, 10 and 11, with the tests of fetching. atlas/smoke_joblooks.py for LOOK-1, 2 and 4 to 11, with pictures at each width. atlas/smoke_jobday.py and atlas/smoke_jobsearch.py for what was there before. All with made-up records.
 
 **Rollback target.** Older code cannot store what it drops while the two new columns are there. Put the backup from before the update back together with the older code, or take the columns why and about out of job_dropped first, as HOST.md says under New job postings. No decision or setting changes.
+
+Saved on Today opens the canonical Saved and Ready to apply list under All jobs. The count and list use the same decisions, including a decision kept on an earlier copy. Inactive or uncertain postings stay visible and follow active ones. Going back to the regular All jobs view restores the previous search and position. Today shows the first complete next step, and a disclosure opens the rest, with the overdue and offer count available above it.

@@ -82,7 +82,7 @@ def anchors(text):
 
 def links(name,text,files,root=ROOT):
     """Links to a file or heading that does not exist."""
-    known = set(files)|{str(p) for f in files for p in Path(f).parents}
+    known = set(files)|{p.as_posix() for f in files for p in Path(f).parents}
     text = re.sub(r"`[^`\n]*`","",prose(text))
     for link in re.findall(r"\]\(<?([^)\s>]+)>?(?: \"[^\"]*\")?\)",text)+re.findall(r"(?m)^ {0,3}\[[^\]^][^\]]*\]: *<?([^\s>]+)",text)+re.findall(r'<img[^>]*\ssrc="([^"]+)"',text):
         if re.match(r"[a-z][a-z+.-]*:",link): continue
