@@ -7,7 +7,7 @@ from api_case import ApiCase
 
 class Notes(ApiCase):
     def setUp(self):
-        super().setUp(); d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.root = Path(d.name)/"srv"; (self.root/"atlas").mkdir(parents=True)
+        empty = patch.object(app_notes,"FIRST",{}); empty.start(); self.addCleanup(empty.stop); super().setUp(); d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.root = Path(d.name)/"srv"; (self.root/"atlas").mkdir(parents=True)
         self.file = self.root/"atlas"/"garden.py"; self.file.write_bytes(b"one\n"); (Path(d.name)/"outside").write_text("x")
         self.words = Path(d.name)/"words.txt"; self.words.write_text("Zebracorp\n",encoding="utf-8")
         for p in (patch.object(app_notes,"ROOT",self.root),patch.dict(os.environ,ATLAS_PRIVATE_WORDS=str(self.words))): p.start(); self.addCleanup(p.stop)
@@ -51,5 +51,18 @@ class Notes(ApiCase):
         n = self.add(); self.scoped("r","read"); self.get("r","app-notes")
         for path in ("app-notes/job-search",f"app-notes/line/{n['id']}/history"): self.get("r",path,403)
         self.refused(403,"r","app-notes/job-search",part="map",text="x"); self.refused(404,"owner","app-notes/nothing",part="map",text="x")
+
+class First(ApiCase):
+    def test_every_app_starts_with_statements_and_they_come_once(self):   # NOTE-8
+        apps = self.get("owner","app-notes")["apps"]; self.assertEqual(set(app_notes.APPS),set(app_notes.FIRST))
+        for a in apps:
+            rows = self.get("owner",f"app-notes/{a['id']}")["notes"]; self.assertTrue(rows,a["id"]); self.assertLessEqual(a["used"],app_notes.ROOM); self.assertEqual(0,a["unchecked"])
+            for n in rows:
+                self.assertEqual("checked" if n["file"] else "plain",n["state"],n); self.assertNotEqual("said",n["part"]); app_notes.line(n["text"]); self.assertLessEqual(len(n["text"]),600)
+        with core.store() as c:
+            c.execute("DELETE FROM app_notes"); app_notes.tables(c); self.assertEqual(0,c.execute("SELECT COUNT(*) FROM app_notes").fetchone()[0],"deleted statements came back")
+    def test_a_ticket_that_read_too_much_is_said(self):   # NOTE-9
+        self.assertEqual("",core.over_reading("ticket-1",60_000)); self.assertEqual("",core.over_reading("job-1",900_000)); self.assertEqual("",core.over_reading("ticket-1",None))
+        self.assertIn("over the 40,000",core.over_reading("ticket-1-design",40_001)); self.assertIn("read 63,000",core.over_reading("ticket-1",63_000))
 
 if __name__=="__main__": unittest.main()
