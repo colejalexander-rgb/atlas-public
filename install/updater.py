@@ -178,20 +178,19 @@ class Atlas:
     def config(self,root):
         """The Compose settings of the checkout at root, as Docker works them out with this computer's settings file."""
         env = self.code.root/"atlas/.env"
-        said = docker("compose","-p",self.project,*(("--env-file",str(env)) if env.exists() else ()),"config","--format","json",cwd=Path(root)/"atlas")
+        said = docker("compose","-p",self.project,*(("--env-file",str(env)) if env.exists() else ()),"--profile","*","config","--format","json",cwd=Path(root)/"atlas")
         # The copy lies elsewhere, which is no difference.
         return json.loads(said.replace(json.dumps(str(root))[1:-1],"."))
     def build(self,sha):
         """From a copy of the checkout, so that nothing on this computer changes before the new version has proved itself.
-        When Compose's files differ, gives what now needs a yes and the settings for the trial."""
+        Gives what of its Compose settings needs a yes, and the settings for the trial."""
         with tempfile.TemporaryDirectory(prefix="atlas-next-") as d:
             copy = Code(d); copy.git("init","--quiet"); copy.git("fetch","--quiet","--no-tags",str(self.code.root),"refs/remotes/origin/main"); copy.git("checkout","--quiet","--detach",sha)
-            found = None
-            if any(x.lower().endswith((".yaml",".yml")) and x.startswith("atlas/") for x in self.code.files(self.code.head(),sha)):
-                # They must read with the owner's settings before anything stops. Docker's words can quote .env, so they are not kept.
-                try: old,new = self.config(self.code.root),self.config(os.path.realpath(d))
-                except (RuntimeError,ValueError): raise RuntimeError("The new Compose settings do not fit the settings file of this computer") from None
-                found = wider(old,new),needed(new)
+            # On every update, as one file can bring in another. They must read with the owner's settings before anything stops.
+            # Docker's words can quote .env, so they are not kept.
+            try: old,new = self.config(self.code.root),self.config(os.path.realpath(d))
+            except (RuntimeError,ValueError): raise RuntimeError("The new Compose settings do not fit the settings file of this computer") from None
+            found = wider(old,new),needed(new)
             docker("build","--quiet","--label","atlas.commit="+sha,"-f",str(Path(d)/"atlas/Dockerfile"),"-t",self.tag("next"),d,wait=1800)
             return found
     def settings(self):
