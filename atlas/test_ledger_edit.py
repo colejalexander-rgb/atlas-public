@@ -31,6 +31,11 @@ class Case(ApiCase):
     def undo(self,code=200): r = self.post("owner","ledger/edit/undo",version=self.screen()["edit"]["version"]); self.assertEqual(code,r.status_code,r.text); return r.json()
 
 class Changes(Case):
+    def test_a_save_that_does_not_come_back_leaves_nothing(self):
+        """QUICK-3."""
+        before = self.files()
+        with patch.object(shape,"differences",lambda *_:["something"]): self.assertIn("unchanged. Nothing was saved",self.edit("row",422,id="t1",category="dining"))
+        self.assertEqual(before,self.files()); self.assertIsNone(self.screen()["edit"]["undo"])
     def test_a_transaction(self):
         """EDIT-1."""
         self.edit("row",id="t1",category="dining",kind="ignore")

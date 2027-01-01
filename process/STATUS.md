@@ -1,6 +1,6 @@
 # What Atlas can do and what is open
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 <!-- Built by process/status.py from the line under the date of each spec. Edit that line, then run: python process/status.py --write -->
 
@@ -179,6 +179,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [REF-01](specs/REF-01.md) | The code made easier to change | development |  |
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
 | [SPEED-01](specs/SPEED-01.md) | Fast with years of data | installed |  |
+| [SPEED-02](specs/SPEED-02.md) | Finance saves quickly with years of data | planned | A second reader |
 
 ## Agreed in a shared page
 

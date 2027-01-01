@@ -183,7 +183,7 @@ class Failures(BankCase):
         self.data = answer("-4.50"); self.data["accounts"][0]["name"] = ACCESS; self.failed("password, token or key")
     def test_a_fault_while_keeping(self):
         self.data = answer("-4.50","-2.00")
-        self.sql("CREATE TRIGGER stop BEFORE INSERT ON ledger_kept BEGIN SELECT RAISE(ABORT,'made up'); END")
+        self.sql("CREATE TRIGGER stop BEFORE INSERT ON ledger_transactions BEGIN SELECT RAISE(ABORT,'made up'); END")
         with redirect_stderr(io.StringIO()): self.failed("could not store")
         self.sql("DROP TRIGGER stop"); self.assertTrue(self.sync()["last_try"]["ok"]); self.assertEqual(2,len(self.records()[shape.RECORDS]["transactions"]))
     def test_an_answer_that_empties_the_records(self):

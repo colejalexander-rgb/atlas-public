@@ -7,6 +7,7 @@ Whatever a column cannot give back exactly as it was, such as an unknown field o
 "12.5", is kept beside the record in `extra`. Code that changes a column later has to remove its field from there.
 """
 import json, math, re, unicodedata
+from functools import lru_cache
 from datetime import date
 from urllib.parse import unquote
 from screen import SHAPES
@@ -70,7 +71,7 @@ CLOUD_KEY = re.compile(r"(?<![0-9A-Za-z])A[KS]IA(?=[0-9A-Z]*[0-9][0-9A-Z]*[A-Z])
 def write(value):
     """As JSON in plain ASCII, so that half a character cut off by the older app survives too."""
     return json.dumps(value,separators=(",",":"))
-def same(a,b): return json.dumps(a,sort_keys=True)==json.dumps(b,sort_keys=True)      # 1, 1.0 and true differ here
+def same(a,b): return a==b if type(a) is type(b) in (str,int) else json.dumps(a,sort_keys=True)==json.dumps(b,sort_keys=True)      # 1, 1.0 and true differ here
 def load(text):
     def once(pairs):
         if len(dict(pairs))!=len(pairs): raise Problem("holds the same name twice")
@@ -87,11 +88,19 @@ def load(text):
         if not level: return value
     raise Problem("is nested too deeply")
 
+SHORT,MANY = 200,1<<18      # letters of a text whose answer is remembered, and how many answers
+def remembered(judge):
+    """Every save looks at all texts and names again, and nearly all are as before (SPEED-02). This is in memory only."""
+    kept = lru_cache(MANY)(judge)
+    def asked(text): return (kept if len(text)<=SHORT else judge)(text)
+    asked.judge,asked.kept,asked.__doc__ = judge,kept,judge.__doc__; return asked
+@remembered
 def named(name):
     """Whether a field with this name would hold a secret, however the name is written."""
     name = unicodedata.normalize("NFKC",name)
     whole = re.sub(r"[\W_]","",name).lower()
     return whole in WORDS or any(w in whole for w in WITHIN) or any(w.lower() in WORDS for w in re.findall("[A-Z]+(?![a-z])|[A-Z]?[a-z]+",name))
+@remembered
 def shaped(text):
     """Whether a text carries a secret. Free text may talk about keys and tokens, so words alone do not count."""
     forms = [text]
