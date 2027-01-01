@@ -167,6 +167,8 @@ app.add_middleware(Guard)      # added last, so it is asked first
 def busy(request,exc):
     if getattr(exc,"sqlite_errorcode",0) & 255 in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
         return JSONResponse({"detail":"Database busy. Retry shortly."},503,headers={"Retry-After":"1"})
+    if getattr(exc,"sqlite_errorcode",0) & 255==sqlite3.SQLITE_FULL:      # the write has already rolled back
+        return JSONResponse({"detail":"The disk is full, so nothing was saved. Free some space and try again"},507)
     raise exc
 
 @app.exception_handler(RequestValidationError)

@@ -109,11 +109,14 @@ class Memory:
                 self.changes[key] = one
     def save(self):
         if not self.path: return
+        f = None
         try:
             with tempfile.NamedTemporaryFile("w",dir=self.path.parent,delete=False,encoding="utf-8") as f:
                 json.dump(dict(asked=self.asked,away=self.away,rules=self.rules,changes=self.changes),f)
             os.replace(f.name,self.path)
-        except OSError: sys.exit(f"Cannot write the state file {self.path}, so the hourly limit could not be kept")
+        except OSError:
+            if f: Path(f.name).unlink(missing_ok=True)      # one every ten minutes would stay on a full disk
+            sys.exit(f"Cannot write the state file {self.path}, so the hourly limit could not be kept")
     def used(self,kind=None):
         self.asked = [x for x in self.asked if time.time()-x[0]<HOUR]
         return sum(kind is None or k==kind for _,k in self.asked)

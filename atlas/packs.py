@@ -94,13 +94,24 @@ def make(c,area,zone,known,since):
     """The exact text about an area, the things it tells of for the first time, and the mark of how the rest stands."""
     parts,new,stand = MAKERS[area](c,zone,known,since)
     chosen = {part:[x for r in parts[part] if (x := pick(area,part,r))] for part in SENT[area]}
+    head = f"Today is {today(zone):%A, %d %B %Y}."
     def write():
-        out = [f"Today is {today(zone):%A, %d %B %Y}."]
-        for part,(what,_) in SENT[area].items(): out.append(f"=== {what} ===\n"+("\n\n".join(map(said,chosen[part])) or "None."))
+        out = [head]
+        for part,(what,_) in SENT[area].items(): out.append(f"=== {what} ===\n"+("\n\n".join(written[part]) or "None."))
         return "\n\n".join(out)
-    text = write()
-    while len(text)>MOST:      # the longest part gives way from its end, where the least important stand
-        longest = max(chosen,key=lambda k:sum(len(said(r)) for r in chosen[k])); chosen[longest].pop()
-        if longest=="postings": chosen["numbers"][0]["left_out"] = str(int(chosen["numbers"][0]["left_out"])+1)
-        text = write()
-    return text,new,stand
+    # With years of applications thousands are too many. Each is written once and the length counted down: writing all of it again
+    # for each one left out took minutes, during which nothing could be saved.
+    written = {part:[said(r) for r in chosen[part]] for part in SENT[area]}
+    held = {part:sum(map(len,lines)) for part,lines in written.items()}
+    def size(part): n = len(written[part]); return len(f"=== {SENT[area][part][0]} ===\n")+(held[part]+2*(n-1) if n else len("None."))
+    total = len(head)+sum(2+size(part) for part in SENT[area])
+    while total>MOST:      # the longest part gives way from its end, where the least important stand
+        longest = max(chosen,key=held.get); before = size(longest)
+        chosen[longest].pop(); held[longest] -= len(written[longest].pop())
+        total += size(longest)-before
+        if longest=="postings":
+            before = size("numbers")
+            chosen["numbers"][0]["left_out"] = str(int(chosen["numbers"][0]["left_out"])+1)
+            held["numbers"] -= len(written["numbers"][0]); written["numbers"][0] = said(chosen["numbers"][0]); held["numbers"] += len(written["numbers"][0])
+            total += size("numbers")-before
+    return write(),new,stand

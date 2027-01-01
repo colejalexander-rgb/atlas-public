@@ -25,6 +25,7 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS usage_log(id INTEGER PRIMARY KEY, task TEXT NOT NULL, provider TEXT NOT NULL, model TEXT,
         effort TEXT, outcome TEXT, fresh_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER, duration_ms INTEGER,
         observed REAL NOT NULL, removed INTEGER NOT NULL DEFAULT 0)""")
+    c.execute("CREATE INDEX IF NOT EXISTS attempts_of_provider ON attempts(provider,simulated,recorded_at)")      # when a provider last worked, with every overview
 
 class Entry(Request):
     task_id:str=Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_.-]+$')
