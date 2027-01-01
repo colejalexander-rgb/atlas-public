@@ -144,6 +144,9 @@ KEEP = dict(
     income_lots="Public surplus auctions with their last bid seen. The key for the service is in no copy",
     income_lot_rules="The states, highest bid and skipped words the owner chose for those",
     income_lot_reads="How the last read of the auctions went, with its times",
+    income_lab_state="How the strategy lab's last read and scoring went. Its switch is in no copy",
+    income_lab_rules="Every rule the strategy lab ever scored, and where it stopped",
+    income_lab_predictions="What the live rules would have bought, on paper",
     food_foods="Foods the owner added or changed. They allow nothing",
     food_stock="What is in the owner's kitchen, roughly",
     food_names="What a name on a receipt means to the owner",
@@ -162,7 +165,7 @@ APPS = {
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
-    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"},
+    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
     "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split())}
 
 def check(src,dst):

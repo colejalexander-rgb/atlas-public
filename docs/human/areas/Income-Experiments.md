@@ -19,6 +19,7 @@ In your words: "a platform and eventually persistent agent for running various t
 **Built and switched off**
 
 - **Surplus auctions:** reads open government auctions in the states you choose. It waits for a free key and has never read the real list.
+- **Strategy lab:** tests thousands of rules for buying weather contracts on past prices, then follows the survivors on paper. One switch, on its own page.
 
 **Not built:** the agent. It may later suggest ideas, sort data and report.
 
@@ -26,10 +27,10 @@ In your words: "a platform and eventually persistent agent for running various t
 
 ## What is next, in order
 
-You approved building the first version of a lab that tests many strategies on past and paper data. It is switched off and uses no real money.
+The first version of the strategy lab is built. It uses no real money.
 
-1. The first version of the lab is built.
-2. Then it is clear which test runs first, and whether the 20-item test still happens. Until then you don't have to look anything up.
+1. You switch it on, under Income experiments, Strategy lab.
+2. Then it is clear whether any rule survives, and whether the 20-item test still happens. Until then you don't have to look anything up.
 
 ## What you decided
 
