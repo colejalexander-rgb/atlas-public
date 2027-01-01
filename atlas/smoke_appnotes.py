@@ -10,6 +10,8 @@ with tempfile.TemporaryDirectory() as d:
     words = Path(d)/"words.txt"; words.write_text("# made up\nZebracorp\n",encoding="utf-8")
     with server(d,settings=dict(ATLAS_PRIVATE_WORDS=str(words))) as url, browser() as b:
         def notes(): return json.load(urllib.request.urlopen(urllib.request.Request(url+"/v1/app-notes/job-search",headers={"Authorization":"Bearer "+TOKEN})))["notes"]
+        def call(path,body): call.n += 1; urllib.request.urlopen(urllib.request.Request(url+"/v1/"+path,data=json.dumps(dict(body,request_id=f"s{call.n}")).encode(),headers={"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}))
+        call.n = 0
         errors = []; page = b.new_page(viewport=dict(width=1440,height=900)); page.on("pageerror",lambda e:errors.append(str(e)))
         box = page.locator("#appnotes"); head = box.locator("> summary")
         def told(text): box.get_by_text(text,exact=False).first.wait_for()
@@ -18,7 +20,9 @@ with tempfile.TemporaryDirectory() as d:
         def add(text,file=""):
             if not box.get_by_label("New statement, one line").is_visible(): part("Add a statement")
             box.get_by_label("New statement, one line").fill(text); box.get_by_label("File the new statement is about (optional)").fill(file); press("Add statement")
-        sign_in(page,url,to="Agents"); head.click(); told("Nothing is written about this app yet.")
+        sign_in(page,url,to="Agents"); head.click(); told("written by atlas")
+        for x in notes(): call(f"app-notes/line/{x['id']}/delete",dict(revision=x["revision"]))
+        page.evaluate("loadNotes()"); told("Nothing is written about this app yet.")
         add(NASTY[:500],"atlas/app_notes.py"); told("written by you"); expect(box.locator("img").count()==0 and page.title()!="bad","text became part of the page")
         add("Made for Zebracorp"); box.locator(".wrong").first.wait_for(); expect(len(notes())==1,"a private word was kept")
         expect(box.get_by_label("New statement, one line").input_value()=="Made for Zebracorp","a refusal wipes what was typed")
@@ -37,7 +41,7 @@ with tempfile.TemporaryDirectory() as d:
         press(f"Set statement {n} aside"); told("Set aside (1)"); part("Set aside (1)"); press(f"Bring back statement {n}"); expect(comes(lambda:notes()[0]["archived"],False) is False,"not brought back")
         part(f"Change statement {n}") if not box.get_by_label("Statement",exact=True).is_visible() else None
         part(f"Delete statement {n}"); press(f"Delete statement {n} for good"); told("Nothing is written about this app yet."); expect(notes()==[],"not deleted")
-        box.get_by_label("App").select_option("finance"); told("0 of 8,000 characters used")
+        box.get_by_label("App").select_option("finance"); told("of 8,000 characters used")
         sign_out(page); expect(comes(lambda:page.evaluate("notesBox.childElementCount"),0)==0,"notes stay after signing out")
         expect(not errors,f"page errors: {errors}")
 print("\n".join(problems) if problems else "ok"); sys.exit(bool(problems))

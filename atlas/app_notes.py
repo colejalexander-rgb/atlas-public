@@ -10,6 +10,7 @@ from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import AfterValidator, Field
 import advisors, core, screen
+from first_notes import FIRST
 from core import Request, Rev, authenticate, fail, mutate, store
 
 router = APIRouter(prefix="/v1/app-notes")
@@ -23,6 +24,13 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS app_notes(id INTEGER PRIMARY KEY AUTOINCREMENT, app TEXT NOT NULL, revision INTEGER NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL,
         path TEXT, mark TEXT, checked REAL, by TEXT NOT NULL, locked INTEGER NOT NULL, archived INTEGER NOT NULL, added REAL NOT NULL, changed REAL NOT NULL)""")
     c.execute("CREATE TABLE IF NOT EXISTS app_note_history(seq INTEGER PRIMARY KEY AUTOINCREMENT, note INTEGER NOT NULL, revision INTEGER NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL, path TEXT, by TEXT NOT NULL, at REAL NOT NULL)")
+    # Once, while no statement was ever written here. SQLite remembers that one was, also after it is deleted.
+    if c.execute("SELECT 1 FROM sqlite_sequence WHERE name='app_notes'").fetchone(): return
+    now = core.now()
+    for app,rows in FIRST.items():
+        for part,text,path in rows:
+            m = mark(path) if path else None
+            c.execute("INSERT INTO app_notes(app,revision,part,text,path,mark,checked,by,locked,archived,added,changed) VALUES(?,1,?,?,?,?,?,'atlas',0,0,?,?)",(app,part,text,path,m,now if m else None,now,now))
 
 def line(text):
     if any(ord(x)<32 for x in text): raise ValueError("One statement is one line of plain text")
@@ -59,7 +67,7 @@ def fit(path):
 def public(text):
     """Refuses what matches the private list. Without a list nothing is refused here, and nothing of the notes is handed on (see told)."""
     if advisors.words() is not None and advisors.private(text,None): fail(422,advisors.PRIVATE)
-def state(n): return "plain" if n["path"] is None else "checked" if mark(n["path"])==n["mark"] else "unchecked"
+def state(n): return "plain" if n["path"] is None else "checked" if n["mark"] and mark(n["path"])==n["mark"] else "unchecked"
 COLS = ("id","app","revision","part","text","path","mark","checked","by","locked","archived","added","changed")
 def every(c,where,*args): return [dict(zip(COLS,r)) for r in c.execute(f"SELECT {','.join(COLS)} FROM app_notes WHERE {where} ORDER BY id",args).fetchall()]
 def one(c,id): return next(iter(every(c,"id=?",id)),None) or fail(404,"No such statement")
