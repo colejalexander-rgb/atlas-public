@@ -118,7 +118,7 @@ SPECS = {
     'docs/ai/specs/SAFE-03.md': ('285245934fa7', 'SAFE-03 v2', {'WATCH-1','WATCH-2','WATCH-3','WATCH-4','WATCH-5','WATCH-6','WATCH-7'}),
     'docs/ai/specs/SAFE-04.md': ('1a56581fac49', 'SAFE-04 v2', {'DRIVE-1','DRIVE-2','DRIVE-3','DRIVE-4','DRIVE-5','DRIVE-6','DRIVE-7','DRIVE-8','DRIVE-9'}),
     'docs/ai/specs/MON-01.md': ('9a09fae7d020', 'MON-01 v1', {'MON-1','MON-2','MON-3','MON-4','MON-5','MON-6'}),
-    'docs/ai/specs/LIVE-01.md': ('23c0ec5897a5', 'LIVE-01 v1', {'LIVE-1','LIVE-2','LIVE-3','LIVE-4','LIVE-5'}),
+    'docs/ai/specs/LIVE-01.md': ('45d4d08dfd14', 'LIVE-01 v1', {'LIVE-1','LIVE-2','LIVE-3','LIVE-4','LIVE-5'}),
     'docs/ai/specs/SAFE-05.md': ('126f411bc4af', 'SAFE-05 v1', {'TIMER-1','TIMER-2','TIMER-3','TIMER-4','TIMER-5','TIMER-6'}),
     'docs/ai/specs/SAFE-06.md': ('e7b35ce', 'SAFE-06 v1', {'HARD-1','HARD-2','HARD-3','HARD-4','HARD-5','HARD-6','HARD-7','HARD-8','HARD-9','HARD-10','HARD-11','HARD-12','HARD-13'}),
     'docs/ai/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
