@@ -186,7 +186,7 @@ Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. 
 
 Once Atlas runs, you can change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. In no backup.
 
-**Workday employers:** see [JOB-28](specs/JOB-28.md) (`ATLAS_ADZUNA_ID`, `ATLAS_ADZUNA_KEY` in .env (developer.adzuna.com)) and [JOB-29](specs/JOB-29.md).
+**Workday employers:** see [JOB-29](specs/JOB-29.md). [JOB-28](specs/JOB-28.md), a paid service, stays off.
 
 In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 lost it, so save it again. An employer with its own PeopleSoft search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 

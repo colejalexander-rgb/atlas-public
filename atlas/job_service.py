@@ -1,6 +1,7 @@
 """The employers that Atlas may not read at their own site, asked for at Adzuna instead. JOB-28. Off without a key of the owner's.
 
-Adzuna is a job search service. It gives the owner a free key and allows its use for a personal job search. Workday answers
+Adzuna is a job search service. It allows a personal job search, but gives
+only a few test calls free, so the owner leaves it off. Workday answers
 Atlas with a check for automated visitors, and Atlas leaves it alone (FETCH-15). So Adzuna is asked about those employers, by
 name and about once a day. It sees their names, the key and the home's internet address, and nothing else of the owner's.
 It gives only the start of a posting's text. job_fetch.py judges and keeps a posting like any other, and says so on it.
@@ -15,7 +16,7 @@ for name in ("httpx","httpcore"): logging.getLogger(name).setLevel(logging.WARNI
 SITE,LABEL = "adzuna","Adzuna"
 HOST = sources.ADZUNA
 GAP = 20*3600                     # seconds between two runs that ask it: about once a day
-MOST = 65                         # requests in one run. A free key has about 250 a day, 1,000 a week and 2,500 a month
+MOST = 65                         # requests in one run
 ROWS,PAGES,DAYS = 50,3,30         # postings on a page, pages of one employer, and how old a posting may be
 START = local.ONLY_START
 REFUSED = ("refused with status 401","refused with status 403")
