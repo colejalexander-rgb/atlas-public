@@ -19,7 +19,8 @@ Kept and tested. The owner decided on 30 December 2026 to change no scoring rule
 | Gusts count at 85 percent | Gusts of 28 to 32.9 kt are not No-Go, though the code's note says 28 grounds most aircraft. In otherwise good weather 32.9 kt scores 75, Good |
 | Averages over 10:00 to 15:59 | Visibility and cloud are averaged, so one hour at 200 m and five clear ones score 100, Excellent |
 | A station's ceiling today | Replaces the forecast's cloud. A forecast of 90 percent low cloud and a station that read 9,000 ft up to two hours ago shows Excellent. test.js holds this, so a change must be deliberate |
-| A station's ceiling for another day, or an old one | Is used too. `shown` says Not known |
+| A station's ceiling for another day | A later day leaves it out and goes by the forecast (BURBLE-01 v3). One read yesterday evening still counts today, and `shown` says Not known |
+| A station's old ceiling, today | Is used too. `shown` says Not known |
 | Missing values | Count as 5 kt wind, no rain, 10 miles visibility and clear sky, so no values scores 100. `shown` says Not known |
 | Two reports from one station | The first in the list counts, even if older. `shown` says Not known if the other would score differently |
 | Sky hidden at 100 ft (OVX) | Not read as a ceiling, so not No-Go. `shown` says Not known |
