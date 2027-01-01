@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 here = Path(__file__).resolve().parent
 sys.path.insert(0,str(here))
-import desktop_backup, updater as u
+import desktop_backup, guard, updater as u
 
 def git(folder,*args): return subprocess.run(["git","-C",str(folder),"-c","user.name=x","-c","user.email=x@example.com",*args],check=True,capture_output=True,text=True).stdout.strip()
 class FakeAtlas:
@@ -103,6 +103,24 @@ class Updater(Case):
         said = self.turn(700,may=True); self.assertEqual((new,"updated",["gig_shifts"],[]),(self.runs()[0],said["last"]["outcome"],said["last"].get("changed"),said["holds"]))
         self.assertEqual(["gig_shifts"],self.turn(pull=None)["last"]["changed"],"it stays until the next update")
         self.atlas.changes = []; self.commit("a","2"); self.assertNotIn("changed",self.turn(4000,may=True)["last"],"an older Atlas knows no such word")
+    def guard(self,later=60):
+        (self.home/"guard-seen").write_text(str(self.time+later))
+    def test_a_new_updater_arrives_by_itself_only_with_a_guard_and_reports_in(self):
+        new = self.commit("install/updater.py","x"); said = self.turn(700,may=True); self.assertEqual((["programs"],[]),(said["holds"],self.atlas.did))
+        self.guard(); said = self.turn(700); self.assertEqual((new,"updated",[]),(self.runs()[0],said["last"]["outcome"],said["holds"]))
+        trial = json.loads((self.home/"on-trial.json").read_text()); self.assertEqual((self.first,new),(trial["old"],trial["new"]))
+        newer = self.commit("a","1"); self.turn(); self.assertEqual((new,[]),(self.runs()[0],self.atlas.did),"nothing starts before the new updater has looked at main")
+        self.guard(); self.turn(700); self.assertFalse((self.home/"on-trial.json").exists()); self.assertEqual("backup",self.atlas.did[0])
+        self.turn(4000); self.assertEqual(newer,self.runs()[0])
+    def test_other_programs_wait_also_with_a_guard(self):
+        for name in ("install/reporter.py","install/guard.py","linux/run.sh","atlas/loop.py","install/Updater.py"):
+            self.assertEqual(["programs"],u.holds([name],True),name)
+    def test_a_silent_new_updater_is_taken_back_and_not_tried_again(self):
+        self.guard(); new = self.commit("install/updater.py","x"); self.turn(700,may=True); self.assertEqual(new,self.runs()[0])
+        for _ in range(guard.TRIES-1): guard.main(self.home); self.assertEqual(new,self.code.head())
+        guard.main(self.home); self.assertEqual(self.first,self.code.head()); self.assertFalse((self.home/"on-trial.json").exists())
+        self.guard(4000); said = self.turn(4000); self.assertEqual(("went-back","check",new,None,self.first),(said["last"]["outcome"],said["last"]["why"],said["last"]["commit"],said["trouble"],self.runs()[0])); self.assertNotIn("stop",self.atlas.did)
+        fixed = self.commit("install/updater.py","y"); self.guard(4000); self.turn(4000); self.assertEqual(fixed,self.runs()[0]); self.assertFalse((self.home/"reverted.json").exists())
     def test_settings_that_reach_further_wait_for_a_yes(self):
         new = self.commit("atlas/compose.yaml","x"); self.atlas.compose_found = ["atlas.volumes"],{}; said = self.turn(700,may=True)
         self.assertEqual((["settings"],self.first),(said["holds"],self.runs()[0])); self.assertNotIn("stop",self.atlas.did)
