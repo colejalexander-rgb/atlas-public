@@ -75,6 +75,13 @@ class Backup(unittest.TestCase):
         held.kill(); held.wait(); held.stdin.close(); self.assertTrue(any((self.repo/"locks").iterdir()))
         left = self.dir/"state/work-killed"; left.mkdir(); (left/"atlas.db").write_text("a whole copy")
         self.tool("run"); self.assertFalse(left.exists()); self.tool("drill")
+        # A check that was killed holds the repository to itself. A restore must get past it.
+        held = subprocess.Popen([RESTIC,"-r",str(self.repo),"--password-file",str(self.password),"--no-cache","backup","--stdin"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(600):
+            if any((self.repo/"locks").iterdir()): break
+            time.sleep(.05)
+        held.kill(); held.wait(); held.stdin.close()
+        self.tool("restore",self.dir/"back.db"); self.assertTrue((self.dir/"back.db").is_file())
 
     # These need no restic.
     @unittest.skipUnless(RESTIC,"restic is not installed")

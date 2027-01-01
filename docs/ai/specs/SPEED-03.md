@@ -21,7 +21,7 @@
 1. YEARS-1. Quick lists. With ten made-up years the list of chats answers in under half a second, and a Product Owner preview in under a tenth of the time it took. Answers stay the same. An older database gets the indexes at its next start.
 2. YEARS-2. Not in memory. Hashing, copying out of the container and restoring one app read the database in pieces.
 3. YEARS-3. Time for large copies. A step that reads or writes the whole database has an hour.
-4. YEARS-4. Full disk. Atlas starts and shows what it holds, a save answers that the disk is full and nothing was saved, and a copy that did not fit is removed.
+4. YEARS-4. Full disk. Atlas starts and shows what it holds, a save answers that the disk is full and nothing was saved, and a copy that did not fit is removed. A database that has yet to get new indexes needs room for them.
 5. YEARS-5. Cut off. After a killed or powerless backup the next one runs. Half copies are removed once no run can still be making them. A copy is marked finished only once it is on the disk.
 
 **Rollback target.** Revert the merge commit. The indexes hold no data of their own and may stay.

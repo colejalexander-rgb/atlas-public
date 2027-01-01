@@ -219,6 +219,7 @@ class Tool:
 
     def restore(self,dest):
         self.ready()
+        self.restic("unlock")      # a check that was cut off must not stand in the way of the restore
         folder = Path(str(dest)+"-folders")
         for p in (Path(dest),folder):
             if p.exists(): raise Problem(f"{p} already exists. Choose a new file")

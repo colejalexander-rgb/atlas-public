@@ -46,7 +46,7 @@ def chosen(folder,name=None):
     return found[0]
 def keep(live,known,folder):
     """Keep this file as a finished copy, in the form that desktop_backup.py makes and checks."""
-    folder.mkdir(exist_ok=True); name = f"atlas-{backup.now():%Y%m%d-%H%M%S}"
+    folder.mkdir(exist_ok=True); backup.clear_unfinished(folder); name = f"atlas-{backup.now():%Y%m%d-%H%M%S}"
     if (folder/(name+".db")).exists(): raise RuntimeError("A copy of this second exists already. Try again")
     with tempfile.TemporaryDirectory(dir=folder,prefix="unfinished-") as d:
         part,note = Path(d)/"copy.db",Path(d)/"copy.json"; shutil.copyfile(live,part)
