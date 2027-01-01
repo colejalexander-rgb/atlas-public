@@ -58,6 +58,9 @@ def words_of(text):
     except (ValueError,RecursionError): return []
     return [str(w) for w in found if isinstance(w,(str,int,float))] if isinstance(found,list) else []
 def lead(c,id): return (c.execute("SELECT coalesce(duplicate_of,id) FROM job_postings WHERE id=?",(id,)).fetchone() or (id,))[0]
+def dropped(c):
+    """[(ID, the rule it failed, what it was or None, when)] of the postings that the rules dropped and Atlas does not hold (JOB-27)."""
+    return [(id,why,json.loads(about) if about else None,at) for id,why,about,at in c.execute("SELECT id,why,about,at FROM job_dropped WHERE coalesce(why,'')<>'held' AND id NOT IN (SELECT id FROM job_postings) ORDER BY at DESC,id")]
 def gone(p):
     """Why a posting is not open, or None while it is. The one place that says so (JOB-15). p has active, link_status and absent.
     "left" is not "closed": the older app's copy no longer brings it, which can also mean that it was screened out there."""

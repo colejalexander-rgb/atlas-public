@@ -2,7 +2,7 @@
 
 It only reads. What the page asks for and how it is sorted and filtered is in job_search.py.
 """
-import json, re
+import hashlib, json, re
 from adapters.jobsearch.posting import company_key
 from core import fail
 from job_store import SENT, about, gone, rows, words_of
@@ -69,6 +69,11 @@ def shown(c,only=None):
         p["gone"] = gone(p)      # absent stays beside it: the date of the copy that lacked it, or None
     stand_ins(found)
     return found
+def part_of(found,start,size):
+    """(a part of a list, what stood before it and what stands up to its end, each as a short digest of the IDs). A page that loads
+    a list part by part sees by them whether the list is still the one it began with (JOB-27)."""
+    mark = lambda end:hashlib.sha256("\n".join(p["id"] for p in found[:end]).encode()).hexdigest()[:16]
+    return found[start:start+size],dict(before=mark(start),mark=mark(start+size))
 def together(a,b):
     """Whether two postings of a job were listed at the same time. Otherwise the job was listed again."""
     return a["first_seen"]<=b["last_seen"] and b["first_seen"]<=a["last_seen"]
