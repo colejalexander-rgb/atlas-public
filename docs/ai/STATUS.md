@@ -89,6 +89,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [INCOME-04](specs/INCOME-04.md) | Income experiments that Atlas keeps | installed | The owner's own use |
 | [INCOME-05](specs/INCOME-05.md) | Reading the government's surplus auctions | off | The owner's free key, then a first real answer |
 | [INCOME-06](specs/INCOME-06.md) | The page Income experiments | installed | The owner's own use |
+| [INCOME-07](specs/INCOME-07.md) | The strategy lab | off | The owner's switch |
 
 ## Status, services and alerts
 
