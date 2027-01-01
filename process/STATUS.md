@@ -42,6 +42,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The owner's yes |
 | [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The owner's yes |
 | [JOB-26](specs/JOB-26.md) | Towns, local jobs and hidden employers under Settings | installed | A look with the owner's own settings |
+| [JOB-27](specs/JOB-27.md) | The limits beside the jobs, and one list without an end | installed | A look with the owner's own records |
 
 ## Finance
 

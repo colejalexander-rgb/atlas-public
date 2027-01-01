@@ -1,27 +1,48 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',goal:5,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:''}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:''}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
 const jobTab=(v=jobs.view)=>v==='decide'?'today':v==='add'?jobTab(adding.from||'today'):v==='apply'?jobTab(applying.from||'today'):v
-const LEFTOUT={pay:'pays no more than a job you refused for its pay',too_senior:'is marked senior',location:'is in a place you refused',work:'is a kind of work you refused three times',limit_pay:'pays less than your lowest',limit_years:'asks for more years than your limit',limit_drive:'is further away than your limit',limit_title:'has a title you leave out'}
 const jobMoney=v=>'$'+Math.round(v).toLocaleString('en-US')
 const daysAgo=t=>{const d=new Date(t),now=new Date();d.setHours(0,0,0,0);now.setHours(0,0,0,0);return Math.round((now-d)/864e5)}
 const inWeek=()=>{const d=new Date();d.setDate(d.getDate()+7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const jobButton=(name,go,key=name)=>{const b=el('button',name);b.type='button';b.key=key;b.onclick=go;return b}
 // The job on the screen stays there while it is a pick, whatever a new reading brings. Later puts a pick behind the others.
 const jobQueue=()=>{const p=jobs.data?.picks||[],at=x=>x.id===jobs.shown?-2:jobs.later.indexOf(x.id);return [...p].sort((a,b)=>at(a)-at(b))}
+// The address of a part of the one list of picks (JOB-27).
+const jobPart=(start,size)=>{const began=new Date();began.setHours(0,0,0,0);return 'job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&start='+start+'&size='+size}
+// More of the list, as its end comes near. The last job that is there is asked for again: when it is another one the list has changed, and all of it is read again.
+// What is there stays as it is, so that an open text, the keyboard and the place do not move.
+async function moreJobs(){
+ const d=jobs.data,n=d?.picks.length;if(!n||n>=d.waiting||jobs.busy||jobs.more)return
+ if(jobs.day!==today())return loadJobs()
+ const current=session,mine=jobs.asked;jobs.more=true;jobEnd();let got=null,lost=''
+ try{got=await api(jobPart(n-1,26),undefined,false,15)}catch(e){lost=e.message}
+ if(current!==session)return
+ jobs.more=false
+ if(mine!==jobs.asked||jobs.data!==d){jobEnd();return}      // read again, or decided about, meanwhile
+ if(!got){jobEnd(lost);return}
+ if(got.waiting!==d.waiting||got.picks[0]?.id!==d.picks[n-1].id){jobs.size=Math.min(1000,n+25);return loadJobs()}
+ const more=got.picks.slice(1);jobs.data={...d,picks:[...d.picks,...more]};jobs.size=Math.min(1000,jobs.data.picks.length)
+ if(jobs.end?.parentNode&&['today','decide'].includes(jobs.view)){jobs.end.before(...more.map(jobPickRow));jobs.drawn=jobsNow();jobEnd()}else drawJobs()
+}
+const jobEnd=lost=>{const d=jobs.data;if(d)jobs.end?.tell(d.picks.length,d.waiting,jobs.more,lost)}
+// What the page is drawn from.
+const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
+// The job after this one in the list that was not put off.
+function jobAfter(id){const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id);return [...l.slice(i+1),...l.slice(0,Math.max(0,i))].find(p=>!jobs.later.includes(p.id))?.id||''}
 // own is the reading that a press waits for. It ends the press, and any other reading leaves it alone.
 async function loadJobs(own){
  if(jobs.busy&&!own)return
  const current=session,mine=++jobs.asked,old=()=>current!==session||mine!==jobs.asked
- if(jobs.day!==today()){jobs.day=today();jobs.goal=5;jobs.later=[];jobs.shown=''}
- const began=new Date();began.setHours(0,0,0,0)
+ if(jobs.day!==today()){jobs.day=today();jobs.size=25;jobs.later=[];jobs.shown=''}
+ loadLooks()
  try{
   if(jobs.settle)await settleJob()
   if(old())return
-  const d=await api('job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&goal='+jobs.goal,undefined,false,15)
+  const d=await api(jobPart(0,jobs.size),undefined,false,15)
   if(old())return
   if(!Array.isArray(d.picks))throw Error('Atlas sent nothing to show.')
   // The first postings came in while the list was open. It stays open.
@@ -39,7 +60,7 @@ function drawJobs(fresh){
  allJobs.hidden=jobs.view!=='all'
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p)jobShows(p.id)}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
- const now=JSON.stringify([d,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.all,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career]);if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
+ const now=jobsNow();if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
  const held=jobDay.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
  // These parts stay, so that a screen reader hears what is said in the second.
  if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),tolds:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews apptabs';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';q.tolds.className='jobtolds';q.tolds.append(q.told);jobDay.append(q.row,q.tolds,q.body)}
@@ -47,7 +68,7 @@ function drawJobs(fresh){
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
   if(empty&&!['all','settings'].includes(k))continue
-  const n=k==='today'?d?.picks.length:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
+  const n=k==='today'?d?.waiting:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
@@ -58,15 +79,23 @@ function drawJobs(fresh){
   if(d)body.push(...jobAge(d),...(jobs.view==='applied'?jobApplied:jobToday)(d))
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
+ else if(d?.held)body.push(lookBox())
  row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
  if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobTop();to?.focus({preventScroll:true})}
 }
 // back is the posting that was open, when this is the way back from it.
 function turnJobs(view,back){
- if(!back){jobs.from='';jobs.told={}}
+ look.want='';if(!back){jobs.from='';jobs.told={}}
  if(hunt.open)closeQuietly()
- jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs()
- const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:!row})
+ jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs();else loadLooks()
+ const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:true})
+ if(row)jobSpot(row,back)
+}
+// The place in the list that a job was opened from. Coming back from that job leads there, and from another one to its own row.
+const leaveSpot=id=>{jobs.spot={id,view:jobs.view,y:globalThis.scrollY}}
+function jobSpot(row,id){
+ const s=jobs.spot;jobs.spot=null;if(s?.id===id&&s.view===jobs.view)globalThis.scrollTo?.(0,s.y)
+ const r=row.getBoundingClientRect?.();if(r&&(r.top<60||r.bottom>innerHeight-80))row.scrollIntoView({block:row===jobTop()?'start':'center'})
 }
 function closeQuietly(){const from=jobs.from;jobs.from='';closePosting();jobs.from=from}
 // Opens a posting with everything about it. Back leads to where it was opened.
@@ -75,6 +104,7 @@ async function showJob(id){
   const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt();if(current!==session)return
   if(!hunt.parts){jobs.told={text:'The posting cannot be opened, because the list of jobs could not be read. '+hunt.lost+' Press it again to try once more.'};drawJobs();return}
  }
+ if(jobs.view!=='all')leaveSpot(id)
  // From the page for applying the way back is the one from there, so that the two never lead to each other for ever.
  const from=jobs.view==='all'?'':jobs.view!=='apply'?jobs.view:applying.from==='all'?applying.back:applying.from;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
 }
@@ -94,23 +124,17 @@ function jobAge(d){
  if(old(d.as_of))out.push('What the older app holds was last brought over on '+dayOf(d.as_of)+'.')
  return out.length?[el('p',out.join(' '))]:[]
 }
-function jobLeft(d){
- const out=Object.entries(d.left_out||{});if(!out.length)return []
- const box=el('details',''),s=el('summary',many(out.reduce((n,[,v])=>n+v,0),'job')+' left out because of '+(out.every(([k])=>k.startsWith('limit'))?'your limits':out.some(([k])=>k.startsWith('limit'))?'your limits and earlier answers':'your earlier answers')),u=el('ul','');s.key='left out'
- u.append(...out.map(([k,n])=>el('li',n+(n===1?' ':', each of which ')+LEFTOUT[k])));box.append(s,u,el('p',(out.every(([k])=>k.startsWith('limit'))?'':'An answer counts for 90 days, or until you take it back. ')+'These jobs are still under All jobs.'),jobButton('Change your limits',()=>openJobSettings('limits'),'limits left'));return [box]
-}
 // The rating as a ring that fills up, with the number in it.
 function jobRing(rank,fresh){
  const i=el('i',String(Math.round(rank))),g=drawing('svg',{viewBox:'0 0 40 40'}),c=(cls,more={})=>drawing('circle',{cx:20,cy:20,r:17,class:cls,...more});i.className='jobring'+(fresh?' new':'')
  g.setAttribute('aria-hidden','true');g.append(c('all'),c('part',{pathLength:100,'stroke-dasharray':Math.max(0,Math.min(100,rank))+' 100'}));i.append(g);i.title='Rating '+Math.round(rank)+' of 100';return i
 }
-function pickJob(id){jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobs.fresh=Date.now();jobNext()}
+function pickJob(id){if(jobs.view==='today')leaveSpot(id);jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobs.fresh=Date.now();jobNext()}
 const jobSeen=n=>n&&n.offsetParent!==null?n:null
 // The pick on the screen: beside the list where there is room, and in its place on a narrow page.
 const pickSeen=()=>jobSeen(jobDay.querySelector?.('.jobpick'))
 const jobTop=()=>jobs.view==='decide'&&jobSeen(jobDay.querySelector('.picktitle'))||jobs.view==='settings'&&jobs.part&&jobSeen(setting.title)||[...jobDay.querySelectorAll('.jobtitle')].find(jobSeen)
 const jobFocus=()=>jobTop()?.focus({preventScroll:true})
-const jobMore=()=>{jobs.goal=jobs.data.decided+5;jobs.told={};jobs.view='decide';return loadJobs().then(jobFocus)}
 // How many jobs came how far, when Atlas looked last, and adding a job.
 function jobStrip(d){
  const box=el('div',''),way=el('dl',''),looked=jobFetched();box.className='jobstrip';way.className='jobway'
@@ -127,16 +151,16 @@ function jobPickRow(p){
  const b=jobButton('',()=>pickJob(p.id),'pick '+p.id),words=el('span',''),money=el('small',payOf(p));b.className='jobline-pick';b.ariaCurrent=String(p.id===jobs.shown);money.className='money'
  words.append(el('b',p.title),el('small',jobMeta(p)),money);b.append(jobRing(p.rank,p.new),words);const tag=p.new?'new':jobs.later.includes(p.id)?'later':'';if(tag){const t=el('em',tag);t.className=p.new?'on':'';b.append(t)}return b
 }
+// All that is due. More than a few scroll in a box of their own, so that the list of jobs stays near.
+function jobSteps(d){const b=el('div','');b.className='jobsteps';b.append(...d.steps.map(jobStep));return b}
 // The picks, and beside them the one that is open. On a narrow page one of the two shows.
 function jobToday(d){
- const n=d.picks.length,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':d.decided?'Done for today':'No new job is worth your time today')
+ const n=d.waiting,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':d.decided?'You have decided about every job':'No new job is worth your time today')
  desk.className='jobdesk'+(p?jobs.view==='decide'?' one':'':' bare');side.className='jobside';list.className='day-card joblist';title.className='jobtitle';title.tabIndex=-1;title.key='title'
- list.append(title,...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',d.decided?'You decided about '+many(d.decided,'job')+'. '+(d.waiting?many(d.waiting,'more is','more are')+' worth a look.':'Nothing else is worth a look right now.'):jobNone(d))]),...d.picks.map(jobPickRow))
- if(!n&&d.waiting){const b=jobButton('Show five more',jobMore,'more');b.className='solid';list.append(jobRowOf(b))}
- list.append(...jobLeft(d))
- const next=jobCard('What to do next',...(d.steps.length?(jobs.all?d.steps:d.steps.slice(0,5)).map(jobStep):[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]),...(d.steps.length>5?[jobButton(jobs.all?'Show only the first five':'Show '+(d.steps.length-5)+' more',()=>{jobs.all=!jobs.all;drawJobs()},'all steps')]:[]))
- side.append(list,next);desk.append(side,...(p?[jobDecide(d,p)]:[]))
- return [jobStrip(d),desk,...(d.problem?[el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years. HOST.md, under New job postings, says how to save them.')]:[])]
+ list.append(title,...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
+ const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
+ side.append(next,list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
+ return [jobStrip(d),lookBox(),desk,...(d.problem?[el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years. HOST.md, under New job postings, says how to save them.')]:[])]
 }
 // The posting beside what Atlas knows of the owner. Unknown says so.
 function jobFacts(p,d){
@@ -177,9 +201,14 @@ const hasKeys=()=>single&&(globalThis.matchMedia?.('(pointer:fine)').matches??fa
 const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clipped(p.title)+'” is saved.')],
  ['I applied','A',()=>doJob(p,{status:'applied',next_action:'Follow up',next_action_at:inWeek()},'“'+clipped(p.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(inWeek()+'T12:00')+'.')],
  ['Not interested','X',()=>{if(jobEarly())return;jobs.why=jobs.why?'':p.id;drawJobs();[...jobDay.querySelectorAll('button')].find(b=>b.key===(jobs.why?'why experience':'do X'))?.focus({preventScroll:true});if(jobs.why)jobDay.querySelector('.jobwhy').scrollIntoView({block:'nearest'})}],
- ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];jobs.shown='';jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.picks.length>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
+ ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];jobShows(jobAfter(p.id));jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.waiting>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
 const jobNo=(p,reasons)=>doJob(p,{status:'passed',reasons,day:today()},'“'+clipped(p.title)+'” is out.'+(reasons.length?' Reason: '+REFUSED[reasons[0]]+'.':''))
-const jobNext=()=>{(jobs.view==='today'&&pickSeen()?jobDay.querySelector('.picktitle'):jobTop())?.focus({preventScroll:true});if(jobDay.getBoundingClientRect?.().top<0)jobDay.scrollIntoView({block:'start'})}
+const jobNext=()=>{(jobs.view==='today'&&pickSeen()?jobDay.querySelector('.picktitle'):jobTop())?.focus({preventScroll:true})
+ const row=jobSeen([...jobDay.querySelectorAll('.jobline-pick')].find(b=>b.ariaCurrent==='true'));jobAhead()
+ // Beside the list the page stays where the list is. Alone on the page the job begins at the top.
+ if(row)row.scrollIntoView({block:'nearest'});else if(jobDay.getBoundingClientRect?.().top<0)jobDay.scrollIntoView({block:'start'})}
+// On a narrow page the list is away while jobs are decided about. It goes on loading before the last one is reached.
+function jobAhead(){const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===jobs.shown);if(l.length-i<=5)moreJobs()}
 // A second press on the same spot must not decide about the job that has just come up there.
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
@@ -205,7 +234,7 @@ async function settleJob(){
  if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
- else{if(jobs.shown===s.id)jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
+ else{if(jobs.shown===s.id)jobShows(jobAfter(s.id));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
 // Every part of the press has to be there: another change can have the same stage and the same next step.
@@ -238,4 +267,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}

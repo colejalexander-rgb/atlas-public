@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: development.*
+*State: installed. Waits for a look with the owner's own records.*
 
 ## JOB-27 v1
 

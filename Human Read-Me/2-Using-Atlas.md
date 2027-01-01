@@ -48,7 +48,8 @@ What needs you, who is working and how far development is. Press a row to go to 
 
 Atlas finds jobs, helps you decide and keeps track. You send every application yourself.
 
-- **Today** picks at most five jobs and lists what to do next: late steps, interviews, offers and applications that went quiet.
+- **Today** has every job that is worth a look in one list, best first. It goes on as you scroll. Above it stands what to do next: late steps, interviews, offers and applications that went quiet.
+- **What Atlas looks for** stands above the jobs: titles, lowest pay, drive, years and how many places it reads. Press one to change it. **Left out** opens every rule with the number of jobs it left out, the jobs themselves and the towns that are not on your list.
 - **The open pick** shows pay, years and skills beside yours, with the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. Fixed rules read the posting and can miss something, so read it before you apply.
 - **Get ready to apply** says which resume fits best, has your usual answers to copy and keeps the posting as it read that day. **I sent it** sets a follow-up a week later.
 - **Applied** shows where each application stands. **Add an interview** and **Add an offer** are inside each one. **What gets answers** adds up what worked.

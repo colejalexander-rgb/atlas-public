@@ -1,6 +1,6 @@
 // Job Search on the owner's own records, kept in Atlas (JOB-05). The postings are a copy. What the owner decides about them is changed here (JOB-06).
 // Whatever a posting says goes in as text.
-const huntBox=el('div',''),hunt={data:null,shown:false,lost:'',asked:0,start:0,parts:null,open:'',view:0,busy:false,told:{},forms:new Map(),body:null,past:false}
+const huntBox=el('div',''),hunt={data:null,shown:false,lost:'',asked:0,size:25,more:false,spot:null,parts:null,open:'',view:0,busy:false,told:{},forms:new Map(),body:null,past:false}
 huntBox.id='hunt'
 const STAGES={none:'No decision yet',shortlisted:'Saved',ready_to_apply:'Ready to apply',applied:'Applied',recruiter_screen:'Recruiter screen',interview:'Interview',offer:'Offer',rejected:'Rejected',withdrawn:'Withdrawn',closed:'Closed',passed:'Not interested',hidden:'Hidden employer'}
 const REFUSED={experience:"Needs experience I don't have",too_senior:'Too senior for me',work:'Not the kind of work I want',pay:'Pay too low',schedule:'Hours, travel or on-call',location:'Location or commute',company:'Not this company',closed:'Posting is closed or filled',other:'Something else'}
@@ -24,27 +24,38 @@ async function loadHunt(focus){
  const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder()
  if(q){q.count.textContent='Looking…';q.order.value=order}
  try{
-  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start:hunt.start,weak:!!hunt.weak},true,10)
+  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start:0,size:hunt.size,weak:!!hunt.weak},true,10)
   if(old())return
-  // The list can have become shorter than the page that was asked for.
-  if(d.start&&!d.rows.length){hunt.start=0;return loadHunt(focus)}
-  hunt.data=d;hunt.start=d.start;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
+  hunt.data=d;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
  }catch(e){if(old())return;hunt.lost=e.message}
  drawHunt()
  if(focus&&!hunt.lost)(hunt.parts.list.children[0]?.post||hunt.parts.count).focus()
 }
+// 25 more, as the end of the list comes near (JOB-27). It is asked and told like the picks: moreJobs() says how.
+async function moreHunt(){
+ const d=hunt.data,q=hunt.parts,n=d?.rows.length;if(!q||!n||n>=d.found||hunt.more||hunt.busy)return
+ const current=session,mine=hunt.asked;hunt.more=true;huntEnd();let got=null,lost=''
+ try{got=await api('job-search/find',{words:q.words.value.trim(),status:q.status.value||'',order:huntOrder(),start:n-1,size:26,weak:!!hunt.weak},true,10)}catch(e){lost=e.message}
+ if(current!==session)return
+ hunt.more=false
+ if(mine!==hunt.asked||hunt.data!==d){huntEnd();return}
+ if(!got){huntEnd(lost);return}
+ if(got.found!==d.found||got.rows[0]?.id!==d.rows[n-1].id){hunt.size=Math.min(1000,n+25);return loadHunt()}
+ const more=got.rows.slice(1);hunt.data={...d,rows:[...d.rows,...more]};hunt.size=Math.min(1000,hunt.data.rows.length);q.list.append(...more.map(postRow));huntEnd()
+}
+const huntEnd=lost=>{const d=hunt.data;if(d)hunt.parts?.end.tell(d.rows.length,d.found,hunt.more,lost)}
 function huntParts(){
- const q={note:el('div',''),lost:el('div',''),sift:el('form',''),count:el('p',''),listed:el('div',''),list:el('div',''),turn:el('div',''),weak:el('div',''),posting:el('div',''),panes:el('div','')}
- q.sift.className='sift';q.tally=el('div','');q.tally.className='tally';q.listed.className='listed';q.turn.className='turn';q.panes.className='panes';q.posting.className='posting host';q.count.role='status';q.count.tabIndex=-1
+ const q={note:el('div',''),lost:el('div',''),sift:el('form',''),count:el('p',''),listed:el('div',''),list:el('div',''),end:endless(moreHunt),weak:el('div',''),posting:el('div',''),panes:el('div','')}
+ q.sift.className='sift';q.tally=el('div','');q.tally.className='tally';q.listed.className='listed';q.panes.className='panes';q.posting.className='posting host';q.count.role='status';q.count.tabIndex=-1
  const put=(label,n)=>{const l=el('label',label);n.className='field';l.append(n);q.sift.append(l);return n}
  q.told=el('div','');q.told.className='told'
  q.words=put('Title, employer or place',el('input',''));q.words.type='search';q.words.autocomplete='off';q.words.spellcheck=false;q.words.maxLength=200;q.words.enterKeyHint='search'
  q.status=put('Your status',el('select',''));q.order=put('Order',el('select',''))
  for(const [value,name] of [['best','Best rating first'],['newest','Newest found first']])q.order.append(option(value,name))
  q.order.value=huntOrder()
- const again=()=>{clearTimeout(q.idle);hunt.start=0;loadHunt()}
+ const again=()=>{clearTimeout(q.idle);hunt.size=25;loadHunt()}
  q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
- q.about=el('details','');q.about.append(el('summary','About this list'),q.note);q.tally.append(q.count,jobButton('Add a job',openAdd,'add'));q.listed.append(q.list,q.turn,q.weak,q.about);q.weak.className='turn';q.panes.append(q.listed,q.posting)
+ q.about=el('details','');q.about.append(el('summary','About this list'),q.note);q.tally.append(q.count,q.weak,jobButton('Add a job',openAdd,'add'));q.listed.append(q.about,q.list,q.end);q.panes.append(q.listed,q.posting)
  return q
 }
 function postRow(p){
@@ -66,19 +77,24 @@ function drawHunt(){
  const chosen=q.status.value||''
  q.status.replaceChildren(...[['','Any status ('+(d.held-(d.left||0))+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[]),...(d.local||chosen==='local'?[['local','Local jobs ('+(d.local||0)+')']]:[]),...(d.left||chosen==='left'?[['left','Left the older app’s copy ('+(d.left||0)+')']]:[])].map(([value,name])=>option(value,name)))
  q.status.value=chosen
- const last=d.start+d.rows.length
- q.count.textContent=d.found?(d.found>d.size?(d.start+1)+' to '+last+' of ':'')+many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
+ q.count.textContent=d.found?many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
  const n=document.activeElement,held=q.list.contains?.(n)&&(n.posting||n.of),name=n?.stage
  q.list.replaceChildren(...d.rows.map(postRow))
  // The same button again, or the posting when its button is gone.
  if(held){const row=[...q.list.children].find(r=>r.post.posting===held);([...(row?.querySelectorAll('.quick button')||[])].find(b=>name&&b.stage===name)||row?.post)?.focus({preventScroll:true})}
- if(d.weak||hunt.weak){const b=el('button',d.weak?'Show '+many(d.weak,'weak match','weak matches')+' too':'Hide weak matches');b.type='button';b.onclick=()=>{hunt.weak=!hunt.weak;hunt.start=0;loadHunt(true)};q.weak.replaceChildren(b)}else q.weak.replaceChildren()
- const go=(name,start,on)=>{const b=el('button',name);b.type='button';b.disabled=!on;b.onclick=()=>{hunt.start=start;loadHunt(true)};return b}
- q.turn.replaceChildren(...(d.found>d.size?[go('Previous '+d.size,Math.max(0,d.start-d.size),d.start>0),go('Next '+d.size,d.start+d.size,last<d.found)]:[]))
+ if(d.weak||hunt.weak){const b=el('button',d.weak?'Show '+many(d.weak,'weak match','weak matches')+' too':'Hide weak matches');b.type='button';b.onclick=()=>{hunt.weak=!hunt.weak;hunt.size=25;loadHunt(true)};q.weak.replaceChildren(b)}else q.weak.replaceChildren()
+ huntEnd()
+}
+// Opening and closing change how wide the list is, or whether it is there. The row that was pressed stays where it was on the screen.
+function huntHold(id,change){
+ const at=()=>{const b=[...hunt.parts.list.children].find(r=>r.post.posting===id)?.post;return b?.offsetParent?b.getBoundingClientRect().top:null},was=at();change();const now=at()
+ if(was==null&&now!=null&&hunt.spot?.id===id)globalThis.scrollTo?.(0,hunt.spot.y)
+ else if(was!=null&&now!=null)globalThis.scrollBy?.(0,now-was)
+ const y=at();if(y!=null&&(y<60||y>innerHeight-80))[...hunt.parts.list.children].find(r=>r.post.posting===id).scrollIntoView({block:'center'})
 }
 function closePosting(){
- const id=hunt.open;hunt.open='';hunt.view++;tidyHunt();huntBox.className='';hunt.body=null;hunt.parts.posting.replaceChildren()
- for(const {post:b} of hunt.parts.list.children){b.ariaCurrent='false';if(b.posting===id)b.focus()}
+ const id=hunt.open;hunt.open='';hunt.view++;tidyHunt();huntHold(id,()=>{huntBox.className='';hunt.body=null;hunt.parts.posting.replaceChildren()})
+ for(const {post:b} of hunt.parts.list.children){b.ariaCurrent='false';if(b.posting===id)b.focus({preventScroll:true})}
  if(jobs.from){turnJobs(jobs.from,id);jobs.from='';return}
  if(document.activeElement===document.body)hunt.parts.words.focus()
 }
@@ -87,7 +103,7 @@ function tidyHunt(){for(const [id,f] of hunt.forms)if(!f.mine().length)hunt.form
 // pass: open it at the reasons for not being interested.
 async function openPosting(id,pass){
  const current=session,mine=++hunt.view,q=hunt.parts,body=el('div',''),back=el('button',jobs.from?'Back to '+JOBVIEWS[jobTab(jobs.from)]:'Back to the list');back.type='button';back.onclick=closePosting
- tidyHunt();hunt.open=id;hunt.body=body;hunt.past=false;if(hunt.told.id!==id)tellHunt();huntBox.className='reading';for(const {post:b} of q.list.children)b.ariaCurrent=String(b.posting===id)
+ tidyHunt();hunt.open=id;hunt.body=body;hunt.past=false;if(hunt.told.id!==id)tellHunt();if(huntBox.className!=='reading')hunt.spot={id,y:globalThis.scrollY};huntHold(id,()=>{huntBox.className='reading'});for(const {post:b} of q.list.children)b.ariaCurrent=String(b.posting===id)
  body.append(el('p','Loading the posting…'));q.posting.replaceChildren(back,body);q.posting.scrollTop=0;back.focus({preventScroll:true});back.scrollIntoView?.({block:'nearest'})
  try{const d=await api('job-search/postings/'+encodeURIComponent(id),undefined,false,10);if(current===session&&mine===hunt.view){drawPosting(body,d);if(pass)hunt.forms.get(id).pass()}}
  catch(e){if(current===session&&mine===hunt.view){const again=el('button','Try again');again.type='button';again.onclick=()=>openPosting(id,pass);body.replaceChildren(el('p','The posting could not be read. '+e.message),again)}}
@@ -322,4 +338,4 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){forgetFetch();forgetJobs();forgetOwner();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,read:'',shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false})}
+function forgetHunt(){forgetFetch();forgetJobs();forgetOwner();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,size:25,more:false,spot:null,read:'',shown:false,lost:'',parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false})}
