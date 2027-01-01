@@ -106,6 +106,7 @@ class Sent(Case):
     def test_which_resume(self):
         self.facts(resumes=[dict(name="plants",text="Seedlings"),dict(name="shop",text="Till")]); self.assertIn("Choose",self.preview(code=409)["detail"]); self.assertEqual("shop",self.preview(resume="shop")["resume"]); self.preview(resume="none",code=409)
         s = own(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(s)); self.send(dict(postings=[one(1,description="Seedlings, compost and pruning in a greenhouse")]),name="b"); self.finish(name="b",update=True); self.assertEqual("plants",self.preview()["resume"])
+        self.facts(resumes=[dict(name="shop",text="Till")]); self.assertEqual("shop",self.preview()["resume"],"The closest resume has no text here yet")
         self.facts(resumes=[]); self.assertIn("Settings first",self.preview(code=409)["detail"])
     def test_too_much_and_nothing(self):
         self.ready(); self.assertIn("30",self.preview(questions="\n".join(f"Question {n}" for n in range(31)),code=422)["detail"]); self.send(dict(postings=[one(1,description=None)]),name="b"); self.finish(name="b",update=True); self.assertIn("no text",self.preview(code=409)["detail"])
