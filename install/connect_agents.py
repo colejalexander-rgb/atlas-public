@@ -20,7 +20,7 @@ LEAST = 3.5*2**30                     # bytes that Docker needs. 4 GB is what it
 SCOPES = dict(loop=["read"],worker=["worker"],reviewer=["read","review"])
 KEEP = dict(keep_early=40,keep_middle=20,keep_last=5)      # percent of the week that stays the owner's: early, in the last three days and on the last day
 WAIT = 60*60                          # seconds for the first build of the images
-# The third text in agents/, software-architect.txt, is for an agent that the owner adds on the page. Nothing here makes or switches on that one (LINE-02).
+# The other texts in agents/, software-architect.txt and test-engineer.txt, are for agents that the owner adds on the page. Nothing here makes or switches on those (LINE-02, LINE-03).
 CREW = {"software-developer":dict(name="Software Developer",duty="Does one small job on Atlas's own code",model="sonnet",effort="medium"),
         "code-reviewer":dict(name="Code Reviewer",duty="Reads each finished job and looks for a reason to send it back",model="opus",effort="high")}
 FIRST = dict(id="add-a-job-slows-down",title="Let Add a job leave a site alone that asked Atlas to slow down",agent="software-developer",project="atlas",test="jobs",needs_review=True,max_attempts=2,max_seconds=2400,
