@@ -1,6 +1,6 @@
 # Atlas fetches new job postings
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for a look at every source. Workday refuses automated visitors, so the older app still reads it.*
 
@@ -106,7 +106,7 @@ v2 follows a review of the first build on the same day. It says which boards cou
 8. FETCH-8. As version 4.
 9. FETCH-9. As version 4.
 10. FETCH-10. As version 4.
-11. FETCH-11. As version 4.
+11. FETCH-11. As version 4, but a source that answered too slowly comes after all the others in the next run, for that run. So when several are slow, those that were not reached get their turn.
 12. FETCH-12. As version 4.
 13. FETCH-13. As version 4.
 14. FETCH-14. As version 4.
@@ -115,4 +115,4 @@ v2 follows a review of the first build on the same day. It says which boards cou
 
 **Checks.** atlas/test_job_fetch.py with pretend sites and a pretend clock: a slow board before a good one, a slow board whose list is read, and the next run.
 
-**Known limits.** The request under way when the time is over is waited for, up to 45 seconds. A site whose list alone takes more than 7.5 minutes is never read. Until now it was, if nothing else needed the time.
+**Known limits.** The request under way when the time is over is waited for, up to 45 seconds. Three or more slow sites can still fill one run. Then the rest is read in the next one. A site whose list alone takes more than 7.5 minutes is never read, and its postings stay listed. Until now it was read, if nothing else needed the time. Postings that cannot be read in full are tried again at each run, so on a slow site with many of them the good ones behind them wait.
