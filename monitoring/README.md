@@ -62,3 +62,7 @@ atlas/monitor.py applies this contract with the server's clock, and Atlas's firs
     python watch.py --base https://name.tailnet.ts.net --state watch.json
 
 It prints a line only when Atlas becomes unreachable (three checks in a row) or comes back (three in a row), and exits with code 1 while it is unreachable. It holds no credential and sends nothing. Pass `--planned-until` with a time and offset before a planned shutdown. Scheduling it and reading its output are not set up. It has been tested only against a stand-in server.
+
+## Watching the copy in Google Drive
+
+`drive_watch.gs` runs at Google, in the owner's own account, and emails them when the newest backup did not arrive. Its steps are at its top. SAFE-03 in process/specs says what it cannot tell.

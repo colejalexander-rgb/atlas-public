@@ -274,7 +274,7 @@ A simple way to keep a copy away from the computer. **It is not encrypted.** Any
 
 **When this computer is lost,** the Google sign-in is enough. Download the newest pair and restore it into a new Atlas as in section 6. The connection to the bank and the sign-in to ChatGPT are not in the copy, and limited sign-ins and passkeys do not survive a restore, so set them up again.
 
-**To hear when a copy does not arrive,** set up [install/drive_watch.gs](install/drive_watch.gs) by the steps at its top. Status only shows that the Drive app runs.
+**To hear when a copy does not arrive,** set up [monitoring/drive_watch.gs](monitoring/drive_watch.gs) by the steps at its top. Status only shows that the Drive app runs.
 
 ### An encrypted copy in Google Drive
 
