@@ -44,6 +44,7 @@ class Case(unittest.TestCase):
         self.main,self.here,self.home = self.d/"main",self.d/"here",self.d/"home"; self.main.mkdir(); self.home.mkdir()
         git(self.main,"init","-q","-b","main"); self.first = self.commit("atlas/app.py","one")
         subprocess.run(["git","clone","-q","--no-hardlinks",str(self.main),str(self.here)],check=True); (self.home/"token").write_text("t"*40); os.chmod(self.home/"token",0o600)
+        self.marked = []
         self.time,self.answer,self.told,self.checks,self.asked = 1e9,dict(pull=None,free=True,may=False),[],"passed",0
         self.code = u.Code(self.here); self.code.project = lambda:"made/up"
         self.atlas = FakeAtlas(self.code); self.atlas.removes = []; self.atlas.compose_found = None; self.atlas.first = self.first; self.atlas.images = dict(latest=self.first)
@@ -53,7 +54,7 @@ class Case(unittest.TestCase):
         def checked(project,sha): self.asked += 1; return self.checks
         def tell(turn,*args): body = turn.report(*args); json.dumps(body); self.told.append(body); return self.answer
         for target,name,new in ((u,"docker",docker),(u,"checked",checked),(u.Turn,"tell",tell),(u,"now",lambda:self.time),(desktop_backup,"run",lambda f:self.atlas.step("backup")),
-                (desktop_backup,"newest",lambda f:"copy"),(desktop_backup,"fresh",lambda f,h:True)):
+                (desktop_backup,"newest",lambda f:"copy"),(desktop_backup,"fresh",lambda f,h:True),(desktop_backup,"mark",lambda f:self.marked.append(self.atlas.live))):
             p = patch.object(target,name,new); p.start(); self.addCleanup(p.stop)
     def commit(self,name,text,title="Made up"):
         p = self.main/name; p.parent.mkdir(parents=True,exist_ok=True); self.n = getattr(self,"n",0)+1; p.write_text(f"{text} {self.n}"); git(self.main,"add","-A"); git(self.main,"commit","-q","-m",title); return git(self.main,"rev-parse","HEAD")
@@ -72,7 +73,7 @@ class Updater(Case):
         self.assertEqual((self.first,new,1,["Tidy the page"],"passed",[]),tuple(said[k] for k in ("installed","newest","behind","news","checks","holds"))); self.assertEqual([],self.atlas.did)
         said = self.turn(may=True); self.assertEqual((new,new,"new data"),self.runs()); self.assertEqual(["backup",*SWITCH],self.atlas.did)
         self.assertEqual(("updated",new),(said["last"]["outcome"],said["last"]["commit"])); self.assertFalse((self.home/"under-way.json").exists())
-        self.assertEqual(self.first,self.atlas.images["before"])
+        self.assertEqual(self.first,self.atlas.images["before"]); self.assertEqual([self.first],self.marked,"the copy from before it is kept")
     def test_the_oldest_image_goes_after_the_next_good_update(self):
         self.commit("a","1"); self.turn(700,may=True); self.commit("a","2"); self.turn(4000); self.assertIn("rm "+self.first,self.atlas.did)
     def test_only_a_version_that_passed_is_taken(self):

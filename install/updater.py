@@ -359,6 +359,7 @@ class Turn:
             if press and (not said["pull"] or said["pull"]["asked"]!=press["asked"]): return self.tell()      # taken back meanwhile
             if not (said["free"] if press else said["may"]): return self.tell()
             if press: self.state.put(used=press["asked"])
+            desktop_backup.mark(self.a.backup)
             self.switch()
         except (Failed,sqlite3.Error,OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:
             why,detail = e.args if isinstance(e,Failed) else ("computer",f"{type(e).__name__}: {str(e)[:300]}")

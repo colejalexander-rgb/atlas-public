@@ -70,6 +70,7 @@
 1. install/guard.py, copied once outside the checkout and run by its own task, takes the checkout back when the new programs have not looked at main, reached Atlas and made a backup after six of its runs. The version is not tried again by itself, and a later one installs.
 2. Only the files in FREE in install/updater.py arrive by themselves, and only while the guard was seen within the hour. Reporters, agent programs, the guard itself and everything else still wait, as they have no such check.
 3. No further update starts while one is on trial.
+4. The copy made just before each of the last five updates stays (UPDATES in install/desktop_backup.py), as several updates a day would otherwise leave only the last copy of that day.
 
 **Known limits.** The way back is for programs that do not work, not for harmful ones: a merged updater can do on the computer whatever its user can. Containers and data stay at the new version when the files go back. Not yet tried on Windows.
 

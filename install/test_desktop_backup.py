@@ -33,6 +33,11 @@ class Backup(unittest.TestCase):
         kept = [b.when(p) for p in b.copies(self.to)]
         self.assertEqual(7,len({t.date() for t in kept[:7]})); self.assertEqual(4,len({t.isocalendar()[:2] for t in kept})); self.assertLessEqual(len(kept),11)
         self.assertTrue((self.to/"mine.db").exists() and (self.to/"atlas-20200101-000000.db").exists())
+    def test_the_copies_from_before_the_last_updates_stay(self):
+        marked = []
+        for _ in range(b.UPDATES+2): self.go("run"); b.mark(self.to); marked.append(b.newest(self.to)); self.time += timedelta(minutes=10); self.go("run"); self.time += timedelta(minutes=10)
+        kept = b.copies(self.to); self.assertEqual(marked[-b.UPDATES:],[p for p in reversed(kept) if p in marked]); self.assertEqual(b.UPDATES+1,len(kept),"and the newest of the day")
+        self.assertEqual(b.UPDATES,len(list(self.to.glob("*"+b.MARK))),"no mark outlives its copy"); self.assertEqual(0,self.go("drill"))
     def test_a_copy_from_the_future_is_not_the_newest(self):
         self.time += timedelta(days=400); self.go("run"); self.assertEqual(b.copies(self.to)[0],b.newest(self.to),"the only one"); ahead = b.copies(self.to)[0]; self.time -= timedelta(days=400)
         for _ in range(10): self.go("run"); self.time += timedelta(days=1)
