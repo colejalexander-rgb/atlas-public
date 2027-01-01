@@ -152,6 +152,20 @@ Check with linux/test_changes_reader.py, atlas/test_usage.py and atlas/test_ui.c
 
 Check with process/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux/test_changes_reader.py, and a look at the page at phone and desktop widths.
 
+## LOC-01 v5
+
+1 January 2027. Requested by the owner: improve the chart, "be creative", work the filters below it into the chart, with more display options, filters and markers. The owner approved a clickable design the same day: "looks good to me", then "build it now".
+
+**Outcome.** One chart answers how big Atlas is, what it is made of, who wrote it and when it moved.
+
+1. Five views: Total, Stacked, Share, Lanes and Daily. Split by area or model, over all, 3 days or 24 hours, placed by time or by merge.
+2. The legend is the filter and replaces "Where the lines go" and "By model". A row hides its part and "only" shows it alone. Documentation starts hidden, so the first figure is still the code.
+3. The whole history is shown small under the chart, and a drag across it zooms.
+4. Markers: each 10,000 lines, the five biggest merges in view, and days. A point read names its merge.
+5. The count carries each model's lines and each merge's number and title. A count without them, from an older reader, still draws, and offers no model split.
+
+**Exclusions.** No new dependency, table or connection. No change to what is counted.
+
 ## AG5a local reports v1
 
 29 Dec 2026. The owner can inspect a local ccusage session export or Harness ledger in Usage without uploading it. One preview replaces the last. Show token categories separately by assistant, preserve unknowns, handle legacy Codex cached input once and refuse invalid reports. Clearing removes the preview. Session names, paths, prompts and cost estimates stay out of the display. No ledger writes, credit to a task, change to a provider limit or automatic failover from file contents.
