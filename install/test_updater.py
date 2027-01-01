@@ -296,6 +296,7 @@ class Rules(unittest.TestCase):
         missing = [p.relative_to(root).as_posix() for p in seen if not u.program(p.relative_to(root).as_posix())]; self.assertIn(root/"process/loc.py",seen)
         self.assertEqual([],missing,"Name it in PROGRAMS in install/updater.py")
         self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual(["settings"],u.holds(["compose.yaml"])); self.assertEqual(["settings"],u.holds(["atlas/Dockerfile"]))
+        for name in ("atlas/deliver.py","atlas/deliveries.py"): self.assertEqual(["programs"],u.holds([name]))      # in the container, but with a key that could merge
         self.assertEqual(["programs"],u.holds(["install/first-job/run.py"])); self.assertEqual(["programs"],u.holds(["atlas/box.Dockerfile"]))
     def test_a_file_that_takes_the_place_of_a_program_is_held(self):
         for name in ("atlas/uuid.py","atlas/json/__init__.py","atlas/Json.pyd","ATLAS/loop.py","atlas/recovery/__init__.py","atlas/ctypes/x.pyw","install/ctypes.pyd","install/loc/__init__.py","linux/run.cmd","atlas/reporter.py","atlas/loc.py","atlas/recovery.pyd","atlas/offsite_backup/__init__.py","process/loc/__init__.py","atlas/__pycache__/recovery.cpython-312.pyc","Install/updater.py","process/loc.py"): self.assertEqual(["programs"],u.holds([name]),name)
