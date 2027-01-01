@@ -54,14 +54,14 @@ class Crew(ApiCase):
         self.assertEqual([x["agent"] for x in self.get("phone","overview")["attempts"]],["builder","builder"])
 
     def test_the_owner_chooses_the_topic(self):
-        """ORB-8: a name never decides, an older page does not take the topic away, and Recipes has a place without an app."""
+        """ORB-8: a name never decides, an older page does not take the topic away, and the topic of Food is there from the start."""
         body = self.add("finance"); self.assertIsNone(self.see("finance")["topic"])
         self.ok("owner","crew/finance/change",revision=2,**body,topic="recipes"); self.assertEqual("recipes",self.see("finance")["topic"])
         self.ok("owner","crew/finance/change",revision=3,**body); self.assertEqual("recipes",self.see("finance")["topic"],"A change that names no topic")
         self.ok("owner","crew/finance/change",revision=4,**body,topic=None); self.assertIsNone(self.see("finance")["topic"])
         self.refused(422,"owner","crew/finance/change",revision=5,**body,topic="cooking")
         names = lambda who:[t["name"] for t in self.get(who,"crew/map")["topics"]]
-        self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck","Burble","Income experiments"],names("owner")); self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck"],names("phone"))
+        self.assertEqual(["Development","Finance","Job Search","Food","GigCheck","Burble","Income experiments"],names("owner")); self.assertEqual(["Development","Finance","Job Search","GigCheck"],names("phone"))
         with patch.dict(os.environ,{"ATLAS_PRACTICE":"off"}):
             self.assertNotIn("GigCheck",names("owner")); self.ok("owner","crew/finance/change",revision=5,**body,topic="gigcheck"); self.assertIn("GigCheck",names("owner"))
     def test_who_can_free_a_waiting_agent(self):

@@ -18,9 +18,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect("No agent works on GigCheck." in dock.inner_text() and opener.get_attribute("aria-expanded")=="true","ORB-14 an app without an agent: "+dock.inner_text())
     expect(field.input_value()=="14.25" and field.is_visible() and page.locator("body.docked").count()==1,"ORB-14 beside the app"); field.focus(); field.fill("15"); expect(field.input_value()=="15" and dock.is_visible(),"ORB-14 the app can be used beside it")
     page.keyboard.press("Escape"); expect(not dock.is_visible() and field.input_value()=="15" and page.evaluate("appOpen")=="GigCheck","ORB-15 Escape closes the panel"); expect(abs(spot()-before)<3,f"ORB-14 the place in the app moved from {before} to {spot()}")
-    # Finance has one. The panel follows the app, and Recipes has a place although it is no app.
+    # Finance has one. The panel follows the app, and Food, whose topic was there before its app (FOOD-01).
     page.evaluate("scrollTo(0,0)"); section(page,"Apps","Finance"); opener.click(); card = dock.locator(".agent-card"); card.wait_for(); expect("Ledger" in card.inner_text() and "Now" in card.inner_text() and "Next" in card.inner_text() and "Only the pretend AI has run so far" in dock.inner_text(),"ORB-14 the agent of Finance: "+dock.inner_text())
-    expect("Recipes" not in page.locator("#apps").text_content(),"ORB-14 Recipes is offered as an app"); dock.get_by_label("Topic").select_option("recipes"); expect("Not configured" in dock.inner_text() and "No agent works on Recipes." in dock.inner_text(),"ORB-14 Recipes: "+dock.inner_text())
+    dock.get_by_label("Topic").select_option("recipes"); expect("Not configured" in dock.inner_text() and "No agent works on Food." in dock.inner_text(),"ORB-14 Recipes: "+dock.inner_text())
     page.evaluate("checkStatus()"); page.wait_for_timeout(300); expect(dock.get_by_label("Topic").input_value()=="recipes","ORB-14 a check changes the topic")
     open_app(page,"Job Search"); expect(comes(lambda:"No agent works on Job Search." in dock.inner_text(),True) and dock.is_visible(),"ORB-14 the panel does not follow the app: "+dock.inner_text())
     open_app(page,"Finance"); card.wait_for()
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # From 1150 pixels beside the app, below that over it. The panel stays when the window changes.
     page.set_viewport_size(dict(width=1150,height=800)); opener.click(); card.wait_for(); main = lambda:page.evaluate("document.querySelector('main').getBoundingClientRect().right"); edge = lambda:page.evaluate("dock.getBoundingClientRect().left"); modal = lambda:page.evaluate("dock.matches(':modal')")
     expect(main()<=edge()+1 and not modal(),f"ORB-14 at 1150 the app ends at {main()} and the panel starts at {edge()}"); page.set_viewport_size(dict(width=1149,height=800)); expect(comes(modal,True) and card.is_visible() and main()>edge(),"ORB-14 at 1149 it lies over the app"); page.keyboard.press("Escape"); expect(comes(lambda:page.locator("body.docked").count(),0)==0 and where()[2] is False,"ORB-15 Escape closes the sheet")
-    for app in ("Finance","GigCheck","Job Search","Burble","Income experiments"):
+    for app in ("Finance","GigCheck","Job Search","Burble","Food","Income experiments"):
         page.set_viewport_size(dict(width=1150,height=800)); section(page,"Apps",app); page.locator("#dock[open]").count() or opener.click(); dock.locator("h2").wait_for()
         for width,theme in looks(page,(1150,1440)): expect(not sideways(page) and page.evaluate("[...document.querySelectorAll('#ws-content *')].filter(n=>n.checkVisibility()&&n.getBoundingClientRect().right>dock.getBoundingClientRect().left+1&&!n.closest('svg,.apptabs')).length")==0 and page.evaluate("dock.getBoundingClientRect().top>=Math.max(...[...document.querySelectorAll('header,.apptabs')].map(n=>n.getBoundingClientRect().bottom))-1"),f"ORB-17 {app} {width} {theme}: the app reaches under the panel")
         page.set_viewport_size(dict(width=1440,height=900)); picture(page,f"panel-{app.replace(' ','')}")

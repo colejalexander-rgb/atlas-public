@@ -38,7 +38,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 
 ## Modules of the portal
 
-`MODULES` in atlas/app.py names every module with tables or a router. The first lines of each file say what it does.
+`MODULES` in atlas/app.py names every module with tables or a router. Each file says what it does.
 
 | Area | Modules in atlas/ |
 |---|---|
@@ -49,7 +49,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 | Development | features, feature_steps, rules, changes, projects, handoff |
 | Finance | ledger, ledger_shape, ledger_edit, ledger_settings, ledger_import, bank, bank_merge, bank_reads |
 | Job Search | See below |
-| Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, income, resale, auctions, chat, chatgpt |
+| Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, food, food_book, food_receipt, food_sums, income, resale, auctions, chat, chatgpt |
 | Practice and tests | appviews, insights, walkthrough, sample_work, fake_provider, fake_upstream, pretend_openai, acceptance, api_case, browser_case, isolation, old_database |
 
 The job modules use each other in one direction: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (the owner's changes), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (today's work). Around them are job_records (their shape), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me (resume texts and facts), career (the weekly review), job_options, job_looks (what the rules left out), job_talks, job_results, job_add, job_places, job_known and job_search_import (brings the older app's records). job_fetch finds new postings through job_sources, job_sites and word_search, and judges them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.

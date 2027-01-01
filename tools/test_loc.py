@@ -45,6 +45,7 @@ class Credits(unittest.TestCase):
             'Atlas core':('atlas/app.py','atlas/gate.py','atlas/page/script/110-agent-job.js','atlas/page/style/100-charts.css'),
             'Job Search':('atlas/job_fetch.py','apps/jobs/local.py','atlas/page/script/203-jobapply.js','atlas/adapters/jobsearch/gate.py'),
             'Finance':('atlas/bank.py','apps/finance/plan.js','atlas/page/script/216-loans.js','atlas/page/style/070-finance.css'),
+            'Food':('atlas/food.py','atlas/food_book.py','atlas/page/script/235-food.js','atlas/page/style/095-food.css'),
             'Income experiments':('atlas/income.py','apps/experiments/lab.py','atlas/page/script/195-income.js'),
             'Burble':('atlas/burble_weather.py','apps/burble/weather.js'),'GigCheck':('atlas/gig.py','atlas/page/script/240-forecast.js'),
             'Tools and setup':('install/updater.py','tools/loc.py','verify.py','.github/x.sh'),

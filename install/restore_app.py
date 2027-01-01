@@ -4,7 +4,7 @@
   python install/restore_app.py FOLDER APP               do it, from the newest copy in FOLDER
       --copy atlas-YYYYMMDD-HHMMSS.db                    from this copy instead
 
-APP is finance, job-search, gigcheck, burble, resale or income. FOLDER is where desktop_backup.py keeps the copies. Stop Atlas first, also for
+APP is finance, job-search, gigcheck, burble, food, resale or income. FOLDER is where desktop_backup.py keeps the copies. Stop Atlas first, also for
 a trial: docker compose down, never with -v, in the folder atlas. Sign-ins and devices stay as they are.
 
 Before it changes anything it keeps a copy of everything in FOLDER/before-one-app. Those copies are never the newest one by

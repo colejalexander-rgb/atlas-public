@@ -3,7 +3,7 @@ const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readi
 const MARKED=/· (includes )?sample data/
 const marked=()=>[statusBox,$('#hosts'),...ws.children].some(n=>!n.hidden&&MARKED.test(n.textContent))
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',incomeHolds()&&'Income experiments',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',foodHolds()&&'Food',incomeHolds()&&'Income experiments',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
@@ -49,7 +49,7 @@ const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-
 const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
 // The app that was open before is passed on the way and is no place the owner went to. Back knows the wanted one from the start, also while it loads.
 // An app named by Today or by the search opens on its records, also when its settings were open last.
-const APPVIEW={'Job Search':()=>{if(jobs.view==='settings')jobs.view='today'},'Finance':()=>fin.view==='Settings'&&goFin('Overview'),'GigCheck':()=>{if(gig.view==='Settings'){gig.view='Offer';if(gig.data)drawGig()}},'Burble':()=>{if(bur.view==='Settings'){bur.view='Drop zones';if(bur.data)drawBur()}},'Income experiments':()=>{if(income.view==='Settings'){income.view='Experiments';if(income.tabs)drawIncome()}}}
+const APPVIEW={'Job Search':()=>{if(jobs.view==='settings')jobs.view='today'},'Finance':()=>fin.view==='Settings'&&goFin('Overview'),'GigCheck':()=>{if(gig.view==='Settings'){gig.view='Offer';if(gig.data)drawGig()}},'Burble':()=>{if(bur.view==='Settings'){bur.view='Drop zones';if(bur.data)drawBur()}},Food:()=>{if(eat.view==='Settings'){eat.view='Cook';if(eat.data)drawFood()}},'Income experiments':()=>{if(income.view==='Settings'){income.view='Experiments';if(income.tabs)drawIncome()}}}
 function goApp(name,then){APPVIEW[name]?.();leadTo(name,then)}
 function leadTo(name,then){
  const mine=trail.app={name}
