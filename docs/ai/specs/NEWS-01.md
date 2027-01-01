@@ -18,7 +18,7 @@
 
 **Exclusions.** No Updater agent. No change to when or how updates install. No push message or email. No notes for changes made before this one, except those of the updates installed in the night to 1 January 2027. No new dependency. Notes of a version not yet installed stay on the update screen as today.
 
-**Data.** One new table holds one entry per update: when the owner first opened it, its notes and whether the owner closed it, so one tap counts on the phone and the computer alike. The Updater agent can later put its own wording on an entry. A new table counts as a change to stored data, so the updater as it works today holds that one update for a press (UPDATE-01). The owner said on 1 January 2027 to push updates without asking for one: the press is made for them after the checks, a practice run and a backup.
+**Data.** One new table holds one entry per update: when the owner first opened it, its notes and whether the owner closed it, so one tap counts on the phone and the computer alike. The Updater agent can later put its own wording on an entry. A new table removes nothing, so under UPDATE-01 v4 the update that brings it installs like any other once the computer has that version of the updater.
 
 1. NEWS-1. At launch. Given notes that were not closed, when the owner opens Atlas signed in, one panel at the top of Today, where Atlas opens, lists them, newest first, with one button, **Got it**. It covers nothing, and the page can be used while it is there.
 2. NEWS-2. Once. Given **Got it** on one device, when Atlas is opened or reloaded on any device, those notes do not open again. Pressing twice or repeating the request changes nothing more. A note that arrives later opens alone.
