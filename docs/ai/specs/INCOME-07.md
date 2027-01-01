@@ -33,3 +33,5 @@
 ## Correction, 1 January 2027
 
 LAB-1 says a restored copy is off. That holds for a copy restored elsewhere. The switch is a file in no backup, so a restore over the same folder leaves it as it was.
+
+The lab view gives the next paper review and the conditions that end it before the catalogue of rules. A failed or stale read and an invalid control cannot headline a winner. Waiting for usable files and completing a screen with zero survivors are distinct states. The owner records a real experiment decision separately.

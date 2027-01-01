@@ -1,6 +1,6 @@
 # Income experiments that Atlas keeps
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for the owner's own use.*
 
@@ -27,3 +27,5 @@
 7. STORE-7. Private and safe. Only the owner's sign-in reads or writes any of it. A backup holds it, and it can be brought back alone as the app income, without touching another app.
 
 **Rollback target.** Revert the implementation commit. The two tables stay and are not read.
+
+An experiment with no observations shows that it is awaiting evidence. A built-in experiment with zero observations does not imply owner participation. Starting, changing and ending owner experiments still use the existing confirmation and record forms.

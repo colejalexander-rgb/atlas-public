@@ -81,7 +81,7 @@ async function overtaken(e,current,look){
 // ─── The experiments ────────────────────────────────────────────────────────
 const planOf=id=>plans.data?.experiments.find(p=>p.id===id)
 const PLANWORD={idea:'Idea',parked:'Parked',waiting:'Waiting',stopped:'Ended'},PLANORDER=['paper','idea','waiting','parked','stopped']
-function planWord(p){return p.stage==='paper'&&p.verdict?sentence(p.verdict.answer):p.stage==='idea'&&p.own&&!p.lacking.length?'Ready to start':PLANWORD[p.stage]||sentence(p.stage)}
+function planWord(p){return p.stage==='paper'&&p.verdict?(!p.own&&!p.verdict.done&&p.verdict.answer==='keep going'?'Awaiting evidence':sentence(p.verdict.answer)):p.stage==='idea'&&p.own&&!p.lacking.length?'Ready to start':PLANWORD[p.stage]||sentence(p.stage)}
 // The rules name their own columns. The page names its fields.
 const LACK=[[/^question is/,'Question is'],[/^continue_if is/,'“Promising if” is'],[/^stop_if is/,'“Stop if” is'],[/^the passes must be from 1.*/,'Passes needed: from 1 to the number of records'],[/^say how many records.*/,'Records to finish: at least 1'],[/^limit the owner's minutes.*/,'Your minutes at most: at least 1'],[/^the end date must.*/,'End date is empty']]
 const lackWord=t=>{for(const [a,b] of LACK)if(a.test(t))return t.replace(a,b);return sentence(t)}
@@ -192,7 +192,7 @@ function planCard(p){
  card.className='host plan';card.plan=p.id;card.open=plans.open.has(p.id)
  card.ontoggle=()=>{if(!card.isConnected)return;if(card.open){if(!plans.open.has(p.id)){plans.open.add(p.id);loadRecords(p.id)}}else plans.open.delete(p.id)}
  state.className='standing'+(answer==='promising'?' good':answer==='stop'?' hot':'');top.append(el('b',p.name),state,line);card.append(top)
- if(answer){
+ if(answer&&(p.own||v.done||answer!=='keep going')){
   const bar=el('div',''),fill=el('i',''),said=el('p','');bar.className='goal';bar.ariaHidden='true';fill.style.width=Math.min(100,v.done/l.records*100)+'%';bar.append(fill);said.className='verdict';said.append(el('b',sentence(v.answer)+': '),v.why+'.');card.append(bar,said)
  }
  if(p.lacking?.length){const list=el('ul','');list.append(...p.lacking.map(t=>el('li',lackWord(t))));card.append(el('p','Missing before it can start:'),list)}
@@ -217,9 +217,9 @@ function drawPlans(){
  if(!v){
   v=plans.views={note:el('p',''),again:el('button','Read again'),add:el('button','New experiment'),told:el('p',''),list:el('div','')};v.plan=planForm();v.record=recordForm();v.end=endForm()
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split';v.told.role='status';v.told.tabIndex=-1;v.again.type=v.add.type='button';v.again.onclick=loadPlans;v.add.className='primary check';v.add.onclick=()=>openPlan()
-  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(left,right);plansBox.replaceChildren(v.note,v.again,split)
+  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(right,left);plansBox.replaceChildren(v.note,v.again,split)
  }
- v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'On paper only: nothing here buys, posts or sends anything. At most '+d.room.yours+' that needs your time and '+d.room.alone+' that do not run at once.'
+ v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'Paper only · No purchases'
  v.again.hidden=!plans.lost
  keepPlace(v.list,()=>v.list.replaceChildren(...[...d.experiments].sort((a,b)=>PLANORDER.indexOf(a.stage)-PLANORDER.indexOf(b.stage)).map(planCard)),v.told)
 }

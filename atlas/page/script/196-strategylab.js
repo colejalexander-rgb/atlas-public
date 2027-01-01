@@ -22,20 +22,27 @@ function drawLab(){
  const d=lab.data
  if(!d){labBox.replaceChildren(el('p',lab.lost?'The strategy lab could not be read. '+lab.lost:'Loading the strategy lab…'),...(lab.lost?[action('Try again',loadLab)]:[]));return}
  const top=el('div',''),acts=el('div',''),flip=el('button',d.on?'Switch off':'Switch on');top.className='host';acts.className='acts';flip.type='button';if(!d.on)flip.className='primary';flip.onclick=()=>labSwitch(!d.on,flip)
- top.append(el('h3',d.running?'Reading and testing…':d.on?'On':'Off'),el('p','Tests many rules for buying weather contracts against past prices. Paper only: it never signs in, orders or pays.'))
- if(!d.on)top.append(el('p','When on, it reads the exchange’s public price files, about 400 MB the first time and a few MB a day after that.'))
+ const invalid=!!d.batch?.control,failed=!!lab.lost||d.last?.ok===false
+ const stale=!!d.last?.at&&Date.now()-Date.parse(d.last.at)>2*864e5
+ const s=d.stages,active=(s.live||0)+(s.repeat||0)
+ const title=failed?'Read failed':stale?'Last reading is stale':invalid?'Control failed':!d.on?'Off':d.running?'Reading files':s.yours?'Paper review due':active?'Following on paper':s.stopped?'Paper runs stopped':d.tried?'No rule passed the screen':'Waiting for valid data'
+ const state=el('p',failed||stale?'Current evidence is inconclusive.':invalid?'This batch is invalid. Review why the control passed.':!d.tried?'No rule has been tried yet.':active?'Rules need independent forward observations before review.':s.yours?'Review the evidence and decide whether to stop or continue on paper.':'Review the completed paper screen.')
+ const rules=el('details','');rules.append(el('summary','Paper test rules'),el('p','Four weeks and at least 300 paper trades are required for the first forward check. A repeat needs 600 fresh trades. Starting 1 March 2027 UTC, a rule below 2 cents per trade stops.'))
+ const controls=el('details','');controls.append(el('summary','Reader settings'),el('p','The reader uses public price files. The first read is about 400 MB.'),acts)
+ top.append(el('h3',title),el('p','Paper only · No orders or purchases'),state,rules,controls)
  if(d.last&&!d.last.ok)top.append(el('p','The last read, '+ago(d.last.at)+', failed. '+d.last.why+'.'))
  else if(d.last)top.append(el('p','Read '+ago(d.last.at)+'.'))
- acts.append(flip);top.append(acts)
+ if(d.batch?.end)top.append(el('p','Scored history through '+dayText(d.batch.end)+' · '+many(d.batch.days,'valid day')+'.'))
+ acts.append(flip)
  const rows=[top]
  if(lab.lost)rows.unshift(el('p','Not updated, so this may be old. '+lab.lost),action('Try again',loadLab))
- if(!d.tried)rows.push(el('p',d.on&&d.last?.ok?'Not enough days with results yet. Rules are scored once there are '+d.needed+'.':'No rule has been tried yet.'))
- else{
-  const s=d.stages,counts=el('div','');counts.className='host'
+ if(!d.tried&&d.on&&d.last?.ok)rows.push(el('p','Rules are scored once '+d.needed+' days have results.'))
+ else if(d.tried){
+  const counts=el('div','');counts.className='host'
   counts.append(el('h3',many(d.tried,'rule')+' tried'),facts([['Stopped on the older days',s.screen||0],['Stopped at the locked check',s.locked||0],['Live on paper',(s.live||0)+(s.repeat||0)],['Stopped after going live',s.stopped||0],['Waiting for your decision',s.yours||0],
    ['Bar for a winner',d.bar+' (1.6 for a single try)'],['Made-up markets that passed',d.batch?.control??0]]),el('h3','Why rules stopped'),facts(Object.entries(d.reasons).sort((a,b)=>b[1]-a[1])))
   rows.push(counts)
-  if(d.best.length){const list=el('div','');list.className='host';list.append(el('h3','The furthest along'),...d.best.map(labRow));rows.push(list)}
+  if(d.best.length&&!failed&&!stale&&!invalid){const list=el('div','');list.className='host';list.append(el('h3','The furthest along'),...d.best.map(labRow));rows.push(list)}
  }
  labBox.replaceChildren(...rows)
 }
