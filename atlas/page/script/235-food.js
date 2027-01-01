@@ -1,13 +1,12 @@
 // Food (FOOD-01): what can be cooked from what is there, the kitchen, and what to buy where. Atlas does every sum and puts the recipes in order:
 // the page only shows and sends. Each answer to a change holds the whole page as it now stands, so a poor connection needs one answer and not two.
-const foodBox=el('div',''),eat={shown:false,view:'Cook',data:null,lost:'',read:'',asked:0,views:null,open:new Set(),quick:false,easy:false,said:'',busy:false,cooking:new Map()}
+const foodBox=el('div',''),eat={shown:false,view:'Cook',data:null,lost:'',read:'',asked:0,views:null,open:new Set(),quick:false,easy:false,said:'',queue:Promise.resolve(),undoing:false,seen:new Set()}
 foodBox.id='food'
 const EATVIEWS=['Cook','Kitchen','Shopping','Settings'],EATPLACE={fridge:'Fridge',freezer:'Freezer',counter:'Counter',pantry:'Pantry'},CHOP=['no chopping','a little chopping','some chopping']
 const foodOf=id=>eat.data.foods.find(f=>f.id===id),foodNamed=text=>{const t=text.trim().toLowerCase();return t?eat.data.foods.find(f=>f.name.toLowerCase()===t):null}
 const inWords=names=>names.length<2?names.join(''):names.slice(0,-1).join(', ')+' and '+names.at(-1),foodSaid=f=>f.name.toLowerCase().replace(/^(.*), (canned|dry)$/,'$2 $1'),foodNames=ids=>inWords(ids.map(id=>foodSaid(foodOf(id))))
 const foodFinds=(f,typed)=>typed.split(/\s+/).every(w=>f.name.toLowerCase().includes(w))
-const foodDays=(from,to)=>Math.round((new Date(to+'T12:00')-new Date(from+'T12:00'))/864e5)
-const foodHolds=()=>!!eat.data&&(eat.data.trips.length>0||eat.data.foods.some(f=>f.level))
+const foodHolds=()=>!!eat.data&&(eat.data.trips.length>0||eat.data.foods.some(f=>f.have||f.staple))
 const foodHost=(title,...nodes)=>{const box=el('div','');box.className='host';box.append(el('h3',title),...nodes);return box}
 // A button that keeps its place when its list is drawn again, because its label says what it is for.
 function foodButton(text,label,run,pressed){const b=el('button',text);b.type='button';if(label)b.ariaLabel=label;if(pressed!==undefined)b.ariaPressed=String(pressed);b.onclick=run;return b}
@@ -24,12 +23,17 @@ async function sendFood(path,body){
  try{const r=await resaleWithin(api('food/'+path,{...body,today:today()}));if(current!==session)throw Error('Session ended');if(mine===eat.asked)foodTook(r.view);else loadFood();showTag();return r}
  catch(e){if(current===session&&mine===eat.asked)e.read=loadFood();throw e}
 }
-// A press in a list: one at a time, and what became of it is said at the top. When the answer got lost, went tells from a new reading whether the
-// press arrived: what then stands on the button may be something else, and a second press would count again.
-async function pressFood(path,body,say,went){
- if(eat.busy)return
- const current=session;eat.busy=true
- try{const r=await sendFood(path,body);if(current===session)tellFood(typeof say==='function'?say(r):say)}catch(e){if(current===session){tellFood(e.message,true);if(e.lost&&went&&e.read){await e.read;const said=current===session&&eat.data&&!eat.lost&&went(eat.data);if(said)tellFood(said)}}else e.lost=false;return e}finally{eat.busy=false}
+// A press in a list. Presses wait for each other, so that none is lost when several foods are tapped quickly. An undo is one at a time. When its
+// answer gets lost, went tells from a new reading whether it arrived: what then stands on the button is another change.
+function pressFood(path,body,say,went){
+ const current=session
+ if(path==='undo'){if(eat.undoing)return;eat.undoing=true}
+ return eat.queue=eat.queue.then(async()=>{
+  if(current!==session)return
+  try{const r=await sendFood(path,body);if(current===session)tellFood(typeof say==='function'?say(r):say)}
+  catch(e){if(current!==session)return;tellFood(e.message,true);if(e.lost&&went&&e.read){await e.read;const said=current===session&&eat.data&&!eat.lost&&went(eat.data);if(said)tellFood(said)}}
+  finally{if(path==='undo')eat.undoing=false}
+ })
 }
 function tellFood(text,bad=false){const t=eat.views.told;t.textContent=text||'';t.className=bad?'told bad':'told'}
 function goFood(name){eat.view=name;drawFood();tellFood('');return loadFood()}
@@ -67,11 +71,11 @@ function foodForm(title,button,opener,send){
 // ─── Cook ───────────────────────────────────────────────────────────────────
 const costWords=r=>r.cents==null?'cost unknown':(r.unknown?'at least ':r.about?'about ':'')+usd(r.cents)+' a serving'
 function cookView(){
- const box=el('div',''),top=el('div',''),soon=el('p',''),picks=el('div',''),quick=foodButton('15 minutes or less','',()=>{eat.quick=!eat.quick;drawFood()},false),easy=foodButton('No chopping','',()=>{eat.easy=!eat.easy;drawFood()},false),list=el('div',''),own=foodButton('Add my own recipe','',()=>openRecipe()),copy=foodButton('Copy my kitchen for an AI chat','',copyKitchen),acts=el('div','')
+ const box=el('div',''),top=el('div',''),picks=el('div',''),quick=foodButton('15 minutes or less','',()=>{eat.quick=!eat.quick;drawFood()},false),easy=foodButton('No chopping','',()=>{eat.easy=!eat.easy;drawFood()},false),list=el('div',''),own=foodButton('Add my own recipe','',()=>openRecipe()),copy=foodButton('Copy my kitchen for an AI chat','',copyKitchen),acts=el('div','')
  const f=foodForm('Add a recipe','Save recipe',own,saveRecipe),n={};let editing=null,id=''
  n.name=resaleField(f.fields,'Name','',80,true);n.minutes=resaleField(f.fields,'Minutes','numeric',4);n.servings=resaleField(f.fields,'Servings','numeric',2)
  n.chop=choice(f.fields,'Chopping',...CHOP.map((t,i)=>[String(i),sentence(t)]));n.needs=longField(f.fields,'Ingredients, one on a line, such as 1 lb ground beef',4000);n.needs.rows=5;n.steps=longField(f.fields,'Steps, one on a line',8000);n.steps.rows=5;f.end();f.box.append(f.close)
- picks.className=acts.className='acts';picks.append(quick,easy);acts.append(own,copy);soon.className='soon';top.append(soon,picks);list.className='dishes';box.append(top,list,acts,f.box)
+ picks.className=acts.className='acts';picks.append(quick,easy);acts.append(own,copy);top.append(picks);list.className='dishes';box.append(top,list,acts,f.box)
  function openRecipe(r){
   if(!f.box.hidden){f.said.textContent='Save this recipe or close it first.';f.box.scrollIntoView?.({block:'nearest'});n.name.focus();return}
   editing=r||null;id=r?r.id:'own-'+crypto.randomUUID();f.box.children[0].textContent=r?'Change '+r.name:'Add a recipe'
@@ -85,92 +89,66 @@ function cookView(){
   const name=n.name.value.trim();await sendFood('recipes',{id,new:!editing,name,minutes,servings,chop:+n.chop.value,needs:n.needs.value,steps:n.steps.value});return 'Saved '+name+'.'
  }
  const draw=()=>{
-  const d=eat.data,filled=d.foods.some(f=>f.have),near=d.foods.filter(f=>f.soon==='soon').sort((a,b)=>a.until<b.until?-1:1),past=d.foods.filter(f=>f.soon==='past')
+  const d=eat.data,filled=d.foods.some(f=>f.have)
   quick.ariaPressed=String(eat.quick);easy.ariaPressed=String(eat.easy);picks.hidden=copy.hidden=!filled
-  soon.replaceChildren(...[near.length&&'Use soon: '+inWords(near.map(foodSaid))+'.',past.length&&'Check first: '+inWords(past.map(foodSaid))+', past '+(past.length>1?'their':'its')+' rough date.'].filter(Boolean).join(' '));soon.hidden=!near.length&&!past.length
-  if(!filled){list.replaceChildren(foodHost('What can you cook?',el('p','Tap what is in your kitchen once. Then Atlas shows what you can make from it, cheapest and easiest first.'),(b=>{b.className='primary';return b})(foodButton('Fill my kitchen','',()=>goFood('Kitchen')))));return}
+  if(!filled){list.replaceChildren(foodHost('What can you cook?',el('p','Tap what is in your kitchen. Then Atlas shows what you can make from it, cheapest and easiest first.'),(b=>{b.className='primary';return b})(foodButton('Fill my kitchen','',()=>goFood('Kitchen')))));return}
   const fit=d.recipes.filter(r=>(!eat.quick||r.minutes<=15)&&(!eat.easy||!r.chop)),by=[fit.filter(r=>!r.missing.length),fit.filter(r=>r.missing.length===1),fit.filter(r=>r.missing.length>1)]
   const group=(title,rows,empty)=>{const g=el('section','');g.className='host';g.append(el('h3',title+' ('+rows.length+')'),...(rows.length?rows.map(dish):[el('p',empty)]));return g}
   const more=foldFood('more-dishes','More missing ('+by[2].length+')',...by[2].map(dish));more.className='host'
   list.replaceChildren(group('Ready to cook',by[0],eat.quick||eat.easy?'Nothing with these choices.':'Nothing yet. The next group needs one thing.'),group('One thing missing',by[1],'Nothing lacks just one thing.'),...(by[2].length?[more]:[]))
  }
  function dish(r){
-  const n=el('details',''),sum=el('summary',''),standing=el('span',r.missing.length?'Needs '+foodNames(r.missing):r.check.length?'Check '+foodNames(r.check):'Ready'),acts=el('div',''),needs=el('ul',''),steps=el('ol','')
-  n.className='dish';n.open=eat.open.has('dish '+r.id);n.ontoggle=()=>n.open?eat.open.add('dish '+r.id):eat.open.delete('dish '+r.id);standing.className='standing'+(r.missing.length?'':r.check.length?' hot':' good')
-  sum.append(el('b',r.name+(r.favorite?' ★':'')),standing,el('small',[r.minutes+' min',CHOP[r.chop],costWords(r),r.kcal&&'about '+r.kcal+' kcal',r.finishing.length&&'uses up '+foodNames(r.finishing)].filter(Boolean).join(' · ')))
-  needs.append(...r.uses.map(u=>{const f=u.food&&foodOf(u.food),li=el('li',u.text),say=[u.extra&&'can be left out',u.counted&&f&&(u.have?u.other&&'you have '+foodSaid(f):!u.extra&&'not there'),!f&&'Atlas does not know this one, so look yourself',f?.soon==='past'&&u.have&&'check it first',f?.soon==='soon'&&u.have&&'use soon',!u.have&&!u.extra&&u.instead.length&&u.counted&&'or '+foodNames(u.instead)].filter(Boolean).join(', ')
+  const n=el('details',''),sum=el('summary',''),standing=el('span',r.missing.length?'Needs '+foodNames(r.missing):'Ready'),acts=el('div',''),needs=el('ul',''),steps=el('ol','')
+  n.className='dish';n.open=eat.open.has('dish '+r.id);n.ontoggle=()=>n.open?eat.open.add('dish '+r.id):eat.open.delete('dish '+r.id);standing.className='standing'+(r.missing.length?'':' good')
+  sum.append(el('b',r.name+(r.favorite?' ★':'')),standing,el('small',[r.minutes+' min',CHOP[r.chop],costWords(r),r.kcal&&'about '+r.kcal+' kcal'].filter(Boolean).join(' · ')))
+  needs.append(...r.uses.map(u=>{const f=u.food&&foodOf(u.food),li=el('li',u.text),say=[u.extra&&'can be left out',u.counted&&f&&(u.have?u.other&&'you have '+foodSaid(f):!u.extra&&'not there'),!f&&'Atlas does not know this one, so look yourself',!u.have&&!u.extra&&u.instead.length&&u.counted&&'or '+foodNames(u.instead)].filter(Boolean).join(', ')
    if(u.counted&&f&&!u.have&&!u.extra)li.className='gone';if(say)li.append(el('small',' '+say));return li}))
   steps.append(...r.steps.map(t=>el('li',t)))
-  const press=(text,path,body,say)=>foodButton(text,text+': '+r.name,()=>pressFood(path,body,say)),madeIt=foodButton('Made this','Made this: '+r.name,()=>cookIt(r,x=>x.changed.length?'Made '+r.name+'. '+x.changed.map(c=>c.name+' is '+(c.level==='out'?'probably out':'getting low')).join('. ')+'.':'Made '+r.name+'. Nothing is running low from it.'))
-  madeIt.className='primary';acts.className='acts'
-  acts.append(madeIt,...(r.missing.length?[press('Put what is missing on the list','recipes/want',{id:r.id},x=>'On your list: '+foodNames(x.foods)+'.')]:[]),press(r.favorite?'Not a favorite':'Favorite','recipes/mark',{id:r.id,what:r.favorite?'not favorite':'favorite'},r.favorite?r.name+' is no favorite any more.':r.name+' comes earlier from now on.'),
+  const press=(text,path,body,say)=>foodButton(text,text+': '+r.name,()=>pressFood(path,body,say))
+  acts.className='acts'
+  acts.append(...(r.missing.length?[press('Put what is missing on the list','recipes/want',{id:r.id},x=>'On your list: '+foodNames(x.foods)+'.')]:[]),press(r.favorite?'Not a favorite':'Favorite','recipes/mark',{id:r.id,what:r.favorite?'not favorite':'favorite'},r.favorite?r.name+' is no favorite any more.':r.name+' comes earlier from now on.'),
    press('Hide','recipes/mark',{id:r.id,what:'hidden'},r.name+' is hidden. Settings has it.'),...(r.own?[foodButton('Change','Change: '+r.name,()=>openRecipe(r)),press('Remove','recipes/remove',{id:r.id},'Removed '+r.name+'.')]:[]))
-  n.append(sum,el('p',['For '+r.servings+(r.servings>1?' servings':' serving'),r.how,r.per_dollar&&'about '+r.per_dollar+' kcal for a dollar',r.unknown&&many(r.unknown,'price')+' or amount'+(r.unknown>1?'s':'')+' unknown',r.last&&'last made '+dayText(r.last)].filter(Boolean).join(' · ')),needs,...(r.steps.length?[steps]:[]),acts)
+  n.append(sum,el('p',['For '+r.servings+(r.servings>1?' servings':' serving'),r.how,r.per_dollar&&'about '+r.per_dollar+' kcal for a dollar',r.unknown&&many(r.unknown,'price')+' or amount'+(r.unknown>1?'s':'')+' unknown'].filter(Boolean).join(' · ')),needs,...(r.steps.length?[steps]:[]),acts)
   return n
  }
  return {box,draw}
 }
-// The id of a dish that was cooked outlives the drawing, until Atlas is known to have it or to refuse it.
-async function cookIt(r,say){
- if(eat.busy)return
- const id=eat.cooking.get(r.id)||'m-'+crypto.randomUUID(),cooking=eat.cooking;cooking.set(r.id,id)
- let arrived=false;const e=await pressFood('made',{id,recipe:r.id},say,d=>{arrived=(d.recipes.find(x=>x.id===r.id)?.made||0)>r.made;return arrived&&'Made '+r.name+'.'})
- if(!e?.lost||arrived)cooking.delete(r.id)
-}
 // For an AI chat of the owner's choice. Atlas only puts the text on the clipboard, and the owner decides where it goes.
 async function copyKitchen(){
- const d=eat.data,have=d.foods.filter(f=>f.have),say=f=>f.name+(f.level==='low'?' (a little)':''),near=have.filter(f=>f.soon==='soon')
- const text='I have these foods: '+have.map(say).join(', ')+'.'+(near.length?' Use these first, they spoil soon: '+near.map(f=>f.name).join(', ')+'.':'')+' Give me three cheap meals with little chopping and little effort that use mostly these. For each, list the amounts, the steps and anything I would have to buy.'
+ const text='I have these foods: '+eat.data.foods.filter(f=>f.have).map(f=>f.name).join(', ')+'. Give me three cheap meals with little chopping and little effort that use mostly these. For each, list the amounts, the steps and anything I would have to buy.'
  try{await navigator.clipboard.writeText(text);tellFood('Copied. Paste it into the chat you like.')}catch{tellFood('This browser did not let Atlas copy.',true)}
 }
 
 // ─── Kitchen ────────────────────────────────────────────────────────────────
-function levelButtons(f){
- const g=el('div','');g.className='levels';g.role='group';g.ariaLabel=f.name
- g.append(...['plenty','low','out'].map(l=>foodButton(sentence(l),f.name+': '+l,()=>f.level!==l&&pressFood('level',{food:f.id,level:l},f.name+(l==='plenty'?' is there.':' is '+l+'.')+(l==='out'&&f.staple||l==='low'&&f.staple?' It is on your list.':'')),f.level===l)));return g
-}
-function keptWords(f,now){
- if(!f.until)return f.frozen?'frozen':''
- const left=foodDays(now,f.until);return (f.frozen?'frozen · ':'')+(left<0?many(-left,'day')+' past its rough date':left===0?'use today':'about '+many(left,'day')+' left')
-}
+// A yes or no for each food. The owner keeps the amounts in their head.
 function kitchenView(){
- const box=el('div',''),split=el('div',''),left=el('div',''),right=el('div',''),find=el('input',''),l=el('label','Find a food'),chips=el('div',''),hint=el('p',''),add=foodHost('What do you have?',hint,l,chips),opener=foodButton('Add a food of my own','',()=>openFood()),watch=el('div',''),list=el('div',''),n={};let editing=null,id=''
- find.className='field';find.autocomplete='off';find.maxLength=60;find.type='search';l.append(find);find.oninput=()=>draw();chips.className='chips'
+ const box=el('div',''),find=el('input',''),l=el('label','Find a food'),hint=el('p','Tap what you have. Tap it again when it is gone.'),groups=el('div',''),adds=el('div',''),own=el('div',''),opener=foodButton('Add a food of my own','',()=>openFood()),n={};let editing=null,id=''
+ find.className='field';find.autocomplete='off';find.maxLength=60;find.type='search';l.append(find);find.oninput=()=>draw();adds.className='chips';groups.className='places'
  const f=foodForm('Add a food','Save food',opener,async()=>{
   const name=n.name.value.trim();if(!name){n.name.focus();throw Error('Name: type a name first.')}
-  const days=wholeOf(n.days,4);if(days===0){n.days.focus();throw Error('Days it keeps: at least 1, or leave it empty.')}
-  await sendFood('foods',{id,new:!editing,name,place:n.place.value,days,size:n.size.value.trim()});find.value='';drawFood();return 'Saved '+name+'.'
+  await sendFood('foods',{id,new:!editing,name,place:n.place.value,size:n.size.value.trim()});find.value='';drawFood();return 'Saved '+name+'.'
  })
- n.name=resaleField(f.fields,'Name','',60,true);n.place=choice(f.fields,'Where it is kept',...Object.entries(EATPLACE));n.days=resaleField(f.fields,'Days it keeps (optional)','numeric',4);n.size=resaleField(f.fields,'Usual package, such as 16 oz (optional)','',20,true);f.end();f.box.append(f.close)
+ n.name=resaleField(f.fields,'Name','',60,true);n.place=choice(f.fields,'Where it is kept',...Object.entries(EATPLACE));n.size=resaleField(f.fields,'Usual package, such as 16 oz (optional)','',20,true);f.end();f.box.append(f.close)
  function openFood(x,name=''){
   if(!f.box.hidden){f.said.textContent='Save this food or close it first.';f.box.scrollIntoView?.({block:'nearest'});n.name.focus();return}
-  editing=x||null;id=x?x.id:'own-'+crypto.randomUUID();f.box.children[0].textContent=x?'Change '+x.name:'Add a food';n.name.value=x?x.name:name;n.place.value=x?x.kept:'pantry';n.days.value=x?.days??'';n.size.value=x?x.usual:'';f.open(n.name)
+  editing=x||null;id=x?x.id:'own-'+crypto.randomUUID();f.box.children[0].textContent=x?'Change '+x.name:'Add a food';n.name.value=x?x.name:name;n.place.value=x?x.place:'pantry';n.size.value=x?x.usual:'';f.open(n.name)
  }
- split.className='split';left.append(add,opener,f.box);right.append(watch,list);split.append(left,right);box.append(split)
- const act=(x,text,what,say)=>foodButton(text,text+': '+x.name,()=>pressFood('mark',{food:x.id,what},say))
- function row(x){
-  const r=el('div',''),head=el('div',''),key='food '+x.id,open=eat.open.has(key),words=foodButton('','',()=>{open?eat.open.delete(key):eat.open.add(key);drawFood()}),kept=keptWords(x,eat.data.today),more=el('div',''),acts=el('div','')
-  r.className='stock';head.className='head';words.append(el('b',x.name),el('small',[kept,x.staple&&'staple',x.wanted&&'on your list'].filter(Boolean).join(' · ')));words.className='about '+(x.soon==='past'?'past':x.soon==='soon'?'near':'');words.ariaExpanded=String(open);words.ariaLabel='About '+x.name+(kept&&', '+kept);acts.className='acts'
-  acts.append(act(x,x.staple?'Not a staple':'Staple',x.staple?'not staple':'staple',x.staple?x.name+' is no staple any more.':x.name+' comes on your list by itself when it is low.'),act(x,x.wanted?'Off the list':'Put on the list',x.wanted?'not wanted':'wanted',x.name+(x.wanted?' is off your list.':' is on your list.')),
-   ...(x.frozen?[act(x,'Thawed it','thawed',x.name+' is thawed. Use it within two days.')]:x.until?[act(x,'Froze it','frozen',x.name+' is in the freezer.')]:[]),foodButton('Change','Change: '+x.name,()=>openFood(x)))
-  if(open)more.append(facts([['Bought',x.bought?dayText(x.bought):'unknown'],['Usual package',x.usual],['Last price',x.price?priceWords(x.price):'none yet'],['Cheapest store',x.best?.store?x.best.store+', '+priceWords(x.best):'unknown']]),acts)
-  head.append(words,levelButtons(x));r.append(head,more);return r
+ box.append(foodHost('What do you have?',hint,l,adds),groups,opener,f.box,own)
+ function chip(x){
+  const b=foodButton(x.name,'I have: '+x.name,()=>{const have=b.ariaPressed!=='true';b.ariaPressed=String(have);eat.seen.add(x.id);pressFood('have',{food:x.id,have},x.name+(have?' is there.':x.staple?' is gone. It is on your list.':' is gone.'))},x.have)
+  return b
  }
  const draw=()=>{
-  const d=eat.data,typed=find.value.trim().toLowerCase(),have=d.foods.filter(x=>x.have),away=d.foods.filter(x=>!x.have),first=new Set(d.first),match=typed?away.filter(x=>foodFinds(x,typed)):away.filter(x=>x.level==='out'||have.length<12&&(first.has(x.id)||x.own))
-  // What ran out comes first: it is what most likely comes back.
-  match.sort((a,b)=>(b.level==='out')-(a.level==='out')||(typed?0:d.first.indexOf(a.id)-d.first.indexOf(b.id)))
-  hint.textContent=have.length?have.length<12?'Tap what came in. What ran out is first.':'Tap what came back. Find anything else by its name.':'Tap everything you have. Close enough is good enough.'
-  chips.replaceChildren(...match.slice(0,40).map(x=>foodButton(x.name,'I have: '+x.name,()=>{pressFood('level',{food:x.id,level:'plenty'},x.name+' is there.')})),...(typed&&!foodNamed(typed)?[foodButton('Add “'+find.value.trim()+'”','',()=>openFood(null,find.value.trim()))]:[]))
-  const there=typed&&have.filter(x=>foodFinds(x,typed));if(there?.length)chips.append(el('p','There already: '+inWords(there.map(foodSaid))+'.'))
-  const past=have.filter(x=>x.soon==='past'),near=have.filter(x=>x.soon==='soon').sort((a,b)=>a.until<b.until?-1:1)
-  watch.replaceChildren(...(past.length?[foodHost('Check these',el('p','Rough guides, not safety dates. When in doubt, throw it out.'),...past.map(x=>{const r=item(x.name,'',sentence(keptWords(x,d.today))),acts=el('div','');acts.className='acts';acts.append(act(x,'Still good','good',x.name+' is asked about again in a few days.'),...(x.place!=='freezer'?[act(x,'Froze it','frozen',x.name+' is in the freezer.')]:[]),foodButton('Gone','Gone: '+x.name,()=>pressFood('level',{food:x.id,level:'out'},x.name+' is out.')));r.append(acts);return r}))]:[]),
-   ...(near.length?[foodHost('Use soon',...near.map(x=>{const r=item(x.name,'',sentence(keptWords(x,d.today))),acts=el('div','');if(x.place!=='freezer'){acts.className='acts';acts.append(act(x,'Froze it','frozen',x.name+' is in the freezer.'));r.append(acts)}return r}))]:[]))
-  list.replaceChildren(...Object.entries(EATPLACE).map(([p,title])=>[title,have.filter(x=>x.place===p)]).filter(([,rows])=>rows.length).map(([title,rows])=>foodHost(title,...rows.map(row))),...(have.length?[]:[foodHost('Your kitchen',el('p','Nothing here yet.'))]))
+  const d=eat.data,typed=find.value.trim().toLowerCase(),first=new Set(d.first)
+  // The order is the same all the time, so that a food stays under the finger that tapped it.
+  const shown=d.foods.filter(x=>typed?foodFinds(x,typed):x.have||x.staple||x.own||first.has(x.id)||eat.seen.has(x.id))
+  groups.replaceChildren(...Object.entries(EATPLACE).map(([p,title])=>[title,shown.filter(x=>x.place===p)]).filter(([,rows])=>rows.length).map(([title,rows])=>{const chips=el('div','');chips.className='chips';chips.append(...rows.map(chip));return foodHost(title,chips)}))
+  adds.replaceChildren(...(typed&&!foodNamed(typed)?[foodButton('Add “'+find.value.trim()+'”','',()=>openFood(null,find.value.trim()))]:[]),...(typed&&!shown.length?[el('p','Atlas does not know this one.')]:[]))
+  const mine=d.foods.filter(x=>x.own),fold=foldFood('own foods','Your own foods ('+mine.length+')',...mine.map(x=>{const r=item(x.name,'');r.append(foodButton('Change','Change: '+x.name,()=>openFood(x)));return r}));fold.className='host'
+  own.replaceChildren(...(mine.length?[fold]:[]))
  }
  return {box,draw}
 }
-const priceWords=p=>usd(p.cents)+' for '+(p.assumed?'about ':'')+p.size+' on '+dayText(p.day)
 
 // ─── Shopping ───────────────────────────────────────────────────────────────
 function shopView(){
@@ -179,9 +157,9 @@ function shopView(){
  const receipt=receiptForm(),check=priceForm(answer);const acts=el('div','');acts.className='acts';acts.append(receipt.opener,check.opener);split.className='split';left.append(list);right.append(add.box,staples,trips);split.append(left,right);box.append(acts,receipt.box,check.box,answer,split)
  const draw=()=>{
   const d=eat.data,wanted=d.shopping.map(foodOf),stores=[...new Set(wanted.map(f=>f.best?.store||''))].sort((a,b)=>!a-!b||a.localeCompare(b)),o=d.one_stop
-  const line=f=>{const r=item(f.name,f.best?(f.best.assumed?'about ':'')+usd(f.best.usual_cents):'no price yet',[f.best&&'for '+f.usual+', last seen '+dayText(f.best.day),f.level==='low'?'low':f.level==='out'?'out':''].filter(Boolean).join(' · ')),acts=el('div','');acts.className='acts'
-   acts.append(foodButton('Got it','Got it: '+f.name,()=>pressFood('mark',{food:f.id,what:'got'},f.name+' is in the kitchen.')),f.wanted?foodButton('Take off','Take off: '+f.name,()=>pressFood('mark',{food:f.id,what:'not wanted'},f.staple&&f.level!=='plenty'?f.name+' stays, because it is a staple and '+f.level+'.':f.name+' is off your list.')):foodButton('Still enough','Still enough: '+f.name,()=>pressFood('level',{food:f.id,level:'plenty'},f.name+' is off your list.')));r.append(acts);return r}
-  list.replaceChildren(foodHost('To buy ('+wanted.length+')',...(wanted.length?stores.flatMap(s=>[...(stores.length>1||s?[el('h4',s?'Cheapest at '+s:'No store known yet')]:[]),...wanted.filter(f=>(f.best?.store||'')===s).map(line)]):[el('p','Nothing to buy. Staples come here by themselves when they are low or out.')]),
+  const line=f=>{const r=item(f.name,f.best?(f.best.assumed?'about ':'')+usd(f.best.usual_cents):'no price yet',f.best?'for '+f.usual+', last seen '+dayText(f.best.day):''),acts=el('div','');acts.className='acts'
+   acts.append(foodButton('Got it','Got it: '+f.name,()=>pressFood('have',{food:f.id,have:true},f.name+' is in the kitchen.')),...(f.wanted?[foodButton('Take off','Take off: '+f.name,()=>pressFood('mark',{food:f.id,what:'not wanted'},f.staple&&!f.have?f.name+' stays, because it is a staple and you do not have it.':f.name+' is off your list.'))]:[]));r.append(acts);return r}
+  list.replaceChildren(foodHost('To buy ('+wanted.length+')',...(wanted.length?stores.flatMap(s=>[...(stores.length>1||s?[el('h4',s?'Cheapest at '+s:'No store known yet')]:[]),...wanted.filter(f=>(f.best?.store||'')===s).map(line)]):[el('p','Nothing to buy. Staples come here by themselves when they are not there.')]),
    ...(o?[(p=>{p.className='stop';return p})(el('p','For the '+o.foods+' with known prices: '+usd(o.split_cents)+' in '+many(o.stores,'store')+(o.store?', or '+usd(o.cents)+' all at '+o.store+'. The extra stops save '+usd(o.cents-o.split_cents)+'.':'. No single store has a price for all of them.')))]:[])))
   const some=d.foods.filter(f=>f.staple||f.have||d.first.includes(f.id)),on=d.foods.filter(f=>f.staple).length,chips=el('div','');chips.className='chips'
   chips.append(...some.map(f=>foodButton(f.name,'Staple: '+f.name,()=>pressFood('mark',{food:f.id,what:f.staple?'not staple':'staple'},f.name+(f.staple?' is no staple any more.':' is a staple.')),f.staple)))
@@ -261,8 +239,8 @@ function foodSettings(){
   const d=eat.data
   names.replaceChildren(foodHost('Names on receipts ('+d.names.length+')',el('p','What you matched once is matched by itself. Forget a wrong one and Atlas asks again.'),...d.names.map(n=>{const r=item(n.label,n.food?foodOf(n.food)?.name||'gone':'not food',n.size);r.append(foodButton('Forget','Forget: '+n.label,()=>pressFood('names/forget',{id:n.id},'Forgot '+n.label+'.')));return r})))
   hidden.replaceChildren(foodHost('Hidden recipes ('+d.hidden.length+')',...(d.hidden.length?d.hidden.map(h=>{const r=item(h.name,'');r.append(foodButton('Show again','Show again: '+h.name,()=>pressFood('recipes/mark',{id:h.id,what:'shown'},h.name+' is back.')));return r}):[el('p','None.')])),
-   foodHost('What the figures mean',el('p','Days and calories are rough, general figures. They are no safety dates and no health advice, and Atlas does not check for allergies.'),el('p','Prices are your own, from receipts and shelves of the last year. Atlas asks no shop, and buys nothing.')))
+   foodHost('What the figures mean',el('p','Calories are rough, general figures. They are no health advice, and Atlas does not check for allergies.'),el('p','Prices are your own, from receipts and shelves of the last year. Atlas asks no shop, and buys nothing.')))
  }
  return {box,draw}
 }
-function forgetFood(){eat.asked++;foodBox.replaceChildren();Object.assign(eat,{shown:false,view:'Cook',data:null,lost:'',read:'',views:null,open:new Set(),quick:false,easy:false,busy:false,cooking:new Map()})}
+function forgetFood(){eat.asked++;foodBox.replaceChildren();Object.assign(eat,{shown:false,view:'Cook',data:null,lost:'',read:'',views:null,open:new Set(),quick:false,easy:false,queue:Promise.resolve(),undoing:false,seen:new Set()})}

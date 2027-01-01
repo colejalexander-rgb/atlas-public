@@ -132,7 +132,7 @@ class OneApp(Tables):
         self.ok("owner","resale/usual",revision=2,**dict(test_resale.USUAL,travel="")); self.ok("owner","resale/items",id="later",**item)
         self.ok("owner","income",id="later",**test_income.GUESS); self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="later",day="2026-12-28"))
         self.ok("owner","auctions/rules",revision=2,states=[])
-        self.ok("owner","food/made",today="2026-12-28",id="m",recipe="r"); self.ok("owner","food/recipes/remove",today="2026-12-28",id="r")
+        self.ok("owner","food/have",today="2026-12-28",food="rice",have=True); self.ok("owner","food/recipes/remove",today="2026-12-28",id="r")
         self.scoped("phone","read"); self.ok("owner","tasks",id="new",title="Made since the copy")
         shutil.copy(self.path,self.live)
     def ids(self):

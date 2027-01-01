@@ -1,7 +1,7 @@
 """The owner's kitchen, recipes, receipts and shopping list (FOOD-01).
 
 Only the owner's sign-in reads or writes any of it. Atlas asks no shop, recipe site or AI for anything, and buys nothing.
-The text of a receipt is read and given back, and only the rows the owner saves are kept. food_book.py has what Atlas knows
+The kitchen is a yes or no for each food. The text of a receipt is read and given back, and only the rows the owner saves are kept. food_book.py has what Atlas knows
 at the start, food_sums.py does the sums and food_receipt.py reads receipts. Every change keeps how its rows were before, so
 that the last one can be undone.
 """
@@ -20,14 +20,13 @@ MOST_FOODS,MOST_RECIPES,UNDO,TRIPS = 400,300,30,60      # of the owner's own, an
 
 # Every table has an ID and nothing but plain columns, which is all that undo needs to know about it.
 TABLES = {
-    "food_foods":"name TEXT NOT NULL, place TEXT NOT NULL, days INTEGER, base TEXT NOT NULL, size REAL NOT NULL",     # the owner's own, or changed by them
-    "food_stock":"level TEXT, staple INTEGER NOT NULL DEFAULT 0, wanted INTEGER NOT NULL DEFAULT 0, bought TEXT, until TEXT, frozen INTEGER NOT NULL DEFAULT 0, held REAL NOT NULL DEFAULT 0, used REAL NOT NULL DEFAULT 0",
+    "food_foods":"name TEXT NOT NULL, place TEXT NOT NULL, base TEXT NOT NULL, size REAL NOT NULL",     # the owner's own, or changed by them
+    "food_stock":"have INTEGER NOT NULL DEFAULT 0, staple INTEGER NOT NULL DEFAULT 0, wanted INTEGER NOT NULL DEFAULT 0",
     "food_names":"food TEXT NOT NULL, size TEXT NOT NULL, label TEXT NOT NULL",      # what a name on a receipt means. No food: not food
     "food_trips":"day TEXT NOT NULL, store TEXT NOT NULL, cents INTEGER NOT NULL, rows INTEGER NOT NULL, at TEXT NOT NULL",
     "food_prices":"trip TEXT, food TEXT NOT NULL, day TEXT NOT NULL, store TEXT NOT NULL, label TEXT NOT NULL, cents INTEGER NOT NULL, amount REAL NOT NULL, assumed INTEGER NOT NULL, at TEXT NOT NULL",
     "food_recipes":"name TEXT NOT NULL, minutes INTEGER NOT NULL, chop INTEGER NOT NULL, servings INTEGER NOT NULL, needs TEXT NOT NULL, steps TEXT NOT NULL",
-    "food_marks":"favorite INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0",
-    "food_made":"recipe TEXT NOT NULL, day TEXT NOT NULL, at TEXT NOT NULL"}
+    "food_marks":"favorite INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0"}
 def tables(c):
     for name,columns in TABLES.items(): c.execute(f"CREATE TABLE IF NOT EXISTS {name}(id TEXT PRIMARY KEY, {columns})")
     c.execute("CREATE TABLE IF NOT EXISTS food_undo(seq INTEGER PRIMARY KEY AUTOINCREMENT, said TEXT NOT NULL, rows TEXT NOT NULL)")
@@ -77,7 +76,7 @@ def foods(c):
     out = {id:dict(f) for id,f in BOOK.items()}
     for f in every(c,"food_foods","ORDER BY name"):
         known = BOOK.get(f["id"])
-        out[f["id"]] = dict(known,**{k:f[k] for k in ("name","place","days","size")}) if known else dict(f,kcal=None,words=[],piece=None,own=True)
+        out[f["id"]] = dict(known,**{k:f[k] for k in ("name","place","size")}) if known else dict(f,kcal=None,words=[],piece=None,days=None,own=True)
     return out
 def food(known,id): return known.get(id) or fail(404,"No such food")
 def recipes(c):
@@ -98,18 +97,16 @@ def view(c,today):
     seen = {}
     for id,f in known.items():
         s,mine = stock.get(id,{}),paid.get(id,[])
-        have = s.get("level") in ("plenty","low")
-        seen[id] = dict(id=id,name=f["name"],place="freezer" if s.get("frozen") and have else f["place"],kept=f["place"],days=f["days"],base=f["base"],usual=food_sums.words(f["size"],f["base"]),own=f["own"],kcal=f["kcal"],
-            level=s.get("level"),have=have,staple=bool(s.get("staple")),wanted=bool(s.get("wanted")),bought=s.get("bought"),until=s.get("until"),frozen=bool(s.get("frozen")),
-            soon=food_sums.soon(s.get("until"),s.get("bought"),today) if have else None,price=shown_price(mine[-1] if mine else None,f),best=shown_price(food_sums.best_store(mine),f),prices=len(mine))
-    marks,last = {m["id"]:m for m in every(c,"food_marks")},{r:(d,n) for r,d,n in c.execute("SELECT recipe,max(day),count(*) FROM food_made GROUP BY recipe")}
+        seen[id] = dict(id=id,name=f["name"],place=f["place"],base=f["base"],usual=food_sums.words(f["size"],f["base"]),own=f["own"],kcal=f["kcal"],
+            have=bool(s.get("have")),staple=bool(s.get("staple")),wanted=bool(s.get("wanted")),price=shown_price(mine[-1] if mine else None,f),best=shown_price(food_sums.best_store(mine),f),prices=len(mine))
+    marks = {m["id"]:m for m in every(c,"food_marks")}
     book,hidden = [],[]
     for id,r in recipes(c).items():
         m = marks.get(id,{})
         if m.get("hidden"): hidden.append(dict(id=id,name=r["name"])); continue
-        book.append(dict({k:r[k] for k in ("id","name","minutes","chop","how","servings","steps","own")},favorite=bool(m.get("favorite")),last=last.get(id,(None,0))[0],made=last.get(id,(None,0))[1],**food_sums.stand(r,seen)))
-    book.sort(key=lambda r:food_sums.order(r,today))
-    wanted = [f for f in seen.values() if f["wanted"] or f["staple"] and f["level"] in ("low","out")]
+        book.append(dict({k:r[k] for k in ("id","name","minutes","chop","how","servings","steps","own")},favorite=bool(m.get("favorite")),**food_sums.stand(r,seen)))
+    book.sort(key=food_sums.order)
+    wanted = [f for f in seen.values() if f["wanted"] or f["staple"] and not f["have"]]
     undo = c.execute("SELECT seq,said FROM food_undo ORDER BY seq DESC LIMIT 1").fetchone()
     return dict(today=today,foods=list(seen.values()),first=food_book.FIRST,recipes=book,hidden=hidden,shopping=[f["id"] for f in wanted],
         one_stop=food_sums.one_stop([(known[f["id"]]["size"],paid.get(f["id"],[])) for f in wanted]),
@@ -134,41 +131,30 @@ def write(authorization,name,req,work):
     return written(mutate(authorization,"owner","food:"+name,req,op),req.today)
 
 # ─── The kitchen ─────────────────────────────────────────────────────────────
-def arrived(change,f,day,amount):
-    """A food came into the kitchen."""
-    change.put("food_stock",f["id"],level="plenty",wanted=0,bought=day,until=food_sums.after(day,f["days"]),frozen=0,held=amount,used=0)
-class Level(Dated):
+def arrived(change,f):
+    """A food is in the kitchen: it is there, and off the list."""
+    change.put("food_stock",f["id"],have=1,wanted=0)
+class Have(Dated):
     food:Id
-    level:Literal["plenty","low","out"]
-@router.post("/level")
-def set_level(req:Level,authorization:str|None=Header(None)):
+    have:Annotated[bool,Field(strict=True)]
+@router.post("/have")
+def set_have(req:Have,authorization:str|None=Header(None)):
     def work(c,change):
-        f = food(foods(c),req.food); s = row(c,"food_stock",f["id"]) or {}
-        # Back to plenty from nothing means that it was bought. From low it is the same food, a little more of it than thought.
-        if req.level=="plenty" and s.get("level")!="low":
-            if s.get("level")!="plenty": arrived(change,f,req.today,f["size"])
-        else:
-            held = s.get("held") or f["size"]; first = {} if s.get("level") in ("plenty","low") or req.level=="out" else dict(bought=req.today,until=food_sums.after(req.today,f["days"]),frozen=0)
-            change.put("food_stock",f["id"],level=req.level,held=held,used=held*dict(plenty=0,low=.7,out=1)[req.level],**first)
-        return f"Set {f['name']} to {req.level}",dict(food=f["id"])
-    return write(authorization,"level",req,work)
+        f = food(foods(c),req.food)
+        if req.have: arrived(change,f)
+        else: change.put("food_stock",f["id"],have=0)
+        return f"Marked {f['name']} as {'there' if req.have else 'not there'}",dict(food=f["id"])
+    return write(authorization,"have",req,work)
 class Mark(Dated):
     food:Id
-    what:Literal["staple","not staple","wanted","not wanted","got","frozen","thawed","good"]
+    what:Literal["staple","not staple","wanted","not wanted"]
 @router.post("/mark")
 def mark(req:Mark,authorization:str|None=Header(None)):
     def work(c,change):
-        f = food(foods(c),req.food); id,name = f["id"],f["name"]; s = row(c,"food_stock",id) or {}
+        f = food(foods(c),req.food); id,name = f["id"],f["name"]
         if req.what in ("staple","not staple"):
             change.put("food_stock",id,staple=int(req.what=="staple")); said = f"{name} is {'a' if req.what=='staple' else 'no'} staple"
-        elif req.what in ("wanted","not wanted"):
-            change.put("food_stock",id,wanted=int(req.what=="wanted")); said = f"{name} {'on' if req.what=='wanted' else 'off'} the list"
-        elif req.what=="got": arrived(change,f,req.today,f["size"]); said = f"Got {name}"
-        elif s.get("level") not in ("plenty","low"): fail(409,f"{name} is not in the kitchen")
-        # A frozen food starts a long time of its own, and a thawed one should go within two days.
-        elif req.what=="frozen": change.put("food_stock",id,frozen=1,bought=req.today,until=food_sums.after(req.today,food_sums.FROZEN)); said = f"Froze {name}"
-        elif req.what=="thawed": change.put("food_stock",id,frozen=0,bought=req.today,until=food_sums.after(req.today,min(f["days"] or 2,2))); said = f"Thawed {name}"
-        else: change.put("food_stock",id,until=food_sums.after(req.today,max(2,(f["days"] or 7)//4))); said = f"{name} is still good"
+        else: change.put("food_stock",id,wanted=int(req.what=="wanted")); said = f"{name} {'on' if req.what=='wanted' else 'off'} the list"
         return said,dict(food=id)
     return write(authorization,"mark",req,work)
 
@@ -176,10 +162,9 @@ class Food(Dated):
     id:Id
     name:Text(60,1)
     place:Literal["fridge","freezer","counter","pantry"]
-    days:int|None=Field(default=None,strict=True,ge=1,le=3650)
     size:Text(20)=""
     new:bool=False
-def make(c,change,known,id,name,place,days=None,size=""):
+def make(c,change,known,id,name,place,size=""):
     """A food of the owner's own, or their words about one Atlas knows. Gives the food."""
     other = next((f for f in known.values() if f["id"]!=id and f["name"].lower()==name.lower()),None)
     if other: fail(409,f"{other['name']} is there already")
@@ -191,8 +176,8 @@ def make(c,change,known,id,name,place,days=None,size=""):
         else:
             base = food_sums.counted_in(size); amount = base and food_sums.size(size,base)
             if not amount: fail(422,"Package: type a size such as 16 oz, 1 gal or 12 ct")
-    change.put("food_foods",id,name=name,place=place,days=days,base=base,size=amount)
-    known[id] = dict(old or dict(id=id,kcal=None,words=[],piece=None,own=True),name=name,place=place,days=days,base=base,size=amount)
+    change.put("food_foods",id,name=name,place=place,base=base,size=amount)
+    known[id] = dict(old or dict(id=id,kcal=None,words=[],piece=None,days=None,own=True),name=name,place=place,base=base,size=amount)
     return known[id]
 @router.post("/foods")
 def keep_food(req:Food,authorization:str|None=Header(None)):
@@ -201,9 +186,8 @@ def keep_food(req:Food,authorization:str|None=Header(None)):
         known = foods(c)
         if req.new and req.id in known: fail(409,"This food was added already")
         if not req.new: food(known,req.id)
-        f = make(c,change,known,req.id,req.name,req.place,req.days,req.size); s = row(c,"food_stock",f["id"]) or {}
-        if req.new: arrived(change,f,req.today,f["size"])
-        elif s.get("level") in ("plenty","low") and s["bought"] and not s["frozen"]: change.put("food_stock",f["id"],until=food_sums.after(s["bought"],f["days"]))
+        f = make(c,change,known,req.id,req.name,req.place,req.size)
+        if req.new: arrived(change,f)
         return f"{'Added' if req.new else 'Changed'} {f['name']}",dict(food=f["id"])
     return write(authorization,"food",req,work)
 
@@ -255,7 +239,7 @@ def add_trip(req:Trip,authorization:str|None=Header(None)):
                 if word: change.put("food_names",word,food="",size="",label=r.label)
                 continue
             if r.food: f = food(known,r.food)
-            elif r.name: f = by_name.get(r.name.lower()) or make(c,change,known,f"own-{req.id[:40]}-{n}",r.name,"pantry",None,r.size); by_name[f["name"].lower()] = f
+            elif r.name: f = by_name.get(r.name.lower()) or make(c,change,known,f"own-{req.id[:40]}-{n}",r.name,"pantry",r.size); by_name[f["name"].lower()] = f
             else: fail(422,f"{r.label or 'A row'}: choose what it is, or that it is not food")
             amount,assumed = amount_of(r.size,f,r.qty)
             if word: change.put("food_names",word,food=f["id"],size=r.size if not food_receipt.SIZE.search(r.label) and not food_receipt.by_weight(r.size) else "",label=r.label)
@@ -264,11 +248,7 @@ def add_trip(req:Trip,authorization:str|None=Header(None)):
             came[f["id"]] = came.get(f["id"],0)+amount
         change.put("food_trips",req.id,day=req.day,store=store_name,cents=total,rows=len(came),at=at)
         late = food_sums.between(req.day,req.today)>STOCKED
-        for id,amount in () if late else came.items():
-            s = row(c,"food_stock",id) or {}
-            # An older receipt entered late says nothing about what is in the kitchen now.
-            if s.get("bought") and s["bought"]>req.day: continue
-            arrived(change,known[id],req.day,amount)
+        for id in () if late else came: arrived(change,known[id])
         return "Added a receipt"+(f" from {store_name}" if store_name else ""),dict(trip=req.id,foods=len(came),late=late)
     return write(authorization,"trip",req,work)
 class One(Dated): id:Annotated[str,Field(min_length=1,max_length=100)]
@@ -371,26 +351,6 @@ def want(req:One,authorization:str|None=Header(None)):
         for id in lacks: change.put("food_stock",id,wanted=1)
         return f"Put {len(lacks)} on the list for {r['name']}",dict(recipe=req.id,foods=lacks)
     return write(authorization,"want",req,work)
-class Made(Dated):
-    id:Id
-    recipe:Id
-@router.post("/made")
-def made(req:Made,authorization:str|None=Header(None)):
-    """The owner cooked it: what it used goes off the kitchen list."""
-    def work(c,change):
-        r = recipes(c).get(req.recipe) or fail(404,"No such recipe"); seen = {f["id"]:f for f in view(c,req.today)["foods"]}
-        if row(c,"food_made",req.id): fail(409,"This is noted already")
-        change.put("food_made",req.id,recipe=req.recipe,day=req.today,at=stamp()); changed = []
-        for u in food_sums.stand(r,seen)["uses"]:
-            if not u["have"] or not u["amount"]: continue
-            s = row(c,"food_stock",u["food"]); used = s["used"]+u["amount"]; now = food_sums.level(s["held"],used)
-            # What the owner called low does not become plenty again by being used.
-            if food_sums.LEVELS.index(now)<food_sums.LEVELS.index(s["level"]): now = s["level"]
-            change.put("food_stock",u["food"],used=used,level=now)
-            if now!=s["level"]: changed.append(dict(food=u["food"],name=seen[u["food"]]["name"],level=now))
-        return f"Made {r['name']}",dict(recipe=req.recipe,name=r["name"],changed=changed)
-    return write(authorization,"made",req,work)
-
 # ─── Undo ────────────────────────────────────────────────────────────────────
 class Undo(Dated): seq:int=Field(strict=True,ge=1,le=2**53)
 @router.post("/undo")

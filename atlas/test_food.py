@@ -81,10 +81,6 @@ class Sums(unittest.TestCase):
                 got = food_sums.size(text,base); self.assertEqual(want,got and round(got,1) if base!="each" else got)
         self.assertEqual(3.7,round(food_sums.size("1.24 lb","each",150),1))
         self.assertEqual(["g","ml","each","each",None],[food_sums.counted_in(t) for t in ("16 oz","1 gal","12 ct","4","some")])
-    def test_what_spoils_first(self):
-        for until,want in (("2026-12-27","past"),("2026-12-28","soon"),("2026-12-30","soon"),("2026-12-31",None),(None,None)):
-            with self.subTest(until): self.assertEqual(want,food_sums.soon(until,"2026-12-24",TODAY))
-        self.assertEqual("soon",food_sums.soon("2027-01-04","2026-12-05",TODAY)); self.assertIsNone(food_sums.soon("2027-01-05","2026-12-05",TODAY))
     def paid(self,*cents,store="A",gap=10): return [dict(cents=c,amount=100,store=store,day=food_sums.after("2026-10-01",n*gap)) for n,c in enumerate(cents)]
     def test_a_price_is_judged_by_the_owners_own(self):
         self.assertEqual(dict(word="unknown",known=2),food_sums.judge(100,100,self.paid(100,200)))
@@ -113,7 +109,7 @@ class Food(ApiCase):
     def do(self,path,on=TODAY,**body): return self.ok("owner","food/"+path,today=on,**body)
     def no(self,code,path,on=TODAY,**body): return self.refused(code,"owner","food/"+path,today=on,**body)
     def have(self,*ids,day=TODAY):
-        for id in ids: self.do("level",day,food=id,level="plenty")
+        for id in ids: self.do("have",day,food=id,have=True)
     def food(self,id,day=TODAY): return next(f for f in self.view(day)["foods"] if f["id"]==id)
     def recipe(self,id,day=TODAY): return next(r for r in self.view(day)["recipes"] if r["id"]==id)
     def trip(self,id,*rows,day=TODAY,store="Sample Market",today=TODAY,**more): return self.do("trips",today,id=id,day=day,store=store,rows=[dict(label=f"label {r['food']}" if r.get("food") else "",**r) if "label" not in r else r for r in rows],**more)
@@ -123,39 +119,30 @@ class Food(ApiCase):
     def test_text_from_a_page_is_taken(self):
         self.do("recipes",id="own-n",new=True,name="Rice\u00a0pot",minutes=5,servings=1,chop=0,needs="1\u00a0cup rice\r\n\t2 eggs\u200b",steps="Cook."); self.assertEqual(["1 cup rice","2 eggs"],[u["text"] for u in next(r for r in self.view()["recipes"] if r["id"]=="own-n")["uses"]])
 
-    def test_the_kitchen_is_filled_by_a_press(self):
-        """FOOD-1."""
+    def test_the_kitchen_is_a_yes_or_no(self):
+        """FOOD-1, FOOD-2."""
         v = self.view(); self.assertEqual([],[f for f in v["foods"] if f["have"]]); self.assertTrue(set(v["first"])<={f["id"] for f in v["foods"]}); self.assertIsNone(v["undo"])
-        r = self.do("level",food="milk",level="plenty"); milk = next(f for f in r["view"]["foods"] if f["id"]=="milk")
-        self.assertEqual(("plenty",True,TODAY,"2027-01-06"),(milk["level"],milk["have"],milk["bought"],milk["until"]))
-        for level,have in (("low",True),("out",False)): self.do("level",food="milk",level=level); self.assertEqual((level,have),(self.food("milk")["level"],self.food("milk")["have"]))
-        self.do("level","2026-12-29",food="milk",level="plenty"); self.assertEqual("2026-12-29",self.food("milk")["bought"],"plenty after out is a new one")
-        self.do("level","2026-12-30",food="milk",level="low"); self.do("level","2026-12-31",food="milk",level="plenty"); self.assertEqual("2026-12-29",self.food("milk")["bought"],"more than thought is the same one")
-        self.no(404,"level",food="nothing",level="low"); self.no(422,"level",food="milk",level="some")
+        r = self.do("have",food="milk",have=True); milk = next(f for f in r["view"]["foods"] if f["id"]=="milk"); self.assertTrue(milk["have"])
+        self.assertFalse({"level","until","bought","frozen","soon"}&set(milk),"nothing to keep up")
+        self.do("have",food="milk",have=False); self.assertFalse(self.food("milk")["have"])
+        self.no(404,"have",food="nothing",have=True); self.no(422,"have",food="milk",have="some")
     def test_a_food_of_ones_own(self):
-        self.do("foods",id="own-a",name="Made-up sauce",place="pantry",size="12 fl oz",new=True); f = self.food("own-a"); self.assertEqual((True,"plenty","12 fl oz",None),(f["own"],f["level"],f["usual"],f["until"]))
+        self.do("foods",id="own-a",name="Made-up sauce",place="pantry",size="12 fl oz",new=True); f = self.food("own-a"); self.assertEqual((True,True,"12 fl oz"),(f["own"],f["have"],f["usual"]))
         self.assertIn("there already",self.no(409,"foods",id="own-b",name="milk",place="fridge",new=True)); self.no(409,"foods",id="own-a",name="Other",place="pantry",new=True)
         self.no(422,"foods",id="own-c",name="Thing",place="pantry",size="large",new=True); self.no(404,"foods",id="own-c",name="Thing",place="pantry")
-        self.have("spinach"); self.do("foods",id="spinach",name="Spinach",place="fridge",days=3,size="10 oz"); self.assertEqual(("Spinach","2026-12-31","10 oz"),tuple(self.food("spinach")[k] for k in ("name","until","usual")))
-    def test_what_spoils_is_asked_about(self):
-        """FOOD-2."""
-        self.have("spinach","chicken-breast","rice"); self.assertEqual(["soon",None,None],[self.food(i)["soon"] for i in ("chicken-breast","spinach","rice")])
-        later = "2027-01-05"; self.assertEqual(["past","past"],[self.food(i,later)["soon"] for i in ("chicken-breast","spinach")])
-        self.do("mark",food="chicken-breast",what="frozen"); f = self.food("chicken-breast",later); self.assertEqual((None,"freezer",True),(f["soon"],f["place"],f["frozen"]))
-        self.do("mark",later,food="chicken-breast",what="thawed"); self.assertEqual(("soon","fridge","2027-01-07"),tuple(self.food("chicken-breast",later)[k] for k in ("soon","place","until")))
-        self.do("mark",later,food="spinach",what="good"); self.assertEqual("soon",self.food("spinach",later)["soon"]); self.no(409,"mark",food="milk",what="good")
+        self.do("foods",id="spinach",name="Spinach",place="freezer",size="10 oz"); self.assertEqual(("Spinach","freezer","10 oz",False),tuple(self.food("spinach")[k] for k in ("name","place","usual","have")),"changing a food says nothing about having it")
 
     def test_a_receipt_is_kept_only_when_saved(self):
         """FOOD-3, FOOD-10."""
         before = self.view(); r = self.ok("owner","food/read",today=TODAY,text=RECEIPT); self.assertEqual(6,len(r["rows"])); self.assertEqual(before,self.view())
         rows = [dict(label=x["label"],cents=x["cents"],qty=x["qty"],size=x["size"],food=x["food"],skip=not x["food"]) for x in r["rows"]]
         got = self.do("trips",id="t1",day=r["day"],store="Sample Market",rows=rows); self.assertEqual(5,got["foods"])
-        milk = self.food("milk"); self.assertEqual(("plenty","2026-12-27",289,"1 gal","Sample Market",False),(milk["level"],milk["bought"],*(milk["price"][k] for k in ("cents","size","store","assumed"))))
+        milk = self.food("milk"); self.assertEqual((True,289,"1 gal","Sample Market",False),(milk["have"],*(milk["price"][k] for k in ("cents","size","store","assumed"))))
         again = self.ok("owner","food/read",today=TODAY,text="sample market\nWHL MLK GAL 3.09\nPAPER TOWELS 5.99"); self.assertEqual([(True,"milk",False),(True,None,True)],[(x["sure"],x["food"],x["skip"]) for x in again["rows"]]); self.assertEqual("Sample Market",again["store"])
         for t in ("request_log","audit"): self.assertNotIn("Example Road",str(self.sql(f"SELECT * FROM {t}")))
         self.no(409,"trips",id="t1",day=r["day"],store="Sample Market",rows=rows); self.assertIn("saved already",self.no(409,"trips",id="t2",day=r["day"],store="sample market",rows=rows))
         self.assertEqual(1,self.food("milk")["prices"]); self.do("trips",id="t2",day=r["day"],store="sample market",rows=rows,again=True); self.assertEqual(2,self.food("milk")["prices"]); self.assertEqual(["Sample Market"],self.view()["stores"])
-        self.do("trips/remove",id="t2"); self.assertEqual((1,"plenty"),(self.food("milk")["prices"],self.food("milk")["level"]))
+        self.do("trips/remove",id="t2"); self.assertEqual((1,True),(self.food("milk")["prices"],self.food("milk")["have"]))
     def test_the_same_request_twice_is_one(self):
         body = dict(today=TODAY,id="t1",day=TODAY,store="",rows=[dict(label="MILK",cents=300,food="milk")])
         a,b = [self.post("owner","food/trips",rid="same",**body) for _ in range(2)]; self.assertEqual([200,200],[a.status_code,b.status_code]); self.assertEqual(1,len(self.view()["trips"]))
@@ -170,17 +157,11 @@ class Food(ApiCase):
         self.do("names/forget",id="odd thing"); self.assertEqual([None],[x["food"] for x in self.ok("owner","food/read",today=TODAY,text="ODD THING 3.00")["rows"]])
     def test_a_weight_is_not_remembered_as_a_size(self):
         self.trip("t1",dict(label="APPLES",cents=250,food="apples",size="2.10 lb")); self.assertEqual("",self.view()["names"][0]["size"])
-    def test_an_old_receipt_does_not_change_the_kitchen(self):
-        self.have("milk"); self.do("level",food="milk",level="low"); self.trip("t1",dict(food="milk",cents=300),day="2026-12-01"); self.assertEqual(("low",TODAY,1),tuple(self.food("milk")[k] for k in ("level","bought","prices")))
-
     def test_recipes_by_what_is_there(self):
         """FOOD-4."""
         self.have("rice","eggs","soy-sauce","oil","frozen-peas"); first = self.view()["recipes"][0]; self.assertEqual(("egg-fried-rice",[]),(first["id"],first["missing"]))
         peas = first["uses"][2]; self.assertEqual(("frozen-peas",True,True),(peas["food"],peas["have"],peas["other"]),"a stand-in counts")
         r = self.recipe("burrito-bowl"); self.assertEqual(["black-beans","salsa","shredded-cheese"],r["missing"]); found = [len(x["missing"]) for x in self.view()["recipes"]]; self.assertEqual(sorted(found),found)
-        self.have("bread","peanut-butter","jelly","bananas","oats","milk",day="2026-12-25")      # bananas keep five days
-        self.assertEqual(["bananas"],self.recipe("oatmeal")["finishing"]); self.assertEqual(["bananas"],self.view()["recipes"][0]["finishing"],"what uses up food comes first")
-        self.do("made",id="m1",recipe="oatmeal"); self.assertNotEqual("oatmeal",self.view()["recipes"][0]["id"],"not the same again the next day")
         self.do("recipes/mark",id="pbj",what="favorite"); self.assertTrue(self.recipe("pbj")["favorite"]); self.do("recipes/mark",id="pbj",what="hidden"); self.assertEqual(["pbj"],[h["id"] for h in self.view()["hidden"]])
         self.do("recipes/mark",id="pbj",what="shown"); self.assertTrue(self.recipe("pbj")["favorite"])
     def test_salt_is_never_missing_and_an_extra_neither(self):
@@ -197,19 +178,11 @@ class Food(ApiCase):
         self.have("bread","peanut-butter","jelly"); self.assertEqual((None,3,390,None),tuple(self.recipe("pbj")[k] for k in ("cents","unknown","kcal","per_dollar")))
         self.trip("t1",dict(food="bread",cents=200,size="20 ct"),dict(food="peanut-butter",cents=200,size="1 lb")); r = self.recipe("pbj"); self.assertEqual((34,1,False,None),(r["cents"],r["unknown"],r["about"],r["per_dollar"]))
         self.trip("t2",dict(food="jelly",cents=255)); r = self.recipe("pbj"); self.assertEqual((44,0,True),(r["cents"],r["unknown"],r["about"])); self.assertEqual(890,r["per_dollar"])
-    def test_made_this_takes_food_off(self):
-        """FOOD-6."""
-        self.have("rice","eggs","soy-sauce","oil","frozen-vegetables"); got = self.do("made",id="m1",recipe="egg-fried-rice"); self.assertEqual([],got["changed"])
-        got = self.do("made",id="m2",recipe="egg-fried-rice"); self.assertEqual([("frozen-vegetables","out")],[(x["food"],x["level"]) for x in got["changed"]])
-        self.have("frozen-vegetables"); self.assertIn(("eggs","low"),[(x["food"],x["level"]) for x in self.do("made",id="m3",recipe="egg-fried-rice")["changed"]])
-        self.no(409,"made",id="m3",recipe="egg-fried-rice"); self.assertEqual((3,TODAY),(self.recipe("egg-fried-rice")["made"],self.recipe("egg-fried-rice")["last"]))
-        self.do("level",food="rice",level="low"); self.do("made",id="m4",recipe="egg-fried-rice"); self.assertEqual("low",self.food("rice")["level"])
-
     def test_the_list_makes_itself(self):
         """FOOD-7."""
-        self.have("milk","eggs","rice"); self.do("mark",food="milk",what="staple"); self.assertEqual([],self.view()["shopping"]); self.do("level",food="milk",level="low"); self.do("level",food="eggs",level="out"); self.assertEqual(["milk"],self.view()["shopping"])
+        self.have("milk","eggs","rice"); self.do("mark",food="milk",what="staple"); self.assertEqual([],self.view()["shopping"]); self.do("have",food="milk",have=False); self.do("have",food="eggs",have=False); self.assertEqual(["milk"],self.view()["shopping"])
         got = self.do("recipes/want",id="burrito-bowl"); self.assertEqual(["black-beans","salsa","shredded-cheese"],got["foods"]); self.assertEqual(4,len(got["view"]["shopping"]))
-        self.do("mark",food="milk",what="got"); self.do("mark",food="salsa",what="not wanted"); self.assertEqual(["shredded-cheese","black-beans"],self.view()["shopping"]); self.assertEqual("plenty",self.food("milk")["level"])
+        self.do("have",food="milk",have=True); self.do("mark",food="salsa",what="not wanted"); self.assertEqual(["shredded-cheese","black-beans"],self.view()["shopping"])
         self.have("black-beans","salsa","shredded-cheese"); self.assertEqual([],self.view()["shopping"]); self.no(409,"recipes/want",id="burrito-bowl")
     def test_the_cheapest_store_of_the_last_year(self):
         self.trip("old",dict(food="milk",cents=1),day="2025-12-20",store="Gone"); self.trip("a",dict(food="milk",cents=300),dict(food="eggs",cents=200),day="2026-12-01",store="A"); self.trip("b",dict(food="milk",cents=250),dict(food="eggs",cents=300),day="2026-12-02",store="B")
@@ -221,14 +194,14 @@ class Food(ApiCase):
         for n,(c,d) in enumerate(((300,"2026-10-01"),(320,"2026-10-11"))): self.trip(f"t{n}",dict(food="milk",cents=c,size="1 gal"),day=d)
         r = self.do("price",id="p0",food="milk",cents=310,size="1 gal",store="Shelf"); self.assertEqual(("unknown",2,None),(r["word"],r["known"],r["how_many"]))
         self.trip("t3",dict(food="milk",cents=310,size="1 gal"),day="2026-10-21"); r = self.do("price",id="p1",food="milk",cents=120,size="1/2 gal",store="Shelf"); self.assertEqual(("lowest",150,1),(r["word"],r["best_cents"],r["how_many"]))
-        self.assertEqual("high",self.do("price",id="p2",food="milk",cents=500,size="1 gal")["word"]); self.assertEqual("out",self.food("milk")["level"] or "out" if not self.food("milk")["have"] else "out")
+        self.assertEqual("high",self.do("price",id="p2",food="milk",cents=500,size="1 gal")["word"]); self.assertFalse(self.food("milk")["have"],"old receipts and a price check do not say what is there")
         self.no(422,"price",id="p3",food="milk",cents=100,size="some"); self.no(422,"price",id="p3",food="milk",cents=0)
 
     def test_undo_takes_back_the_last_change_only(self):
         """FOOD-9."""
         empty = self.view(); steps = [empty]
-        for path,body in (("level",dict(food="rice",level="plenty")),("trips",dict(id="t",day=TODAY,store="A",rows=[dict(label="ODD",cents=100,name="Made-up dip"),dict(label="MLK",cents=300,food="milk")])),("foods",dict(id="rice",name="Long rice",place="pantry",size="5 lb")),
-                          ("recipes",dict(id="r",new=True,name="Pot",minutes=1,servings=1,needs="rice")),("made",dict(id="m",recipe="r")),("recipes/mark",dict(id="r",what="favorite")),("mark",dict(food="milk",what="frozen")),("recipes/remove",dict(id="r")),("trips/remove",dict(id="t"))):
+        for path,body in (("have",dict(food="rice",have=True)),("trips",dict(id="t",day=TODAY,store="A",rows=[dict(label="ODD",cents=100,name="Made-up dip"),dict(label="MLK",cents=300,food="milk")])),("foods",dict(id="rice",name="Long rice",place="pantry",size="5 lb")),
+                          ("recipes",dict(id="r",new=True,name="Pot",minutes=1,servings=1,needs="rice")),("recipes/mark",dict(id="r",what="favorite")),("mark",dict(food="milk",what="staple")),("recipes/remove",dict(id="r")),("trips/remove",dict(id="t"))):
             steps.append(self.do(path,**body)["view"])
         self.assertEqual("Removed a receipt from A",steps[-1]["undo"]["said"]); self.no(409,"undo",seq=steps[-2]["undo"]["seq"])
         for now,before in zip(steps[:0:-1],steps[-2::-1]): self.assertEqual(before,self.do("undo",seq=now["undo"]["seq"])["view"])
@@ -239,13 +212,13 @@ class Food(ApiCase):
         self.assertTrue(self.food("rice")["have"]); self.assertFalse(self.food("milk")["have"])
     def test_a_press_that_changes_nothing_leaves_undo_alone(self):
         self.have("rice"); seq = self.view()["undo"]["seq"]; self.have("rice"); self.assertEqual(seq,self.view()["undo"]["seq"])
-        for n in range(food.UNDO+5): self.do("level",food="milk",level=("low","out")[n%2])
+        for n in range(food.UNDO+5): self.do("have",food="milk",have=not n%2)
         self.assertEqual(food.UNDO,self.sql("SELECT count(*) FROM food_undo")[0][0])
 
     def test_only_the_owner(self):
         """FOOD-10."""
         self.scoped("phone","read"); self.scoped("worker","worker")
-        every = dict(today=TODAY,text="",food="milk",level="low",what="got",id="x",name="x",place="pantry",day=TODAY,store="",rows=[dict(label="a",cents=1,skip=True)],cents=1,minutes=1,servings=1,needs="x",recipe="pbj",seq=1)
+        every = dict(today=TODAY,text="",food="milk",have=True,what="staple",id="x",name="x",place="pantry",day=TODAY,store="",rows=[dict(label="a",cents=1,skip=True)],cents=1,minutes=1,servings=1,needs="x",seq=1)
         for who in ("phone","worker"):
             self.get(who,f"food?today={TODAY}",403)
             for r in food.router.routes:

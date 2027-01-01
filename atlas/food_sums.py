@@ -1,4 +1,4 @@
-"""The sums of the Food app (FOOD-01): sizes, how much is left, what a food costs and which recipe comes first.
+"""The sums of the Food app (FOOD-01): sizes, what a food costs and which recipe comes first.
 
 Nothing here reads the database or the clock. Amounts are in grams, milliliters or pieces. Money is in cents.
 """
@@ -57,22 +57,10 @@ def words(amount,base):
     if base=="ml": return f"{n(amount/3785.41)} gal" if amount>=1800 else f"{n(round(amount/29.5735,1))} fl oz"
     return f"{n(amount/453.592)} lb" if amount>=900 else f"{n(round(amount/28.3495,1))} oz"
 
-# ─── What is left ────────────────────────────────────────────────────────────
-LOW,OUT = .35,.05      # of what was bought
-LEVELS = ("plenty","low","out")
-def level(held,used):
-    left = 1-used/held if held else 1
-    return "out" if left<=OUT else "low" if left<=LOW else "plenty"
-def after(day,days): return (date.fromisoformat(day)+timedelta(days=days)).isoformat() if days is not None else None
+# ─── Days ────────────────────────────────────────────────────────────────────
+def after(day,days): return (date.fromisoformat(day)+timedelta(days=days)).isoformat()
 def between(a,b): return (date.fromisoformat(b)-date.fromisoformat(a)).days
 FROZEN = 120           # days a food keeps once it is frozen
-def soon(until,bought,today):
-    """"past" its rough date, "soon" in the last third of its time or the last two days, or nothing. Only for what is there."""
-    if not until: return None
-    left = between(today,until)
-    if left<0: return "past"
-    whole = between(bought,until) if bought else 0
-    return "soon" if left<=min(7,max(2,whole//3)) else None
 
 # ─── Prices ──────────────────────────────────────────────────────────────────
 YEAR,ENOUGH = 365,3
@@ -115,15 +103,13 @@ def one_stop(wanted):
 
 # ─── Recipes ─────────────────────────────────────────────────────────────────
 def stand(recipe,foods):
-    """Which food serves each need, what is missing, what spoils soon, and what a serving costs. foods: id to food, as the page sees it."""
-    uses,missing,finishing,check = [],[],[],[]
+    """Which food serves each need, what is missing, and what a serving costs. foods: id to food, as the page sees it."""
+    uses,missing = [],[]
     cents = kcal = 0.0; unknown = 0; about = False; kcal_known = True
     for need in recipe["needs"]:
         known = [(f,a) for f,a in zip(need["foods"],need["amounts"]) if f in foods]
         nothing = bool(known) and all(a==0 for _,a in known)
         have = [(f,a) for f,a in known if foods[f]["have"]]
-        # Of two that would do, the one that spoils first goes first.
-        have.sort(key=lambda x:foods[x[0]]["soon"]!="soon")
         pick = have[0] if have else known[0] if known else None
         row = dict(text=need["text"],extra=need["extra"],food=pick and pick[0],have=bool(have),other=bool(pick and pick[0]!=need["foods"][0]),
             instead=[f for f,_ in known if pick and f!=pick[0]],amount=pick and pick[1],counted=not nothing)
@@ -133,18 +119,15 @@ def stand(recipe,foods):
         if not pick: unknown += 1; kcal_known = False; continue      # the owner's own words that fit no food
         if not have: missing.append(pick[0])
         f,amount = foods[pick[0]],pick[1]
-        if have and f["soon"]=="soon": finishing.append(f["id"])
-        if have and f["soon"]=="past": check.append(f["id"])
         if amount is None or f["price"] is None: unknown += 1
         else: cents += f["price"]["rate"]*amount; about = about or f["price"]["assumed"]
         if amount is None or f["kcal"] is None: kcal_known = False
         else: kcal += f["kcal"]*amount/(1 if f["base"]=="each" else 100)
     n = recipe["servings"]
-    return dict(uses=uses,missing=list(dict.fromkeys(missing)),finishing=list(dict.fromkeys(finishing)),check=list(dict.fromkeys(check)),
+    return dict(uses=uses,missing=list(dict.fromkeys(missing)),
         cents=round(cents/n) if cents else None,unknown=unknown,about=about,kcal=round(kcal/n/10)*10 if kcal and kcal_known else None,
         per_dollar=round(kcal/cents*100/10)*10 if cents and not unknown and kcal and kcal_known else None)
-def order(r,today):
-    """What comes first: nothing missing, then what uses up food, then liked, little chopping, low cost and short time."""
-    lately = bool(r["last"] and 0<=between(r["last"],today)<4)
+def order(r):
+    """What comes first: nothing missing, then liked, little chopping, low cost and short time."""
     cost = r["cents"] if r["cents"] is not None and not r["unknown"] else 300      # unknown is neither cheap nor dear
-    return (min(len(r["missing"]),3),len(r["missing"]),lately,-len(r["finishing"]),not r["favorite"],r["chop"],cost//75,r["minutes"],r["name"])
+    return (min(len(r["missing"]),3),len(r["missing"]),not r["favorite"],r["chop"],cost//75,r["minutes"],r["name"])

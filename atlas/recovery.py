@@ -151,7 +151,6 @@ KEEP = dict(
     food_prices="What the owner paid or saw on a shelf",
     food_recipes="The owner's own recipes",
     food_marks="Which recipes the owner likes or hid",
-    food_made="When the owner cooked what",
     food_undo="How the rows of the last changes were before, so that they can be undone")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
@@ -163,7 +162,7 @@ APPS = {
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
     "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"},
-    "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_made food_undo".split())}
+    "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split())}
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)
