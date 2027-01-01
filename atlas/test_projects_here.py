@@ -48,10 +48,15 @@ class Projects(unittest.TestCase):
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_an_odd_file_in_a_result_and_a_bad_disk_do_not_pile_up_copies(self):
         source = sample_work.make(self.d/"source"); self.put(); copy = here.refresh("sample")[0].copy; git = isolated.git; base = here.commit(copy)
-        for n,(name,text) in enumerate(((".gitattributes","* "+"x"*3000),(".gitmodules",'[submodule "a"]\n path = a\n url = -x\n'))):
-            tree = self.d/f"tree{n}"; git(copy,"worktree","add","-q","--detach",str(tree),base); (tree/name).write_text(text); isolated.record(copy,tree,base,f"atlas/odd-{n}","Odd",self.d); git(copy,"worktree","remove","--force",str(tree))
-            with self.assertRaises(isolated.Ended): git(copy,"fsck","--no-dangling")      # so Git does complain
+        url = '[submodule "a"]\n path = %s\n url = %s\n'
+        for n,(name,text) in enumerate(((".gitattributes","* "+"x"*3000),(".gitmodules",url%("a","-x")),(".gitmodules",url%("a",'"-u\\nmore"')),(".gitmodules",url%('"-a\\nb"',"x")),(".gitmodules",url%("a","-u\u2028x")),(".gitmodules/a","x"),(".gitattributes/a","x"),(".gitmodules","[broken"))):
+            tree = self.d/f"tree{n}"; git(copy,"worktree","add","-q","--detach",str(tree),base); (tree/name).parent.mkdir(exist_ok=True); (tree/name).write_text(text); isolated.record(copy,tree,base,f"atlas/odd-{n}","Odd",self.d); git(copy,"worktree","remove","--force",str(tree))
+            if n<6:
+                with self.assertRaises(isolated.Ended): git(copy,"fsck","--no-dangling")      # so Git does complain
             self.assertEqual((copy,False),(lambda r:(r[0].copy,r[1]))(here.refresh("sample")))
+        # A lost file beside them still counts.
+        tree = self.d/"tree"; git(copy,"worktree","add","-q","--detach",str(tree),base); (tree/"own.txt").write_text("own"); at = isolated.record(copy,tree,base,"atlas/own-1","Own",self.d)[0]; git(copy,"worktree","remove","--force",str(tree)); at = git(copy,"rev-parse",at+":own.txt").strip()
+        lost = copy/".git/objects"/at[:2]/at[2:]; held = lost.read_bytes(); lost.unlink(); self.assertFalse(here.whole(copy,base)); lost.write_bytes(held); self.assertTrue(here.whole(copy,base))
         (source/"more.txt").write_text("x"); subprocess.run(["git","-C",str(source),"add","."],check=True); subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid","commit","-qm","More"],check=True)
         sound = lambda c:c.name!="copy"      # the disk spoils each new one
         with patch.object(here,"sound",sound):

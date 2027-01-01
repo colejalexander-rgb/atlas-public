@@ -89,11 +89,9 @@ def meant(p,copy):
     return tuple(f for f in dict.fromkeys(out) if not any(f==x or f.startswith(x+"/") for x in p.protect))
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
-STYLE = re.compile(r"(error|warning) in (blob|tree|commit|tag) [0-9a-f]+: [a-z][A-Za-z0-9]*: .*")
-def sound(copy):
-    """Whether Git can read all of it. What Git only disapproves of, such as an odd line in a job's .gitmodules, is no damage: that commit would come along into each new copy."""
-    r = subprocess.run(["git","-C",str(copy),"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false","fsck","--no-dangling","--no-progress"],capture_output=True,text=True,errors="replace",env={**isolated.clean("/nonexistent"),"LC_ALL":"C"})
-    return not r.returncode or bool(said := r.stderr.splitlines()) and all(map(STYLE.fullmatch,said))
+# What Git only disapproves of in files that a job may write. That is no damage, and the commit would come along into each new copy.
+STYLE = [x for id in "gitmodulesUrl gitmodulesName gitmodulesPath gitmodulesUpdate gitmodulesParse gitmodulesLarge gitmodulesBlob gitmodulesSymlink gitattributesLineLength gitattributesLarge gitattributesBlob".split() for x in ("-c",f"fsck.{id}=ignore")]
+def sound(copy): git(copy,*STYLE,"fsck","--no-dangling","--no-progress"); return True
 def whole(copy,head):
     """Whether a copy stands on that commit and nothing in it is damaged. A power cut can leave files empty. Asked twice, as a job that starts or ends just then looks the same."""
     for again in (True,False):
