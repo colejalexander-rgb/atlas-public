@@ -58,7 +58,7 @@ function huntParts(){
  for(const [value,name] of JOBSORTS)q.order.append(option(value,name))
  q.order.value=huntOrder()
  const again=()=>{clearTimeout(q.idle);hunt.size=25;loadHunt()}
- q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.role.onchange=again;q.industry.onchange=again;q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
+ q.words.oninput=()=>{hunt.asked++;clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.role.onchange=again;q.industry.onchange=again;q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
  q.about=el('details','');q.about.append(el('summary','About this list'),q.note);q.saved=jobButton('Back to regular search',leaveSaved,'back search');q.tally.append(q.count,q.saved,q.weak,jobButton('Add a job',openAdd,'add'));q.listed.append(q.about,q.list,q.end);q.panes.append(q.listed,q.posting)
  return q
 }
