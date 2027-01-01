@@ -184,7 +184,9 @@ Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. 
 2. Save the lists: `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of apps/jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from it. Add `--replace-searches` to replace lists saved before.
 3. Switch it on.
 
-Once Atlas runs, the owner can also change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.
+Once Atlas runs, you can change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. In no backup.
+
+**Workday employers:** see [JOB-28](specs/JOB-28.md) (`ATLAS_ADZUNA_ID`, `ATLAS_ADZUNA_KEY` in .env (developer.adzuna.com)) and [JOB-29](specs/JOB-29.md).
 
 In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 lost it, so save it again. An employer with its own PeopleSoft search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 
@@ -271,9 +273,11 @@ A simple way to keep a copy away from the computer. **It is not encrypted.** Any
 3. On the Google Drive website open **Computers**, then this PC. The newest `atlas-DATE.db` and its `.json` must both be there. Download the pair into a new folder and run `python install/desktop_backup.py drill` with that folder. `"matches": true` means that the copy in Google works.
 4. Copies of other apps can go beside them, but never passwords, connection files or the live data of a running app.
 
-**The folder is mirrored both ways.** Never delete or change anything under **Computers** on the website, because that can remove the copy on this computer too. Only a copy the account cannot reach, such as one on a disk you unplug, protects you from somebody who gets into it. The Drive app shows a stopped or full sync only in its own window. Status (section 9) shows whether the app runs, not whether the newest copy arrived.
+**The folder is mirrored both ways.** Never delete or change anything under **Computers** on the website, because that can remove the copy on this computer too. Only a copy the account cannot reach, such as one on a disk you unplug, protects you from somebody who gets into it.
 
 **When this computer is lost,** the Google sign-in is enough. Download the newest pair and restore it into a new Atlas as in section 6. The connection to the bank and the sign-in to ChatGPT are not in the copy, and limited sign-ins and passkeys do not survive a restore, so set them up again.
+
+**To hear when a copy does not arrive,** set up [home/monitoring/drive_watch.gs](../../home/monitoring/drive_watch.gs) by the steps at its top. Status only shows that the Drive app runs.
 
 ### An encrypted copy in Google Drive
 

@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), a public list of load boards when the owner presses for it (burble_directory.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), a public list of load boards when the owner presses for it (burble_directory.py), the owner's bank records (bank.py), job boards (job_sources.py), a job search service (job_service.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, sqlite3
 from settings import setting
 from storage import db, use_tables

@@ -15,7 +15,8 @@ LINKS = {       # a link: (site, how the board is known there, a guess at the na
     f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={ID}&ccId=19000101_000001&lang=en_US":("adp",f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={ID}&ccId=19000101_000001",""),
     f"https://recruiting.paylocity.com/recruiting/jobs/All/{ID}/Fern-Co":("paylocity",f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{ID}",""),
     "https://ats.rippling.com/en-GB/fern/jobs/1":("rippling","fern","Fern"),"https://www.governmentjobs.com/careers/Exampleton/jobs/1/clerk":("neogov","exampleton","Exampleton"),
-    "https://phe.tbe.taleo.net/phe01/ats/careers/v2/viewRequisition?org=FERN&cws=40&rid=12":("taleo_tbe","https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=40","Fern")}
+    "https://phe.tbe.taleo.net/phe01/ats/careers/v2/viewRequisition?org=FERN&cws=40&rid=12":("taleo_tbe","https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=40","Fern"),
+    "https://careers.fern.invalid/us/en/search-results":("careers","https://careers.fern.invalid","Fern")}
 WORDS = dict(sites=["linkedin"],results_wanted=20,hours_old=48,searches=[dict(term="seed packer",location="Exampleton, OH",distance=25),dict(term="gardener",remote=True,sites=["indeed"])])
 class Places(jobs.Fetching):
     def now(self): return self.get("owner","job-search/places")
