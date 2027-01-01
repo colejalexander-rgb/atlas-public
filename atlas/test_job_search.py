@@ -295,10 +295,15 @@ class Kept(ApiCase):
         """DECIDE-5."""
         self.send(dict(postings=[one(1),one(2)],decisions=[decided(1)])); self.finish(); old = self.about(1)["version"]
         body = dict(posting=f"{1:012x}",version=old,change=json.dumps(dict(note="Rang",day="2026-12-28")))
-        for _ in range(2): self.assertEqual(dict(changed=1),self.post("owner","job-search/decide",rid="same",**body).json())
+        receipt = self.post("owner","job-search/decide",rid="same",**body).json()
+        self.assertEqual(dict(changed=1,version=self.about(1)["version"]),receipt)
+        self.assertEqual(receipt,self.post("owner","job-search/decide",rid="same",**body).json())
+        self.assertEqual([('{"changed":1}',)],self.sql("SELECT result FROM audit WHERE action='job-search:decide'"))
         self.assertEqual(1,self.about(1)["decision"]["notes"].count("Rang")); self.assertIn("Nothing was saved",self.decide(1,409,version=old,status="offer")); self.assertIn("Nothing was saved",self.undo(1,409,version=old))
         seen = self.about(1)["version"]; body = dict(posting=f"{1:012x}",version=seen)
-        for _ in range(2): self.assertEqual(200,self.post("owner","job-search/undo",rid="back",**body).status_code)
+        undone = self.post("owner","job-search/undo",rid="back",**body).json()
+        self.assertEqual(dict(changed=1,version=self.about(1)["version"]),undone)
+        self.assertEqual(undone,self.post("owner","job-search/undo",rid="back",**body).json())
         self.assertNotEqual(old,self.about(1)["version"],"The same words after a change and its undo are another state"); self.assertEqual(409,self.post("owner","job-search/decide",posting=f"{1:012x}",version=old,change='{"status":"offer"}').status_code)
         self.assertEqual(self.about(1)["version"],next(r["version"] for r in self.ok("owner","job-search/find")["rows"] if r["id"]==f"{1:012x}"),"The row and the opened posting agree")
         seen = self.about(2)["version"]; self.decide(1,employer="hide"); self.decide(2,409,version=seen,status="applied")   # the employer was hidden meanwhile

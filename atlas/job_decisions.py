@@ -125,13 +125,13 @@ def decide(req:Decide,authorization:str|None=Header(None)):
             also = [name for name,yes in (("reasons",reasons),("note",note),("next",any(row[n]!=was[n] for n in ("next_action","next_action_at"))),("resume",row["resume_variant"]!=was["resume_variant"]),("hide","company" in reasons)) if yes]
             keep(c,on,[stage,row["status"],*also],changed)
             if row["applied_at"]!=was["applied_at"]: keep_copy(c,on,row["applied_at"],p["id"])       # as it reads on the day (JOB-14)
-        return dict(changed=1)
-    return mutate(authorization,"owner","job-search:decide",req,op)
+        return dict(changed=1,version=standing(c,p)["version"])
+    return mutate(authorization,"owner","job-search:decide",req,op,audit_fields=("changed",))
 @router.post("/undo")
 def undo(req:Undo,authorization:str|None=Header(None)):
     """Put back what was there before the last change. Under the first one that is what the older app said last."""
     def op(c,actor):
-        _,s = current(c,req)
+        p,s = current(c,req)
         last = c.execute("SELECT id,rows FROM job_changes WHERE job_id=? AND undone IS NULL ORDER BY id DESC LIMIT 1",(s["on"],)).fetchone()
         if not last: fail(409,"There is no change to undo")
         if s["undo"]["later"]: fail(409,"The same employer was changed from another posting after this. Undo that change first")
@@ -142,5 +142,5 @@ def undo(req:Undo,authorization:str|None=Header(None)):
         for kind,id,data in c.execute("SELECT kind,id,data FROM job_theirs").fetchall():
             if (kind,id) in ours or about(c,kind,row := json.loads(data)) in jobs: continue
             put(c,kind,id,row); c.execute("DELETE FROM job_theirs WHERE kind=? AND id=?",(kind,id))
-        return dict(changed=1)
-    return mutate(authorization,"owner","job-search:undo",req,op)
+        return dict(changed=1,version=standing(c,p)["version"])
+    return mutate(authorization,"owner","job-search:undo",req,op,audit_fields=("changed",))

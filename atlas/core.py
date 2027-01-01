@@ -156,7 +156,7 @@ class Device(Rev):
     confirm:Literal["data-loss"]|None=None
     added:ClassVar=("approval","confirm")
 
-def mutate(header,scope,action,req,fn):
+def mutate(header,scope,action,req,fn,*,audit_fields=None):
     # Authentication, compare-and-swap and request ledger share one transaction.
     # Replayed request returns original snapshot, never executes twice.
     with store() as c, acting(authenticate(c,header,scope)) as actor:
@@ -176,7 +176,7 @@ def mutate(header,scope,action,req,fn):
         if scope!="owner" and controls.stopped(c): fail(409,controls.STOPPED)
         result=fn(c,actor)
         c.execute("INSERT INTO request_log VALUES(?,?,?,?)",(actor,req.request_id,payload,stringify(result)))
-        note(c,actor,action,result)
+        note(c,actor,action,result if audit_fields is None else {k:result[k] for k in audit_fields})
         return result
 def task(c,id):
     r=c.execute("SELECT title,revision,status FROM tasks WHERE id=?",(id,)).fetchone()

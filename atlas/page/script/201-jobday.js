@@ -84,7 +84,7 @@ function drawJobs(fresh){
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
  else if(d?.held)body.push(lookBox())
- row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
+ row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]),...(words&&jobs.told.retry?[jobButton('Retry change',()=>sendJob(jobs.told.retry),'retry change')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
  if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobTop();to?.focus({preventScroll:true})}
 }
 // back is the posting that was open, when this is the way back from it.
@@ -230,33 +230,45 @@ function jobAhead(){const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===jobs.sh
 // A second press on the same spot must not decide about the job that has just come up there.
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
-// One press at a time. It ends when Atlas has said what it holds now.
-async function doJob(p,change,done,undo,draft){
+// The write result binds Undo to the revision this request actually made.
+function doJob(p,change,done,undo,draft){
  if(undo?jobs.busy:jobEarly())return
- const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,draft,notes:p.decision?.notes||''};let told=null
- try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
- catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
- if(current!==session)return
- jobs.told=told||{text:'Atlas did not answer. '+(undo?'The undo of '+name+' may have gone through or not':name+' may be saved or not')+'. This says so once Atlas answers.'};jobs.settle=told?null:press
- await loadJobs(true);jobs.fresh=Date.now()      // the second press of a double click does nothing
- if(current===session)loadHunt()
+ return sendJob({id:p.id,title:p.title,version:p.version,change,done,undo,draft})
 }
-// Whether a press was kept is asked and not guessed. A lost press is settled by the next reading that gets through.
+async function sendJob(press){
+ if(jobs.busy)return
+ const current=session,{id,title,version,change,undo}=press,name='“'+clipped(title)+'”'
+ jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
+ let result,error
+ try{result=await api('job-search/'+(undo?'undo':'decide'),{posting:id,version,...(undo?{}:{change:JSON.stringify(change)})})}
+ catch(e){error=e}
+ if(current!==session)return
+ jobs.settle={...press,result,error,name}
+ await loadJobs(true)
+ if(current===session){jobs.fresh=Date.now();loadHunt()}
+}
 async function settleJob(){
- const s=jobs.settle,current=session,d=await postingOf(s.id).catch(e=>{if(s.sure||!e.lost)return null;throw e})
+ const s=jobs.settle,current=session,d=await postingOf(s.id).catch(()=>null)
  if(current!==session||jobs.settle!==s)return
- const c=d?.change,now=c?.decision;jobs.settle=null
- if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
- jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
- if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
+ jobs.settle=null
+ const c=d?.change,r=s.result,e=s.error
+ if(e?.lost){
+  jobs.told={text:'Couldn’t confirm this change. '+(c?'The page shows what Atlas holds now.':'The posting could not be read again.'),retry:{id:s.id,title:s.title,version:s.version,change:s.change,done:s.done,undo:s.undo,draft:s.draft}}
+  return
+ }
+ if(e){jobs.told={text:s.name+': '+e.message+(e.status===409?'. The page shows what Atlas holds now.':'')};return}
+ if(!r?.changed){jobs.told={text:'Nothing was changed.'};return}
+ if(!r.version){jobs.told={text:'Couldn’t confirm this change from the server response.'};return}
+ const still=c?.version===r.version
+ jobs.told={text:still||!c?s.done:'Atlas saved this change earlier. The page shows the newer edit.',
+  undo:still&&!s.undo&&c.undo&&!c.undo.later?{id:s.id,title:s.title,version:r.version}:null}
+ if(s.draft)delete applying.own?.get(s.id)?.[s.draft]
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
+ if(!still)return
  if(s.undo)jobShows(s.id)
  else{if(jobs.shown===s.id)jobShows(jobAfter(s.id));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
-// Every part of the press has to be there: another change can have the same stage and the same next step.
-const jobKept=(now,change,notes)=>['status','next_action','next_action_at','resume_variant'].every(k=>change[k]==null||(now[k]||'')===change[k])&&(!change.note||(now.notes||'').slice(notes.length).includes(change.note))
 function undoJob(){const u=jobs.told.undo;if(u)doJob(u,null,'Undone. “'+clipped(u.title)+'” is as it was before.',u)}
 // Four weeks up to today. What is older stands at the edge, and the words below hold every date.
 const LINE=28

@@ -234,40 +234,41 @@ function forgetFetch(){
 const QUICK=[['shortlisted','Save',['none','hidden']],['applied','Applied',['none','hidden','shortlisted','ready_to_apply']],['passed','Not interested',['none','hidden','shortlisted','ready_to_apply']]]
 const ALSO={reasons:'reasons given',note:'a note added',next:'next step changed',resume:'resume changed',hide:'employer hidden',show:'employer shown again',back:'answer taken back'}
 const changeOf=([from,to,...also])=>{const t=[...(from===to?[]:[(from?STAGES[from]:'No decision')+' to '+STAGES[to]]),...also.map(a=>ALSO[a])].join(', ');return t.charAt(0).toUpperCase()+t.slice(1)}
-const passLine=(reasons,detail,note)=>{const said=reasons.map(r=>REFUSED[r]+(r==='experience'&&detail?' ('+detail+')':'')).join(', ');return 'Not interested'+(said?': '+said:'')+(note?'. '+note:'')}
 const postingOf=id=>api('job-search/postings/'+encodeURIComponent(id),undefined,false,10),oneLine=t=>t.trim().split(/\s+/).join(' ')
 hunt.said=el('p','');hunt.said.role='status';hunt.said.tabIndex=-1;hunt.said.className='told'
 // What became of a press on a row stands above the list, and of one in the posting beside its buttons.
 function tellHunt(told={}){
  hunt.told=told;const q=hunt.parts,inside=told.id&&told.id===hunt.open;hunt.said.textContent=inside?told.text:'';if(!q)return
  const p=el('p',inside?'':told.text||'');p.role='status';q.told.replaceChildren(p)
+ if(told.retry){const b=el('button','Retry change');b.type='button';b.onclick=told.retry;(inside?hunt.said:q.told).append(b)}
  if(!inside&&told.undo){const b=el('button','Undo');b.type='button';b.ariaLabel='Undo: '+told.text;b.onclick=()=>undoHunt(told.id,told.undo,told.title);q.told.append(b)}
 }
-// One press at a time. The same press again after a lost answer sends the same request, so it counts once.
-// stands says whether Atlas now holds what was asked for, which it also does when an answer was lost before.
-async function huntDo({id,title,path,body,done,stands}){
+// Retry a lost response with the same body and version, so api reuses its request ID.
+async function huntDo({id,title,path,body,done}){
  if(hunt.busy)return
  const current=session,from=document.activeElement,inside=hunt.open===id;hunt.busy=true;tellHunt({id,text:'Saving…'})
- let text,d=null,undo=''
- try{
-  let clash=''
-  try{await api('job-search/'+path,{posting:id,...body})}catch(e){if(e.status!==409)throw e;clash=e.message}
-  if(current!==session)return
-  try{d=await postingOf(id)}catch(e){throw Error((clash||done)+' The posting could not be read again. '+e.message)}
-  const ok=stands?stands(d):!clash
-  text=ok?done:clash?clash+'. This shows what Atlas holds now. Press again if you still want it.':'Atlas took this earlier, and it has been changed again since. This shows what it holds now.'
-  if(ok&&path==='decide'&&d.change.undo&&!d.change.undo.later)undo=d.change.version
- }catch(e){text=e.message}
- finally{hunt.busy=false}
+ let text,receipt,error,retry,undo=''
+ try{receipt=await api('job-search/'+path,{posting:id,...body})}catch(e){error=e}
  if(current!==session)return
+ const d=await postingOf(id).catch(()=>null)
+ if(current!==session)return
+ hunt.busy=false
+ const still=!!receipt?.version&&receipt.version===d?.change.version
+ if(error?.lost){
+  text='Couldn’t confirm this change. '+(d?'This shows what Atlas holds now.':'The posting could not be read again.')
+  retry=()=>huntDo({id,title,path,body,done})
+ }else if(error)text=error.message+(error.status===409&&d?'. This shows what Atlas holds now.':'')
+ else if(!receipt?.changed)text='Nothing was changed.'
+ else if(!receipt.version)text='Couldn’t confirm this change from the server response.'
+ else text=still||!d?done:'Atlas saved this change earlier. This shows the newer edit.'
+ if(still&&path==='decide'&&d.change.undo&&!d.change.undo.later)undo=receipt.version
  if(d&&hunt.open===id)drawPosting(hunt.body,d)
  else if(d&&hunt.open){const other=hunt.open,o=await postingOf(other).catch(()=>null);if(current!==session)return;if(o&&hunt.open===other)drawPosting(hunt.body,o)}
- tellHunt({id,text,undo,title})
+ tellHunt({id,text,undo,title,retry})
  if(d){loadJobs();await loadHunt()}
- // The row can be gone from a filtered list, and the keyboard must not be lost with it.
  if(current===session&&from!==document.body&&(!document.activeElement||document.activeElement===document.body))(inside?hunt.said:hunt.parts.told.querySelector('button')||hunt.parts.count).focus({preventScroll:true})
 }
-const setStage=(id,version,title,status)=>huntDo({id,title,path:'decide',body:{version,change:JSON.stringify({status})},done:'“'+clipped(title)+'” is now '+STAGES[status]+'.',stands:d=>d.change.decision?.status===status})
+const setStage=(id,version,title,status)=>huntDo({id,title,path:'decide',body:{version,change:JSON.stringify({status})},done:'“'+clipped(title)+'” is now '+STAGES[status]+'.'})
 const undoHunt=(id,version,title)=>huntDo({id,title,path:'undo',body:{version},done:'Undone. “'+clipped(title)+'” is as it was before.'})
 // The presses that fit what was decided so far. Not interested asks for the reasons first.
 function quickBar(p,pass){
@@ -276,51 +277,70 @@ function quickBar(p,pass){
  return box.children.length?box:null
 }
 function huntForm(id){
- const f=gigForm('Change what you decided','Save changes',()=>send()),l=el('label','Status'),status=el('select',''),why=el('fieldset',''),names=el('datalist','')
+ const retry=el('button','Retry previous save'),f=gigForm('Change what you decided','Save changes',()=>send()),l=el('label','Status'),status=el('select',''),why=el('fieldset',''),names=el('datalist','')
  status.className='field';l.append(status);f.fields.append(l);why.append(el('legend','Why not? Pick any, or none to only hide it'))
  const next=burText(f,'Next step'),due=gigField(f.fields,'Do it by','date'),sent=burText(f,'Resume you sent',200),note=burText(f,'Add a note',2000);note.parentNode?.style.setProperty('grid-column','1/-1')
  names.id='hunt-resumes';sent.setAttribute('list',names.id);f.fields.append(names)
  const ticks=Object.entries(REFUSED).map(([k,t])=>{const n=burTick(t);n.reason=k;why.append(n.row);return n}),into={fields:el('div','')},detail=burText(into,'Which experience?',200);detail.row=into.fields;into.fields.className='missing';why.children[1].after(into.fields)
  const hint=el('p','');why.append(hint);f.box.append(why);f.end();f.box.className='';f.box.children[0].hidden=true;f.box.ariaLabel='Change what you decided'
  const passed=()=>status.value==='passed',picked=()=>ticks.filter(n=>n.checked).map(n=>n.reason),looks=()=>{why.hidden=!passed();detail.row.hidden=!ticks[0].checked;hint.textContent=ticks.find(n=>n.reason==='company').checked?'Every posting of this employer will be hidden. You can show them again.':''}
- // Notes are only added to, so what was typed is the last line once Atlas has it. A dismissal writes its reasons and the note in one line.
- const line=()=>passed()&&(units[0].mine()||units[5].mine())?passLine(picked(),ticks[0].checked?oneLine(detail.value):'',oneLine(note.value)):oneLine(note.value),noted=n=>(n?.notes||'').split('\n').at(-1).replace(/^\[[\d-]+\] /,'')===line()
  const field=(label,n,key)=>({label,inputs:[n],show:d=>{n.value=d.change.decision?.[key]??''},put:()=>({[key]:n.value.trim()}),has:n2=>(n2?.[key]||'').trim()===n.value.trim()||key==='next_action'&&!n.value.trim()&&n2?.next_action==='Follow up'})
  const units=[
   {label:'Status',inputs:[status],show:d=>{const at=d.change.decision?.status||'';status.replaceChildren(...[...(at?[]:[['','No decision yet']]),...Object.entries(STAGES).filter(([k])=>!['none','hidden'].includes(k))].map(([v,t])=>option(v,t)));status.value=at},put:()=>status.value?{status:status.value}:{},has:n=>(n?.status||'')===status.value},
   field('Next step',next,'next_action'),field('Do it by',due,'next_action_at'),field('Resume you sent',sent,'resume_variant'),
-  {label:'The note',inputs:[note],show:()=>{note.value=''},put:()=>({note:oneLine(note.value)}),has:noted},
-  {label:'The reasons',inputs:[...ticks,detail],unused:()=>!passed(),show:()=>{for(const n of ticks)n.checked=false;detail.value=''},put:()=>({}),has:noted}]
+  {label:'The note',inputs:[note],show:()=>{note.value=''},put:()=>({note:oneLine(note.value)})},
+  {label:'The reasons',inputs:[...ticks,detail],unused:()=>!passed(),show:()=>{for(const n of ticks)n.checked=false;detail.value=''},put:()=>({})}]
  burUnits(f,units);for(const u of units)u.mine=()=>f.mine().includes(u)
  f.box.oninput=()=>{f.said.textContent='';looks()}
  // Fresh from Atlas. What was typed stays, and the rest shows what Atlas holds now.
  f.take=d=>{
-  const mine=f.version?f.mine():[],there=f.lost&&mine.every(u=>u.has(d.change.decision))   // the answer to a save was lost, and the save was not
-  if(there)f.said.textContent='Saved. Atlas already holds this.'
-  f.lost=false;if(mine.length&&!there)f.rebase(d);else f.fill(d)
-  f.version=d.change.version;names.replaceChildren(...d.change.resumes.map(r=>option(r,'')));looks()}
+  if(!f.version||!f.mine().length){f.fill(d);f.version=d.change.version}else if(f.reviewed){f.rebase(d);f.version=d.change.version}
+  f.reviewed=false;names.replaceChildren(...d.change.resumes.map(r=>option(r,'')));looks()}
  f.pass=()=>{f.more.open=true;status.value='passed';looks();ticks[0].focus({preventScroll:true});f.more.scrollIntoView?.({block:'nearest'})}
+ let previous=false
+ retry.type='submit';retry.hidden=true;f.go.after(retry)
+ const submit=f.box.onsubmit;f.box.onsubmit=e=>{previous=e.submitter===retry;return submit(e)}
  const send=async()=>{
   const current=session,mine=f.mine(),redraw=d=>{if(hunt.open===id)drawPosting(hunt.body,d);loadHunt();loadJobs()}
-  if(!mine.length){const d=await postingOf(id);redraw(d);return 'Nothing was changed. This shows what Atlas holds now.'}
+  if(!mine.length&&!f.pending){const d=await postingOf(id);redraw(d);return 'Nothing was changed. This shows what Atlas holds now.'}
   const change=Object.assign({},...mine.map(u=>u.put()))
   if(passed()&&(units[0].mine()||units[5].mine()))Object.assign(change,{status:'passed',reasons:picked()},ticks[0].checked?{detail:oneLine(detail.value)}:{})
   if(change.note||change.reasons)change.day=today()
-  let clash=false,d
-  try{await api('job-search/decide',{posting:id,version:f.version,change:JSON.stringify(change)})}catch(e){if(e.lost)f.lost=true;if(e.status!==409)throw e;clash=true}
-  try{d=await postingOf(id)}catch(e){throw Error((clash?'This was not saved, because what you decided has changed since you opened it.':'Saved.')+' The posting could not be read again. '+e.message)}
+  const asked={posting:id,version:f.version,change:JSON.stringify(change)}
+  if(f.pending&&!previous)throw Error('Retry the previous save before sending more edits.')
+  const body=f.pending||asked
+  let receipt,clash
+  try{receipt=await api('job-search/decide',body);f.pending=null;retry.hidden=true}
+  catch(e){
+   if(e.lost){f.pending=body;retry.hidden=false;throw Error('Couldn’t confirm this change. Use Retry previous save to send the original request again.')}
+   f.pending=null;retry.hidden=true
+   if(e.status!==409)throw e
+   clash=e
+  }
+  const d=await postingOf(id).catch(()=>null)
   if(current!==session)return ''
   tellHunt()
-  if(mine.every(u=>u.has(d.change.decision))){f.fill(d);redraw(d);return clash?'Saved. Atlas already holds this.':'Saved.'}
-  if(!clash){f.fill(d);redraw(d);return 'Atlas took this earlier, and it has been changed again since. This shows what it holds now.'}
-  redraw(d);throw Error('What you decided about this posting has changed since you opened it, so this was not saved: '+mine.map(u=>u.label).join(', ')+'. It is still here as you typed it, and the rest shows what Atlas holds now. Save again to put yours in.')
+  if(clash){
+   if(d){f.reviewed=true;redraw(d)}
+   throw Error(clash.message+'. Your entries are still here. Review the current record before saving again.')
+  }
+  if(!receipt?.changed){if(d)redraw(d);return 'Nothing was changed.'}
+  if(!receipt.version){if(d)redraw(d);return 'Couldn’t confirm this change from the server response.'}
+  if(d){
+   if(asked.change===body.change)f.fill(d);else f.reviewed=true
+   redraw(d)
+   if(asked.change!==body.change)return 'The previous save was confirmed. Review and save your current entries separately.'
+   if(d.change.version!==receipt.version)return 'Atlas saved this change earlier. This shows the newer edit.'
+  }
+  return 'Saved.'
+
  }
  f.more=el('details','');f.more.append(el('summary','Change status, next step or notes'),f.box);return f
 }
 function huntDecision(d){
  const id=d.posting.id,c=d.change,n=c.decision,title=d.posting.title,box=el('div',''),said=t=>el('pre',t),state=n=>[['Status',STAGES[n.status]],['Changed',dayOf(n.updated_at)],...(n.applied_at?[['Applied',dayOf(n.applied_at)]]:[]),...(n.next_action||n.next_action_at?[['Next',[n.next_action,n.next_action_at].filter(Boolean).join(' · ')]]:[]),...(n.resume_variant?[['Resume sent',n.resume_variant]]:[])]
  let f=hunt.forms.get(id);if(!f)hunt.forms.set(id,f=huntForm(id));f.take(d)
- const press=(name,change,done,stands)=>{const b=el('button',name);b.type='button';b.onclick=()=>huntDo({id,title,path:'decide',body:{version:c.version,change:JSON.stringify(change)},done,stands});return b}
+ const press=(name,change,done)=>{const b=el('button',name);b.type='button';b.onclick=()=>huntDo({id,title,path:'decide',body:{version:c.version,change:JSON.stringify(change)},done});return b}
  const why=x=>(x.why||[]).map(w=>REFUSED[w]||w).join(', ')||(x.reasons&&x.reasons!=='[]'?x.reasons:'No reason given'),hides=new Set(c.hiding.map(h=>h.id)),quick=quickBar({...d.shown,version:c.version},()=>f.pass()),employer=clipped(d.posting.company)
  box.className='decision';box.append(el('h3','Your decision'),...(c.on===id?[]:[el('p','It is kept on another copy of this posting. What you change here goes there.')]),...(n?[facts(state(n)),...(n.notes?[said(n.notes)]:[])]:[el('p','No decision yet.')]))
  for(const x of c.answers){
