@@ -68,6 +68,9 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
     box.focus(); page.evaluate("refresh()"); page.wait_for_timeout(500); expect(box.input_value()=="From the desktop" and page.evaluate("document.activeElement.tagName")=="TEXTAREA","a refresh takes the text or the keyboard")
     section(page,"Usage"); section(page,"Chat"); expect(box.input_value()=="From the desktop","another section loses the text")
     page.get_by_role("button",name="New chat").click(); expect(comes(box.input_value,"")=="","a new chat starts with old text"); page.locator(".names button").nth(1).click(); expect(comes(box.input_value,"From the desktop")=="From the desktop","going back loses the text")
+    # After an outage the page does not go on saying that the chat cannot be read.
+    page.route("**/v1/chat*",lambda route:route.abort()); section(page,"Usage"); section(page,"Chat"); page.get_by_text("The chat could not be read").wait_for(); page.unroute("**/v1/chat*")
+    expect(comes(lambda:page.get_by_text("The chat could not be read").count(),0)==0,"the chat is read again and still called unreadable")
     # A slow send does not pull its writer back, nor put the words for one chat into another.
     held = []; page.route("**/v1/chat/send",lambda route:held.append((route,route.fetch())))
     page.get_by_role("button",name="New chat").click(); write(page,"Slow one"); page.locator(".names button").nth(1).click(); page.get_by_text("From the phone").wait_for(); box.fill("For this chat only")

@@ -2,7 +2,7 @@
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
 const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:'',sort:'best',role:0,industry:0}
 jobDay.id='jobday';allJobs.append(huntBox)
-const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',settings:'Settings'}
+const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',resumes:'Resumes',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
 const jobTab=(v=jobs.view)=>v==='decide'?'today':v==='add'?jobTab(adding.from||'today'):v==='apply'?jobTab(applying.from||'today'):v
 const jobMoney=v=>'$'+Math.round(v).toLocaleString('en-US')
@@ -49,18 +49,18 @@ async function loadJobs(own){
   if(old())return
   if(!Array.isArray(d.picks))throw Error('Atlas sent nothing to show.')
   // The first postings came in while the list was open. It stays open.
-  if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
+  if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add','apply','resumes'].includes(jobs.view))jobs.view='all'
   if(jobs.at){const a=jobs.at,next=jobs.shown===a.id&&d.picks.find(p=>!a.there.has(p.id)&&!jobs.later.includes(p.id));jobs.at=null;if(next)jobShows(next.id)}
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
- drawJobs();loadLooks();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults()
+ drawJobs();loadLooks();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults();if(jobs.view==='resumes')loadRecord()
  if(jobs.moved){jobs.moved=false;if(pickSeen()&&hunt.shown&&tab==='Apps')jobNext()}
 }
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
 function drawJobs(fresh){
  const d=jobs.data,empty=d&&!d.held
- if(empty&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
+ if(empty&&!['settings','add','apply','resumes'].includes(jobs.view))jobs.view='all'
  allJobs.hidden=jobs.view!=='all'
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p){if(jobs.at&&jobs.at.id===jobs.shown)jobs.at.id=p.id;jobShows(p.id)}}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
@@ -71,12 +71,12 @@ function drawJobs(fresh){
  const {row,said}=jobs.parts,views=[],body=[]
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
-  if(empty&&!['all','settings'].includes(k))continue
+  if(empty&&!['all','resumes','settings'].includes(k))continue
   const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
- const own={settings:settingBox,apply:applyBox,add:addBox}[jobs.view]      // these keep their fields while the rest is drawn again
+ const own={settings:settingBox,apply:applyBox,add:addBox,resumes:recordBox}[jobs.view]      // these keep their fields while the rest is drawn again
  if(own)body.push(own())
  else if(jobs.view!=='all'){
   if(jobs.lost)body.push(el('p',(d?'Not updated. This was read at '+jobs.read+'. ':'Your jobs for today could not be read. ')+jobs.lost),jobButton('Try again',()=>loadJobs()))
@@ -268,9 +268,9 @@ function jobLine(a){
 }
 const eventText=e=>STAGES[e.status]+(e.sure?' ':' by ')+dayOf(e.at)+(e.sure?'':', as the older app last had it')
 function jobRow(a){
- const b=jobButton('',()=>showJob(a.id),'job '+a.id),who=el('span',''),state=el('em',''),n=a.days
+ const b=jobButton('',()=>showJob(a.id),'job '+a.id),who=el('span',''),state=el('em',''),n=a.accepted&&a.days<0?null:a.days,over=a.talk&&n<0      // an interview that is over is not late, and after the first day nothing is left to do (JOB-18)
  b.className='jobapp'+(a.quiet?' hot':a.status==='offer'||a.status==='interview'?' on':'')
- state.textContent=!a.open?STAGES[a.status]:n!=null?(a.next_action||'Next step')+(n<0?', '+many(-n,'day')+' late':n===0?' today':n===1?' tomorrow':' on '+dayOf(a.next_day+'T12:00')):a.quiet?'Quiet for '+many(a.silent,'day'):STAGES[a.status];if(a.open&&n<0)b.className='jobapp hot'
+ state.textContent=!a.open?STAGES[a.status]:over?'Say how it went':n!=null?(a.next_action||'Next step')+(n<0?', '+many(-n,'day')+' late':n===0?' today':n===1?' tomorrow':' on '+dayOf(a.next_day+'T12:00')):a.quiet?'Quiet for '+many(a.silent,'day'):STAGES[a.status];if(a.open&&n<0)b.className='jobapp hot'
  who.append(el('b',a.title),el('small',flat(a.company)));b.append(who,jobLine(a),state,el('small',a.events.map(eventText).join(' · ')));b.lastChild.className='when';return b
 }
 function jobApplied(d){
@@ -285,4 +285,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,sort:'best',role:0,industry:0})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetRecord();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,sort:'best',role:0,industry:0})}

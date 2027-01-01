@@ -1,6 +1,6 @@
 # Job Search with room for the jobs, and its settings in one place
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for a week with the owner's own records.*
 
@@ -16,7 +16,7 @@
 
 **Exclusions.** No table, permission, request, source or AI is new, and no address of Atlas changes. The frame around the apps is another change. What has no page yet stays that way: the local jobs, the drive to each town and the list of hidden employers. They follow in a spec of their own.
 
-1. VIEW-1. The tabs are Today, Applied, All jobs and Settings, in this order. Decide, of JOB-12, is a part of Today. Where a page belongs to a tab, such as adding a job, that tab stays marked.
+1. VIEW-1. The tabs are Today, Applied, All jobs and Settings, in this order. JOB-31 adds Resumes before Settings. Decide, of JOB-12, is a part of Today. Where a page belongs to a tab, such as adding a job, that tab stays marked.
 2. VIEW-2. Where the app is at least 900 pixels wide Today shows the picks and what to do next at the left, and the open pick beside them. Pressing another pick opens it there. On a narrower page the picks show first, a press opens one in their place, and All picks leads back. The width that counts is the app's own, as the agents can stand beside it.
 3. VIEW-3. On a desktop of 1440 by 900 pixels the open pick shows its title, rating, buttons, and what it asks beside what the owner has, without scrolling. The keys S, A, X and L work wherever a pick shows. The rules of DAY-3 and DAY-4 for presses, Undo and the first moment of a new job stay.
 4. VIEW-4. The rating is a ring with its number. The drawing of DAY-7 goes, as the list says the same in less room. A line on Today and Applied has the counts, when Atlas last looked, how much was new and how many sources failed. It leads to Fetching in the settings.

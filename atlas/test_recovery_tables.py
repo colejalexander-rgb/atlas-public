@@ -1,6 +1,6 @@
 """ARCHITECTURE.md finding 7. Every table is classified in recovery.py, and the ones it resets really are reset.
 ONE-01: one app comes back from a copy, and every other row stays. Every record here is made up."""
-import json, os, re, shutil, sqlite3, unittest
+import json, os, re, shutil, sqlite3, tracemalloc, unittest
 from contextlib import closing
 from pathlib import Path
 from api_case import ApiCase
@@ -171,6 +171,14 @@ class OneApp(Tables):
         self.ok("owner","gig/shifts",**{**test_gig.ONE,"id":"after"}); self.assertEqual([(ids["gig_shifts"]+1,)],self.sql("SELECT seq FROM gig_shifts WHERE id='after'"))
         self.assertEqual("recover:gigcheck",next(r["action"] for r in self.get("owner","audit?actor=recovery") if "gig" in r["action"]))
 
+    def test_a_large_app_and_history_are_not_held_in_memory(self):
+        self.work()
+        for path in (self.live,self.copy):
+            self.change(path,"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200) INSERT INTO job_texts SELECT 'd'||i,hex(zeroblob(50000)) FROM n",
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200) INSERT INTO audit(at,actor,action,result) SELECT 'x','owner','a',hex(zeroblob(50000)) FROM n")
+        tracemalloc.start(); self.addCleanup(tracemalloc.stop)
+        told = recovery.one(self.live,self.copy,"job-search",self.path+".big"); peak = tracemalloc.get_traced_memory()[1]
+        self.assertEqual(201,told["job_texts"]["stay"]); self.assertLess(peak,10<<20,"40 MB of rows were compared")
     def refuse(self,words,name="finance"):
         with self.assertRaisesRegex(ValueError,words) as seen: recovery.one(self.live,self.copy,name,self.path+".no")
         self.assertFalse(Path(self.path+".no").exists()); self.assertNotIn("made up",str(seen.exception).lower())

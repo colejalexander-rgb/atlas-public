@@ -46,6 +46,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-28](specs/JOB-28.md) | Workday employers, asked for at a job search service | off | A yes to pay for the service, which the owner has not given |
 | [JOB-29](specs/JOB-29.md) | Employers' own careers sites | development | The independent review, the update and the sites on the owner's list |
 | [JOB-30](specs/JOB-30.md) | A score that means the chance of being hired, and how it is calculated | development | The independent review and the update |
+| [JOB-31](specs/JOB-31.md) | One master record for every resume, with files and a kept copy | development | The update |
 
 ## Finance
 
@@ -196,6 +197,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
 | [SPEED-01](specs/SPEED-01.md) | Fast with years of data | installed |  |
 | [SPEED-02](specs/SPEED-02.md) | Finance saves quickly with years of data | planned | A second reader |
+| [SPEED-03](specs/SPEED-03.md) | Holding up after years, on a full disk and after a cut | planned | A second reader |
 
 ## Agreed in a shared page
 

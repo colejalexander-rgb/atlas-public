@@ -1,6 +1,6 @@
 # The Burble screen
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for the owner's own use.*
 
@@ -43,3 +43,9 @@
    - When Atlas already holds what the owner typed, for example because the answer to an earlier save was lost, the page says that it is saved.
 7. DZVIEW-7. As version 1.
 8. DZVIEW-8. As version 1. The chosen day and order can be read in full at 320 pixels.
+
+## BURBLE-03 v3
+
+1 January 2027. With BURBLE-01 v3 a station counts for today only. Version 2 otherwise stands.
+
+1. DZVIEW-3. The example of a failing station service holds for today. A later day is shown from its forecast, also then.

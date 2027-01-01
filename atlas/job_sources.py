@@ -216,6 +216,17 @@ def moment(v):
         if "," in word(v): return parsedate_to_datetime(v).astimezone(timezone.utc).isoformat()
         return datetime.fromisoformat(v.replace("Z","+00:00")).isoformat()
     except (ValueError,TypeError,AttributeError,OverflowError,OSError): return None
+PERIOD = re.compile(r"(?:per[- ])?(?:(\d{1,2}(?:\.\d)?) )?(semi[- ]?|bi[- ]?)?(hour|dai|day|week|month|year|annu)")
+IN_A_YEAR = {("","hour"):2080,("","dai"):260,("","day"):260,("","week"):52,("bi","week"):26,("","month"):12,("semi","month"):24,("","year"):1,("","annu"):1}
+def yearly(low,high,period,currency=None,hour=2080):
+    """Pay by the year. The rules judge dollars a year, so a period Atlas does not know or another currency gives none: a wrong
+    figure would drop the posting. Where no period is named the figures stay as they are. hour=1 leaves pay by the hour as the site
+    gives it, which the rules know as such."""
+    said = word(period).strip().lower(); m = PERIOD.match(said)
+    times = IN_A_YEAR.get(((m[2] or "").strip(" -"),m[3])) if m else None if said else 1
+    if not times or word(currency).strip().upper() not in ("","USD"): return None,None
+    if m: times = hour if m[3]=="hour" else times/(float(m[1] or 1) or 1)      # "2 WEEK" is every two weeks
+    return tuple(n*times if (n := number(v)) else None for v in (low,high))
 def pay_words(low,high):
     if low and high and low!=high: return f"${low:,.0f}-${high:,.0f}"
     return f"${low or high:,.0f}" if low or high else None
@@ -238,8 +249,9 @@ def lever(e,web):
             parts = [word(j.get("descriptionPlain")),*(f"{word(x.get('text'))}\n{plain(x.get('content'))}" for x in j.get("lists") or []),word(j.get("additionalPlain"))]
             low,high = number(pay.get("min")),number(pay.get("max"))
             said = f"{word(pay.get('currency'))} {pay_words(low,high).replace('$','')} {word(pay.get('interval'))}".strip() if low or high else None
+            low,high = yearly(low,high,pay.get("interval"),pay.get("currency"),hour=1)
             out.append(known(Job("lever",f"{slug}:{j['id']}",e["name"],word(j.get("text")),word(j.get("hostedUrl")),"; ".join(filter(None,map(word,cats.get("allLocations") or [cats.get("location")]))),
-                "\n\n".join(filter(None,parts)).strip(),moment(j["createdAt"]/1000) if number(j.get("createdAt")) else None,mode(j.get("workplaceType")),low,high,said)))
+                "\n\n".join(filter(None,parts)).strip(),moment(j["createdAt"]/1000) if type(j.get("createdAt")) in (int,float) else None,mode(j.get("workplaceType")),low,high,said)))
     return out,True,{}
 def ashby(e,web):
     slug = e["slug"]
@@ -249,7 +261,7 @@ def ashby(e,web):
             if j.get("isListed") is False: continue
             pay,low,high = j.get("compensation") or {},None,None
             for c in pay.get("summaryComponents") or []:
-                if c.get("compensationType")=="Salary": low,high = number(c.get("minValue")),number(c.get("maxValue"))
+                if c.get("compensationType")=="Salary" and any(found := yearly(c.get("minValue"),c.get("maxValue"),c.get("interval"),c.get("currencyCode"),hour=1)): low,high = found
             places = [word(j.get("location")),*(word(x.get("location")) for x in j.get("secondaryLocations") or [])]
             out.append(known(Job("ashby",f"{slug}:{j['id']}",e["name"],word(j.get("title")),word(j.get("jobUrl") or j.get("applyUrl")),"; ".join(filter(None,places)),
                 word(j.get("descriptionPlain")) or plain(j.get("descriptionHtml")),moment(j.get("publishedAt")),mode(j.get("workplaceType")) or (REMOTE if j.get("isRemote") else None),
@@ -355,9 +367,6 @@ def placed(job,place):
 def open_to(where):
     if re.search(r"\b(us|usa|u\.s\.?a?\.?|united states|north america|worldwide|anywhere)\b",where,re.I): return True
     return bool(re.search(r"\bamericas\b",where,re.I)) and not re.search(r"\b(latin america|latam|south america)\b",where,re.I)
-def yearly(low,high,period):
-    times = {"hourly":2080,"hour":2080,"monthly":12,"month":12}.get(word(period).lower(),1)
-    return tuple(n*times if (n := number(v)) else None for v in (low,high))
 def away(source,id,company,title,url,where,markup,posted,low=None,high=None,said=None):
     where = re.sub(r"\s+"," ",where.strip(" ,;"))
     return Job(source,id,html.unescape(company),html.unescape(title),url,"Remote - "+(where or "Anywhere"),plain(markup),moment(posted),REMOTE,low,high,said or pay_words(low,high))
@@ -376,7 +385,7 @@ def himalayas(cfg,web):
                     where = f"{us[0]} (+{len(names)-1} other countries)" if len(names)>3 and us else ", ".join(names)
                     if not id or where and not open_to(where): continue
                     out.append(known(away("himalayas",id.rstrip("/").split("/jobs/")[-1]+"@"+word(x.get("companySlug")),word(x.get("companyName")),word(x.get("title")),
-                        word(x.get("applicationLink")) or id,where,x.get("description"),x.get("pubDate"),*yearly(x.get("minSalary"),x.get("maxSalary"),x.get("salaryPeriod")))))
+                        word(x.get("applicationLink")) or id,where,x.get("description"),x.get("pubDate"),*yearly(x.get("minSalary"),x.get("maxSalary"),x.get("salaryPeriod"),x.get("currency")))))
             if len(rows)<20: break
     return once(out)
 def jobicy(cfg,web):
@@ -387,7 +396,7 @@ def jobicy(cfg,web):
                 id,where = str(x.get("id") or ""),word(x.get("jobGeo"))
                 if not id or where and not open_to(where): continue
                 out.append(known(away("jobicy",id,word(x.get("companyName")),word(x.get("jobTitle")),word(x.get("url")),where,x.get("jobDescription"),x.get("pubDate"),
-                    *yearly(x.get("salaryMin") or x.get("annualSalaryMin"),x.get("salaryMax") or x.get("annualSalaryMax"),x.get("salaryPeriod")))))
+                    *yearly(x.get("salaryMin") or x.get("annualSalaryMin"),x.get("salaryMax") or x.get("annualSalaryMax"),x.get("salaryPeriod"),x.get("salaryCurrency")))))
     return once(out)
 def remotive(cfg,web):
     out = []

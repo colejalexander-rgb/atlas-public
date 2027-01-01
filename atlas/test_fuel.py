@@ -36,6 +36,10 @@ class Fuel(ApiCase):
         self.clock += 1; self.read(90); self.clock += 3600; self.assertIsNone(self.claim())
         self.clock += 1; self.assertIn("more than an hour old",self.claim()); self.assertIsNone(self.gauge()["opens_at_epoch"])
         self.read(90,60); self.clock += 60; self.assertIn("has reset since",self.claim())
+    def test_an_old_reading_still_knows_when_the_week_resets(self):
+        self.set(); self.read(90); reset = self.clock+5*DAY; self.clock += 3601; g = self.gauge()
+        self.assertEqual((g["may_start"],g["kept_pct"],g["usable_pct"],g["opens_at_epoch"]),(False,None,None,None)); self.assertAlmostEqual(g["resets_at_epoch"],reset,places=3)
+        self.clock = reset; self.assertIsNone(self.gauge()["resets_at_epoch"],"That reset is over")
     def test_the_five_hour_limit_holds_until_it_resets(self):
         self.set(); self.read(90,short_left_pct=10,short_resets_at=self.iso(1800))
         self.assertIn("five-hour",self.claim()); self.assertEqual(self.gauge()["opens_at_epoch"],self.clock+1800)

@@ -89,7 +89,7 @@ def verdict(items,limits,today):
     lookup = sum(i["lookup"] or 0 for i in items)
     unknown = [i["id"] or "an item without an ID" for i in items if i["lookup"] is None]
     minutes = lookup+sum(i["handling"] for i in good)
-    hourly = sum(i["left"] for i in good)*60//minutes if minutes else 0
+    hourly = sum(i["left"] for i in good)*60//max(minutes,1)      # no time at all counts as a minute: money made in none is not $0 an hour
     out = dict(done=len(done),passes=len(good),lookup=lookup,hourly=hourly)
     def say(answer,why): return dict(out,answer=answer,why=why)
     need,enough = limits["items"],limits["passes"]

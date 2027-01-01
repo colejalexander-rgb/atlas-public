@@ -51,6 +51,11 @@ test("another income gives what the same income saved would (FIN-16)", () => {
   assert.equal(JSON.stringify(held), kept);
 });
 
+test("a long name that is cut at a space can be left out too (EDIT-4)", () => {
+  const name = `${"kite ".repeat(23)}abcd club`, twice = [row("k", "40.00", name, "2026-11-01"), row("l", "40.00", name, "2026-12-01")];   // the 120th letter is the space
+  const listed = (dismissedBills) => work(set({ rows: twice, settings: { dismissedBills } })).bills.value.detected.filter((bill) => bill.key.startsWith("kite")), [{ key }] = listed([]);
+  assert.deepEqual([key.length, listed([key.trim()]).length], [120, 0]);   // Atlas stores it without the space
+});
 test("PLAN-1 the days a bill or commitment falls on", () => {
   const next = (dueDay, now) => work(set({ settings: { manualBills: [{ id: "m", name: "Parcel box", amount: 1, dueDay }] } }), OWNER, new Date(now)).bills.value.due.find((bill) => bill.name === "Parcel box")?.date;
   assert.deepEqual([next(31, "2026-02-20T12:00:00Z"), next(31, "2026-02-28T12:00:00Z"), next(30, "2026-01-31T12:00:00Z"), next(5, "2026-12-30T12:00:00Z"), next(31, "2028-02-29T12:00:00Z")], ["2026-02-28", "2026-02-28", undefined, "2027-01-05", "2028-02-29"]);
@@ -383,4 +388,8 @@ test("PLAN-8 missed payments stand in the attention list, in the older app's pla
   assert.deepEqual(notChecked, ["work trips and repayments", "the ledger by month", "late bills, budget and runway"]);
   const bare = figures(records, null, { now: NOW }).attention;
   assert.deepEqual([bare.items.some((entry) => entry.kind === "missed_payment"), bare.notChecked[0]], [false, "missed payments"]);
+});
+test("FIN-02 SUM-1 a payment due on a day its month lacks is due on the month's last day", () => {
+  const late = set({ rows: ["2026-08-31", "2026-09-30", "2026-10-31"].map((date, i) => row(`p${i}`, "200.00", LENDER, date)) });
+  assert.match(work(late, OWNER, new Date("2026-12-15T18:00:00Z")).missed.value[0].text, /the next was due around 2026-11-30\./);
 });

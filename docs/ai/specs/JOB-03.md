@@ -1,6 +1,6 @@
 # Atlas judges a posting by the older Job Search app's rules
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed.*
 
@@ -30,3 +30,5 @@
 ## After version 1
 
 30 December 2026. RULE-1 has one deliberate exception, asked for in the review. The older app misses the first state of a short list such as "These states: OH, TX, FL.", which is a reading mistake and not a preference. Atlas counts it when the list names at least two states. The recorded cases keep the older answers. The test compares them with this one rule off, then checks that turning it on changes only postings that hold such a list, and never from kept to dropped. Where the whole list speaks against the home state, the posting the older app kept is still kept, with a label. The older app is not changed.
+
+1 January 2027. More reading mistakes of the older app are corrected in Atlas only, found in a hunt for bugs. The recorded cases hold none of them and keep their answers. Pay with cents, with USD behind the lower end or with one k for both ends is read, and pay by the day, week, shift or visit is not taken for pay by the hour. The word nine counts as a number of years. These follow what the posting states, so a job can now be dropped for its pay or years (RULE-4) that the older app kept as unknown. A place that is only the code of the home state is kept as unverified (RULE-3), where the older app dropped it.

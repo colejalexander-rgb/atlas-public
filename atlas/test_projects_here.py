@@ -2,7 +2,7 @@
 import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-import isolated, projects_here as here, sample_work
+import agents, isolated, projects_here as here, sample_work
 
 class Projects(unittest.TestCase):
     def setUp(self):
@@ -17,6 +17,12 @@ class Projects(unittest.TestCase):
         self.assertIn("cannot be read",self.why()); self.put()
         self.assertIn("other is not set up",self.why("other")); self.assertIn("no test called slow",self.why(test="slow")); self.assertIn("no copy on this computer yet",self.why()); self.put(copy=str(self.d/"gone")); self.assertIn("no copy",self.why())
         with patch.dict(os.environ,{"ATLAS_PROJECTS":""}): self.assertIn("Set ATLAS_PROJECTS",self.why())
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_what_a_killed_refresh_left_goes_after_a_day(self):
+        sample_work.make(self.d/"source"); self.put()
+        old,new = self.d/"copies/.making-old",self.d/"copies/.making-new"
+        old.mkdir(parents=True); new.mkdir(); os.utime(old,(0,0)); here.refresh("sample")
+        self.assertEqual((False,True),(old.exists(),new.exists()))
     def test_a_list_that_is_not_right_starts_nothing(self):
         for bad in ({"from":""},{"from":"--upload-pack=x"},{"from":"ext::sh -c x"},{"folder":"copies"},{"copy":"copies/x"},{"branch":"--x"},{"branch":"a..b"},{"tests":{}},{"tests":{"unit":"python3"}},{"tests":{"unit":[]}},{"tests":{"Unit":["x"]}},{"tests":{"unit":["a\0"]}},
                     {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"named":"test_*.py"},{"named":["*"]},{"named":[""]},{"named":["a/test_*.py"]},{"named":["**"]},{"named":[1]},{"named":["[ab].py"]},{"more":1},{"proof":[]},{"proof":{"other":{}}},{"proof":{"unit":{"says":"("}}},{"proof":{"unit":{"says":"ran"}}},{"proof":{"unit":{"says":"(x*)"}}},{"proof":{"unit":{"least":0}}},{"proof":{"unit":{"least":True}}},{"proof":{"unit":{"more":1}}},{"proof":{"unit":None}}):
@@ -32,6 +38,11 @@ class Projects(unittest.TestCase):
         with self.assertRaisesRegex(here.Unknown,"has no nowhere.py"): here.refresh("sample")
         self.put(copy=str(first.copy),branch="none")
         with self.assertRaisesRegex(here.Unknown,"could not be copied"): here.refresh("sample")
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_a_copy_that_git_cannot_read_stops_only_its_own_jobs(self):
+        """The loop asks this about every open job before it takes one. Anything but Unknown would end its whole look."""
+        sample_work.make(self.d/"source"); self.put(named=["test_*.py"]); copy = here.refresh("sample")[0].copy; here.find("sample","unit"); (copy/".git"/"HEAD").write_bytes(b"")
+        self.assertIn("The copy of sample on this computer cannot be read",self.why()); c = agents.Coordinator(None,None,"w","r",["ok"]); self.assertIn("cannot be read",c.lacks(dict(id="a",project="sample",test="unit")))
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_damaged_copy_is_replaced_and_what_can_be_read_comes_along(self):
         sample_work.make(self.d/"source"); self.put(); git = isolated.git

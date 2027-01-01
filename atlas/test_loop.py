@@ -133,6 +133,11 @@ class Picking(ApiCase):
         skip = {("bad",1):"Atlas refused"}; self.assertEqual(loop.pick(d,None,self.clock,skip=skip)[1]["id"],"good")
         self.ok("phone","tasks/good/cancel",revision=1); d = self.get("phone","overview"); self.assertIn("bad failed and is tried again later: Atlas refused",loop.pick(d,None,self.clock,skip=skip)[3])
         self.assertEqual(loop.pick(d,None,self.clock,skip={("bad",7):"old"})[1]["id"],"bad","A changed task is tried at once")
+    def test_what_a_computer_is_missing_is_shown_however_long_it_is(self):
+        self.job("a",project="p",test="unit"); case = self
+        class S:
+            def call(self,path,body,token): r = case.post("robot",path,**body); return r.status_code,r.json()
+        l = loop.Loop(S(),".","worker-secret","review-secret"); why = "The copy of p has no "+"deep/"*50; l.tell(self.get("phone","overview")["tasks"],{"a":why}); m, = self.get("phone","overview")["tasks"][0]["missing"]; self.assertTrue(why.startswith(m["why"]) and len(m["why"])>150,m)
     def test_many_failing_jobs_do_not_starve_a_good_one(self):
         for n in range(15): self.job(f"bad{n}",priority=1)
         self.job("good"); at,tried = [0.0],[]; d = self.get("phone","overview")

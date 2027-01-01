@@ -5,7 +5,7 @@ function jobForm(){
  let known=[]
  box.className='give';note.role='status';what.rows=3;what.maxLength=200;more.rows=5;more.maxLength=8000
  for(const n of [project,test]){n.type='text';n.maxLength=40;n.autocapitalize='none';n.spellcheck=false}
- box.append(el('summary','Give an agent a job'),el('p','The agent with the ID checker checks the results, so a job given to that one does not start. A checked result waits for you. An agent that is off keeps the job until you switch it on. The agent reads your text. The pretend AI only repeats it and does the same sample work.'))
+ box.append(el('summary','Give an agent a job'),el('p','The agent with the ID checker or code-reviewer checks the results, so a job given to that one does not start. A checked result waits for you. An agent that is off keeps the job until you switch it on. The agent reads your text. The pretend AI only repeats it and does the same sample work.'))
  for(const [label,n] of [['Agent for this job',who],[null,by],['What should be done',what],['Details, as long as you need (optional)',more],['Project (optional, by its name on the agents\' computer)',project],['Its test (by its name there)',test],['How soon',soon]]){const l=label?el('label',label):byLabel;n.className='field';l.append(n);box.append(l)}
  soon.append(...Object.keys(SOON).map(t=>el('option',t)))
  what.oninput=more.oninput=project.oninput=test.oninput=()=>{note.textContent=''}

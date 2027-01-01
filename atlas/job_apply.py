@@ -6,7 +6,7 @@ from collections import Counter
 from typing import Annotated, ClassVar
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-import claims, core, job_decisions, job_list, job_store, screen
+import claims, core, job_decisions, job_list, job_record, job_store, screen
 from adapters.jobsearch import rating as scoring
 from core import Request, authenticate, fail, mutate, store
 
@@ -60,6 +60,15 @@ def compared(settings,title,text):
     top = found[0]["close"]
     return [dict(name=r["name"],near=r["close"]>=ABOUT*top,has=r["has"][:NAMED],elsewhere=[dict(skill=t,on=on) for t in asked if t not in r["has"] and (on := next((o["name"] for o in found if t in o["has"]),None))][:NAMED]) for r in found]
 
+def versions(c,settings,title,text):
+    """The owner's resume versions (JOB-31), the closest to the posting first. Their words are counted here and change no rating."""
+    d = job_record.held(c); counts = {}
+    for v in d["versions"]:
+        entries = job_record.chosen(d,v["picked"])[0]
+        if entries: counts[v["name"]] = Counter(scoring.words(" ".join(t for e in entries for t in (e["title"],*e["lines"]))))
+    s = (settings or {}).get("rating") or {}
+    near = [r["name"] for r in compared(dict(settings or {},rating=dict(s,resumes=counts,left_out={})),title,text)] if s else []
+    return [dict(id=v["id"],name=v["name"]) for v in sorted(d["versions"],key=lambda v:near.index(v["name"]) if v["name"] in near else len(near)) if v["name"] in counts],bool(near)
 @router.get("/answers")
 def answers(authorization:str|None=Header(None)):
     with store(False) as c:
@@ -86,5 +95,6 @@ def one(id:str,authorization:str|None=Header(None)):
         p = job_list.listed(c,id); s = job_decisions.standing(c,p); row = job_store.rows(c,"postings","id=?",id)[0]
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(row["text"],)).fetchone()
         _,settings,problem = job_store.saved(c)
+        words = text[0] if text else row["text"]; made,told = versions(c,settings,row["title"],words)
         return dict(id=id,title=row["title"],company=row["company"],location=row["location"],url=row["url"],version=s["version"],decision=s["decision"],undo=bool(s["undo"] and not s["undo"]["later"]),
-            resumes=compared(settings,row["title"],text[0] if text else row["text"]),used=s["resumes"],copy=copy_of(c,s["decision"]),**held(c))
+            resumes=compared(settings,row["title"],words),versions=made,closest=told,sent=job_record.sent_of(c,s["decision"]),used=s["resumes"],copy=copy_of(c,s["decision"]),**held(c))

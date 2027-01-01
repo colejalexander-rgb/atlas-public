@@ -11,7 +11,7 @@ try: from .posting import DESCRIPTION, tidy      # inside Atlas, where this fold
 except ImportError: from posting import DESCRIPTION, tidy
 
 # ---- Years of experience
-WORDS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,ten=10)
+WORDS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,nine=9,ten=10)
 N = "|".join(WORDS)
 PAREN = r"(?:\s*\(\s*\d{1,2}(?:\s*-\s*\d{1,2})?\s*\+?\s*\))?"   # five (5), Four to Five (4-5)
 YEARS = re.compile(rf"(?<![\w.$,])(\d{{1,2}}(?:\.\d)?|{N})(?![\d,]){PAREN}(\s*(?:\+|plus|or more))?\s*(?:(?:-|to)\s*(?:\d{{1,2}}|{N})\s*)?{PAREN}"
@@ -102,9 +102,11 @@ def years_required(text):
     return min((math.ceil(a.years) for a in years_asks(text) if not a.preferred),default=None)
 
 # ---- Pay
-MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*([kK])?"
-RANGE = re.compile(MONEY+r"\s*(?:-|–|—|to)\s*"+MONEY+r"(?:\s*(?:USD|usd))?\s*(?:/|per|an|a)?\s*(hour|hr|year|yr|annual|annually|month)?",re.I)
+MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*([kK])?"
+RANGE = re.compile(MONEY+r"\s*(?:USD\s*)?(?:-|–|—|to)\s*"+MONEY+r"(?:\s*(?:USD|usd))?\s*(?:/|per|an|a)?\s*(hour|hr|year|yr|annual|annually|month)?",re.I)
 SINGLE = re.compile(MONEY+r"\s*(?:/|per|an|a)\s*(hour|hr|year|yr)",re.I)
+ELSE = re.compile(r"[ \t]*(?:USD[ \t]*)?(?:/|per\b|an?\b)[ \t]*(?:day|week|shift|visit|session)\b(?![ \t]*(?:shift|in the life))",re.I)   # a small range with no unit is then not by the hour
+ONCE = re.compile(r"(?:sign(?:-| )?on|signing|referral|retention) bonus(?:es)?\b[^.\n$]{0,20}$",re.I)      # money paid once is not the pay
 HOURS = 2080   # in a full-time year
 def parse_salary(text):
     """The first likely range as (low, high, its words), a year."""
@@ -112,7 +114,10 @@ def parse_salary(text):
     amount = lambda v,k:float(v.replace(",",""))*(1000 if k else 1)
     for m in RANGE.finditer(text):
         low,high,unit = amount(m[1],m[2]),amount(m[3],m[4]),(m[5] or "").lower()
+        if m[4] and not m[2] and low<1000 and low*1000<=high: low *= 1000      # "$60-$80k"
         hourly = unit in ("hour","hr") or (not unit and high<200)
+        if ONCE.search(text,max(0,m.start()-60),m.start()): continue
+        if not unit and high<200 and ELSE.match(text,m.end(4) if m[4] else m.end(3)): continue
         if high<low or (hourly and not 7<=high<=300): continue
         times = 12 if unit=="month" else HOURS if hourly else 1
         if 15000<=high*times<=600000: return low*times,high*times,m[0].strip()

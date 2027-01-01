@@ -6,7 +6,8 @@ rules are its rules. It differs on purpose in these ways. What a bank connection
 damaged answer is refused instead of rounded or partly skipped. An account that would lose most of its rows keeps them, and
 an answer that numbers known accounts or rows anew is refused. A problem of one connection does not hold up
 another, and a posted row older than USUAL days is never removed, nor added when it is held under another number
-(FIN-12).
+(FIN-12). A hold that the bank sends without a day gets the owner's day on which it first came and keeps it. That app
+took the day in UTC, and a new one at each sync.
 """
 import copy, math, re
 from collections import Counter, defaultdict
@@ -59,6 +60,9 @@ def day(value,zone,fallback=None):
     if not (value := seconds(value)): return fallback
     try: return moment(value).astimezone(zone).date().isoformat()
     except (OverflowError,ValueError): raise Problem("The bank sent a date that is not a real day") from None
+def first_seen(held,now,zone):
+    """The day of a row that the bank sends without one, as a hold can be: the day it has here already, or the owner's today."""
+    return held["date"] if held and held.get("status")=="pending" else now.astimezone(zone).date().isoformat()
 def timestamp(value):
     """simpleFinTimestamp()."""
     value = seconds(value)
@@ -287,7 +291,7 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
             pending = truthy(row.get("pending"))
             extra = row.get("extra") if isinstance(row.get("extra"),dict) else {}
             data["transactions"][key] = sent[key] = dict(id=key,remoteTransactionId=row["id"],accountId=id,accountSubtype=subtype,amount=str(shape.number(-n)),
-                date=day(row.get("posted"),zone,day(row.get("transacted_at"),zone,iso(now)[:10])),
+                date=day(row.get("posted"),zone,day(row.get("transacted_at"),zone,first_seen(before.get(key),now,zone))),
                 postedAt=None if pending else timestamp(row.get("posted")),transactedAt=timestamp(row.get("transacted_at")),
                 description=clean(row.get("description"),"Transaction"),counterparty=clean(row.get("description"),"Transaction"),
                 category=clean(extra.get("category"),"uncategorized"),type="credit" if n>=0 else "debit",status="pending" if pending else "posted",source="simplefin")
