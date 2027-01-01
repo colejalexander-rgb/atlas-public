@@ -130,7 +130,7 @@ def read_asks(text,held):
     return largest,list(gaps)
 
 # ---- Duties and hours
-TRAVEL = re.compile(r"travel\D{0,30}?(\d{1,2})\s*%|(\d{1,2})\s*%\s*(?:of\s+the\s+time\s+)?travel",re.I)
+TRAVEL = re.compile(r"travel\D{0,30}?(\d{1,2}|100)\s*%|(?<!\d)(\d{1,2}|100)\s*%\s*(?:of\s+the\s+time\s+)?travel",re.I)
 TRAVELS = re.compile(r"overnight travel|extensive travel|travel required",re.I)
 ON_CALL = re.compile(r"on-call|oncall|after-hours support|24/7",re.I)
 OVERTIME = re.compile(r"overtime|(?<!\d)50\+? hours|weekend(?:\(s\)|s)? (?:required|as needed)",re.I)
