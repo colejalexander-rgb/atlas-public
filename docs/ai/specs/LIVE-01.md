@@ -60,13 +60,18 @@
 1. Each app names its own tables. When one of them is written, the app on the screen is read again with what opening it uses. Another app is read when it is opened. After a lost stream, the app on the screen is read once.
 2. The limits of v1 hold: at most once a second, never more than a quarter of the time, and not under a finger or selected words.
 3. The regular check of alerts writes only what it changes.
-4. Step 2 of v1 also said the apps' own timers would go. Those that are left ask only while something runs, and show progress that is not all written down. They stay.
+4. A reading draws parts of the page anew, so the keyboard, the caret, what was folded open and the line being read are put back where they were. While Job Search fetches, its list is read when the run ends and not at each posting. After the page was not seen, the app on the screen is read once.
+5. Step 2 of v1 also said the apps' own timers would go. Those that are left ask only while something runs, and show progress that is not all written down. They stay.
 
-**Affected files.** atlas/page/script/265-live.js, atlas/alerts.py and their tests.
+**Not told, as before.** What Atlas keeps outside its database announces nothing: a failed bank sync or a changed connection, the ChatGPT sign-in, the list of Burble's boards and the switches of the auctions and the strategy lab. An open posting and the parts of Job Search settings are not read again. The updater's report, once a minute, is still told.
+
+**Outside sources.** A Burble setting changed elsewhere is a saved change like any other, so the page asks Atlas for the weather, which keeps an answer for 20 minutes.
+
+**Affected files.** atlas/page/script/265-live.js and 200-jobsearch.js, atlas/alerts.py and their tests.
 
 **Exclusions.** No change to what is stored, to what an app shows or to how often an outside source is asked.
 
-1. LIVE-6. A change made elsewhere shows in the open app within a few seconds, and what is typed there and the place of the keyboard stay. Test: atlas/smoke_live.py.
+1. LIVE-6. A change made elsewhere shows in the open app within a few seconds, and what is typed there, the place of the keyboard and what is folded open stay. This holds also for a change made while the page was not seen. Test: atlas/smoke_live.py.
 2. LIVE-7. With nothing changing, no open app and no regular check makes the page read again and again. Test: atlas/smoke_live.py and atlas/test_alerts.py.
 
 **Rollback target.** Revert the implementation commits. No data or table is added.
