@@ -165,6 +165,11 @@ KEEP = dict(
     food_recipes="The owner's own recipes",
     food_marks="Which recipes the owner likes or hid",
     food_undo="How the rows of the last changes were before, so that they can be undone",
+    shop_places="The owner's shops. A link is only stored, and Atlas opens none",
+    shop_items="What is on the shopping list beside food",
+    shop_prices="What the owner paid, with the day and the shop",
+    shop_food="Where the owner buys a food",
+    shop_undo="How the rows of the last changes to the list were before",
     whats_new="Which update notes the owner has seen and closed. It allows nothing")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
@@ -176,7 +181,8 @@ APPS = {
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
     "income":{"income_plans","income_records","income_compare","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
-    "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split())}
+    "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split()),
+    "shopping":set("shop_places shop_items shop_prices shop_food shop_undo".split())}
 
 def file_sha256(path):
     """Read in pieces. After years the database is several gigabytes, more than the computer can hold at once."""

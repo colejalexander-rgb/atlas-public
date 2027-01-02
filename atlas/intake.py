@@ -96,8 +96,10 @@ def change(c,ticket,number,issue):
     """The owner rewrites a draft. The mark changes with it, so an earlier yes no longer counts."""
     new = usable(tickets.Ticket(**issue)); t = one(c,ticket)
     if holder(c,t["repo"])==ticket or t["merged"]: fail(409,"This ticket is built already")
-    if not c.execute("UPDATE intake_issues SET body=? WHERE ticket=? AND number=? AND link IS NULL AND (posting IS NULL OR posting<?)",(new.model_dump_json(),ticket,number,core.now()-POSTING)).rowcount: fail(409,"No such draft, or it is published or being published")
-    if t["revision"]: save(c,ticket,revision=t["revision"]+1); log(c,ticket,f"Draft {number} changed, so the plan needs its yes again")
+    if not c.execute("UPDATE intake_issues SET body=? WHERE ticket=? AND number=? AND link IS NULL AND posting IS NULL",(new.model_dump_json(),ticket,number)).rowcount: fail(409,"No such draft, or it is published, or a post of it may be out. Look for it first")
+    if t["revision"]:
+        job_for(c,t,t["plan"],t["base"],t["revision"]+1)      # the checks are part of the job, so a draft that no longer fits is not kept
+        save(c,ticket,revision=t["revision"]+1); log(c,ticket,f"Draft {number} changed, so the plan needs its yes again")
 def approve_filing(c,ticket,mark):
     if preview(c,ticket)["mark"]!=mark: fail(409,"The text changed. Look again")
     c.execute("INSERT OR REPLACE INTO intake_filing VALUES(?,?)",(ticket,mark))
@@ -117,13 +119,26 @@ def publish(ticket,tracker):
                 if link: i = None
             if i is None: return out
             if posting is not None and posting>=core.now()-POSTING: out["failed"].append(i["number"]); return out      # another try has it
-            c.execute("UPDATE intake_issues SET posting=? WHERE ticket=? AND number=?",(core.now(),i["ticket"],i["number"]))
+            mine,key = core.now(),(i["ticket"],i["number"])      # posting: when a try holds it, 0 when a post may be out and nobody holds it
+            c.execute("UPDATE intake_issues SET posting=? WHERE ticket=? AND number=?",(mine,*key))
         link = None
         try: link = tracker.find(now["repository"],i["body"].rsplit("\n",1)[1]) or tracker.post(now["repository"],i["title"],i["body"])
         except (OSError,TimeoutError): out["failed"].append(i["number"]); return out
         finally:
-            with core.store() as c: c.execute("UPDATE intake_issues SET link=?,posting=NULL WHERE ticket=? AND number=?",(link,i["ticket"],i["number"]))
+            with core.store() as c:
+                if link: c.execute("UPDATE intake_issues SET link=?,posting=NULL WHERE ticket=? AND number=? AND link IS NULL",(link,*key))
+                else: c.execute("UPDATE intake_issues SET posting=0 WHERE ticket=? AND number=? AND link IS NULL AND posting=?",(*key,mine))      # a later try's hold is left alone
         out["filed"].append(i["number"])
+
+def look(ticket,number,tracker):
+    """Settle a post whose answer was lost, so that a draft is changed only when its old text is known not to be out."""
+    with core.store() as c:
+        repo = one(c,ticket)["repo"]
+        line,posting = c.execute("SELECT line,posting FROM intake_issues WHERE ticket=? AND number=?",(ticket,number)).fetchone() or fail(404,"No such draft")
+        if posting is not None and posting>=core.now()-POSTING: fail(409,"A try is posting it now")
+    link = tracker.find(repo,f"<!-- {FINDS} {line} -->")
+    with core.store() as c: c.execute("UPDATE intake_issues SET link=coalesce(link,?),posting=NULL WHERE ticket=? AND number=?",(link,ticket,number))
+    return link
 
 # Planning
 def open_session(c,ticket,owner):
@@ -172,6 +187,9 @@ def back(c,ticket,why):
     """Free the place and hand the plan back to its owner."""
     t = one(c,ticket); c.execute("DELETE FROM intake_place WHERE ticket=?",(ticket,))
     save(c,ticket,job=None,started=None,approved=None,build=None,revision=t["revision"]+1,question="Does the plan still fit?",why=why); log(c,ticket,why)
+def result(c,t):
+    """The commit of the job's latest result."""
+    return next((x for x, in c.execute("SELECT commit_id FROM results WHERE task=? ORDER BY number DESC LIMIT 1",(t["job"],))),None)
 def foreign(c,t):
     """Whether the job's latest result was made from another state of the code than the one it was given."""
     row = c.execute("SELECT base FROM results WHERE task=? ORDER BY number DESC LIMIT 1",(t["job"],)).fetchone()
@@ -201,15 +219,17 @@ def merged(c,ticket,branch):
     """branch: the commits the shared branch holds, newest first. Only an accepted result that is among them frees the place."""
     t = working(c,ticket)
     if holder(c,t["repo"])!=ticket or core.task(c,t["job"])["status"]!="accepted": fail(409,"Only an accepted result of the ticket that holds the place can be merged")
-    commit, = c.execute("SELECT commit_id FROM results WHERE task=? ORDER BY number DESC LIMIT 1",(t["job"],)).fetchone() or (None,)
     if foreign(c,t): fail(409,"The result was made from another state of the code")
-    if commit not in branch: fail(409,"The shared branch does not hold the accepted result")
+    if result(c,t) not in branch: fail(409,"The shared branch does not hold the accepted result")
     head = branch[0]; save(c,ticket,merged=head); c.execute("DELETE FROM intake_place WHERE ticket=?",(ticket,)); log(c,ticket,f"Merged at {head[:12]}")
 
-def stop(c,ticket):
-    """Give the place back when its job cannot go on: cancelled, which ends its worker's lease, or accepted from another state of the code, which cannot be merged."""
+def stop(c,ticket,branch):
+    """Give the place back when its job cannot go on: cancelled, which ends its worker's lease, or accepted and not on the shared branch, whose commits are given."""
     t = working(c,ticket)
-    if holder(c,t["repo"])!=ticket or not (core.task(c,t["job"])["status"]=="cancelled" or core.task(c,t["job"])["status"]=="accepted" and foreign(c,t)): fail(409,"Cancel the job first")
+    if holder(c,t["repo"])!=ticket: fail(409,"This ticket does not hold the repository")
+    status = core.task(c,t["job"])["status"]
+    if status=="accepted" and not foreign(c,t) and result(c,t) in branch: fail(409,"The result is on the shared branch. Record it as merged")
+    if status not in ("accepted","cancelled"): fail(409,"Cancel the job first")
     back(c,ticket,"Stopped, and the place is free")
 
 # Delivery
@@ -237,7 +257,7 @@ def shown(c,t):
         if status in ("review","accepted") and foreign(c,t): return "Reviewing","","Waiting for the owner","The result was made from another state of the code. Cancel or stop this ticket"
         if status=="running": return "Implementing","Implementer","Running","Holds the repository"
         if status=="failed": return "Implementing","Implementer","Queued","The try failed or the review asked for changes. Holds the repository"
-        if status=="accepted": return "Reviewing","","Queued","Accepted, waits to be merged"
+        if status=="accepted": return "Reviewing","","Queued","Accepted, waits to be merged. Stop this ticket if it cannot be"
         if status=="review": return ("Reviewing","","Waiting for the owner","Accept the reviewed result") if job["review"]=="approved" else ("Reviewing","Reviewer","Queued","Waits for a review")
         return "Implementing","Implementer","Queued","Waits for a worker"
     if not t["revision"]: return "Planning","Product Owner","Queued","No plan yet"

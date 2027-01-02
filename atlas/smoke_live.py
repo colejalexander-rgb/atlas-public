@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         r = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
         with urllib.request.urlopen(r,timeout=20) as a: return json.load(a)
     # LIVE-7. No open app reads again and again while nothing happens: a read that wrote would tell itself about it.
-    for name in ("Job Search","Finance","Burble","Food","Income experiments"):
+    for name in ("Job Search","Finance","Burble","Food","Shopping","Income experiments"):
         section(page,"Apps",name); page.wait_for_timeout(2500); asked.clear(); page.wait_for_timeout(4000)
         extra = [a for a in asked if not a.startswith("live")]
         expect(len(extra)==len(set(extra)) and len(extra)<=3,f"{name} reads again and again: {extra}")

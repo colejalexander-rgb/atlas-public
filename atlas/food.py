@@ -369,7 +369,12 @@ def undo(req:Undo,authorization:str|None=Header(None)):
     def op(c,actor):
         last = c.execute("SELECT seq,said,rows FROM food_undo ORDER BY seq DESC LIMIT 1").fetchone()
         if not last or last[0]!=req.seq: fail(409,"Something else changed since. Look at the button again")
-        for table,id,before in json.loads(last[2]):
+        rows = json.loads(last[2]); undone = {i for t,i,_ in rows if t=="food_prices"}
+        for table,id,before in rows:
+            # Shopping keeps prices of foods too. One kept since would lose its food, or be read in another unit.
+            if table=="food_foods" and id not in BOOK and (not before or before["base"]!=(row(c,table,id) or before)["base"]) and any(p not in undone for p, in c.execute("SELECT id FROM food_prices WHERE food=?",(id,))):
+                fail(409,"A price was kept for this food since. Take that back first")
+        for table,id,before in rows:
             if table not in TABLES: continue
             c.execute(f"DELETE FROM {table} WHERE id=?",(id,))
             if before: c.execute(f"INSERT INTO {table}({','.join(before)}) VALUES({','.join('?'*len(before))})",list(before.values()))

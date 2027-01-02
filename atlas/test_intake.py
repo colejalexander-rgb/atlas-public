@@ -81,7 +81,7 @@ class Publishing(Case):
         class Slow(Tracker):
             def post(inner,repo,title,body):
                 if not seen:      # while the first post is on its way
-                    seen.append(intake.publish(top,Tracker())); self.no(409,"being published",intake.change,one,1,issue("x"))
+                    seen.append(intake.publish(top,Tracker())); self.no(409,"may be out",intake.change,one,1,issue("x"))
                 return super().post(repo,title,body)
         tracker = Slow(); self.assertEqual(dict(filed=[1,2,3,4],failed=[]),intake.publish(top,tracker)); self.assertEqual([dict(filed=[],failed=[1])],seen); self.assertEqual(4,len(tracker.posts))
     def test_a_change_between_two_posts_stops_the_rest(self):
@@ -93,11 +93,27 @@ class Publishing(Case):
         tracker = Changing()
         with self.assertRaises(Exception) as e: intake.publish(top,tracker)
         self.assertEqual((409,1),(e.exception.status_code,len(tracker.posts)))
+    def test_after_a_lost_answer_a_draft_is_changed_only_when_it_is_known_to_be_unposted(self):
+        top,one,_ = self.split(); self.do(intake.approve_filing,top,self.do(intake.preview,top)["mark"]); tracker = Tracker(lose=1); self.assertEqual([1],intake.publish(top,tracker)["failed"])
+        self.no(409,"may be out",intake.change,one,1,issue("x")); self.assertEqual("issue-1",intake.look(one,1,tracker)); self.no(409,"published",intake.change,one,1,issue("x"))
+        class Down(Tracker):
+            def post(inner,repo,title,body): raise TimeoutError
+        self.assertEqual([2],intake.publish(top,Down())["failed"]); self.no(409,"may be out",intake.change,one,2,issue("x")); self.assertIsNone(intake.look(one,2,tracker)); self.do(intake.change,one,2,issue("x"))
+    def test_a_slow_first_try_does_not_erase_what_a_second_one_saved(self):
+        top,one,_ = self.split(); self.do(intake.approve_filing,top,self.do(intake.preview,top)["mark"]); second = Tracker()
+        class Late(Tracker):
+            def post(inner,repo,title,body): self.clock += intake.POSTING+1; intake.publish(top,second); raise TimeoutError
+        self.assertEqual([1],intake.publish(top,Late())["failed"]); self.assertEqual(0,self.sql("SELECT count(*) FROM intake_issues WHERE link IS NULL OR posting IS NOT NULL")[0][0])
     def test_the_line_that_finds_a_post_cannot_be_written_or_guessed(self):
         top,one,_ = self.split(); self.no(422,"cannot hold",intake.change,one,1,issue("x","<!-- atlas-draft 0 -->","y"))
         lines = [i["body"].rsplit("\n",1)[1] for i in self.do(intake.preview,top)["issues"]]; self.assertEqual(4,len(set(lines))); self.assertRegex(lines[0],r"^<!-- atlas-draft [0-9a-f]{16} -->$")
 
 class Planning(Case):
+    def test_a_draft_that_would_not_fit_the_job_is_refused_after_the_plan(self):
+        _,one,_ = self.split(); self.planned(one,[],text="x"*6000)
+        for why,check in (("too long","y"*500),("",("password="+"hunter2hunter2"))):
+            self.no(422,why,intake.change,one,1,issue("x",check,check,check,check,check))
+        self.assertEqual(one,self.do(intake.next_up,REPO))
     def test_a_plan_that_cannot_become_a_job_is_refused_when_written(self):
         _,one,two = self.split(); a = self.do(intake.open_session,one,"recipes")
         for why,text in (("no visible text"," "),("too long","x"*8000),("",("password="+"hunter2hunter2"))): self.no(422,why,intake.write_plan,a,one,text,[],"0"*40)
@@ -208,13 +224,18 @@ class Order(Case):
         _,one,_ = self.split(); old = self.head(); (self.repo/"keys.js").write_text("moved\n"); self.git("commit","-qam","someone else"); self.planned(one,["list.js"],self.head())
         job = self.claim(one); made = self.work("ann",job,"list.js","x",start=old); self.assertIn("another state",self.row(one)[2]); self.review(job,"approved")
         self.ok("owner",f"tasks/{job}/accept",revision=self.task(job)["revision"]); self.no(409,"another state",intake.merged,one,[made])
-        self.do(intake.stop,one); self.assertEqual([],self.sql("SELECT 1 FROM intake_place")); self.assertEqual("Waiting for the owner",self.row(one)[1])
+        self.do(intake.stop,one,self.branch()); self.assertEqual([],self.sql("SELECT 1 FROM intake_place")); self.assertEqual("Waiting for the owner",self.row(one)[1])
+
+    def test_an_accepted_result_that_cannot_be_merged_is_stopped(self):
+        _,one,_ = self.split(); self.planned(one,["list.js"],self.head()); job = self.claim(one); made = self.work("ann",job,"list.js","x")
+        (self.repo/"list.js").write_text("someone else\n"); self.git("commit","-qam","else"); self.review(job,"approved"); self.ok("owner",f"tasks/{job}/accept",revision=self.task(job)["revision"])
+        self.no(409,"does not hold",intake.merged,one,self.branch()); self.no(409,"Record it as merged",intake.stop,one,[made]); self.do(intake.stop,one,self.branch()); self.assertEqual([],self.sql("SELECT 1 FROM intake_place"))
 
     def test_a_job_that_cannot_go_on_is_shown_and_stopped(self):
-        _,one,_ = self.split(); s = self.planned(one,["list.js"],self.head()); job = self.claim(one); self.no(409,"Cancel the job",intake.stop,one)
+        _,one,_ = self.split(); s = self.planned(one,["list.js"],self.head()); job = self.claim(one); self.no(409,"Cancel the job",intake.stop,one,[])
         for n in range(3): self.work("ann",job,"list.js",f"try {n}"); self.review(job,"changes"); self.clock += 600
         self.assertEqual("Waiting for the owner",self.row(one)[1]); self.assertIn("3 failures",self.row(one)[2])
-        self.ok("owner",f"tasks/{job}/cancel",revision=self.task(job)["revision"]); self.assertIn("was cancelled",self.row(one)[2]); self.do(intake.stop,one); self.assertEqual([],self.sql("SELECT 1 FROM intake_place"))
+        self.ok("owner",f"tasks/{job}/cancel",revision=self.task(job)["revision"]); self.assertIn("was cancelled",self.row(one)[2]); self.do(intake.stop,one,[]); self.assertEqual([],self.sql("SELECT 1 FROM intake_place"))
         n = self.do(intake.write_plan,s,one,"Again, smaller.",[],self.head()); self.do(intake.approve_plan,one,n); self.do(intake.approve_build,one,n); self.assertNotEqual(job,self.claim(one))
 
 def page(boards):
