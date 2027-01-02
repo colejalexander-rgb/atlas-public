@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Header, Query
-import core, job_apply, job_decisions, job_industry, job_list, job_store
+import core, job_apply, job_decisions, job_industry, job_list, job_store, storage
 from adapters.jobsearch import gate
 from core import authenticate, fail, store
 from job_list import paid, yearly
@@ -66,7 +66,18 @@ def decided_since(c,since):
         if after and not before: first.setdefault(lead(c,job),after)
     return len(first)
 LIMITS = ("limit_pay","limit_years","limit_drive","limit_title")
-def beyond(p,r,s):
+_titles = (None,{})      # (the title settings, {title: what they say about it})
+def title_rules(s):
+    """gate.title_exclusion under these settings, asked once for each title while they stay (SPEED-05)."""
+    global _titles
+    said,(before,known) = json.dumps(s["titles"]),_titles
+    if said!=before or len(known)>100_000: known = {}; _titles = (said,known)
+    def excluded(title):
+        found = known.get(title)
+        if found is None: found = known[title] = gate.title_exclusion(title,s)
+        return found
+    return excluded
+def beyond(p,r,s,excluded):
     """The first of the owner's limits that a posting is known to be beyond, or None (JOB-13)."""
     if not s: return None
     most,drive = paid(r),r["near_min"] if p["local"] else r["commute_min"]
@@ -74,14 +85,25 @@ def beyond(p,r,s):
     if r["yoe"] is not None and r["yoe"]>s["years"]["max"]: return "limit_years"
     if r["work_mode"]!="remote" and (drive is not None and drive>s["commute"]["max"] or drive is None and r["bucket"]=="local_reject" and s["commute"]["unlisted_is_far"]): return "limit_drive"      # the second: in a town that is not on the list
     # As at a fetch: "senior" is let through only in the owner's own kinds of work, where the posting is known to ask for few years.
-    out,senior = gate.title_exclusion(p["title"],s)
+    out,senior = excluded(p["title"])
     if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
+_held = (None,None,None)      # (storage.unchanged_since, job_list.shown, facts)
+def held(c):
+    """(job_list.shown(c), facts(c)), kept in memory until a job table is written (SPEED-05). Only for a reading that changes nothing.
+    The postings are copies, which the caller may add to and sort."""
+    global _held
+    key,kept = storage.unchanged_since(c,"job_"),_held
+    if key is None or kept[0]!=key:
+        _held = kept = (None,None,None)      # let the old list go before the new one is built, so that both are not in memory
+        kept = (key,job_list.shown(c),facts(c))
+        if key is not None: _held = kept
+    return [dict(p) for p in kept[1]],kept[2]
 def sift(c,every,known,own):
     """(the postings to decide about in their order, [(posting, why it is left out)])."""
-    against,left,found = lessons(c,known),[],[]
+    against,left,found,excluded = lessons(c,known),[],[],own and title_rules(own)
     for p in every:
         if not worth(p): continue
-        if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left.append((p,why))
+        if why := beyond(p,known[p["id"]],own,excluded) or against(known[p["id"]]): left.append((p,why))
         else: found.append(p)
     found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); job_list.arrange(found,"best")      # as All jobs does: local jobs last (JOB-22)
     return found,left
@@ -154,7 +176,7 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
     with store(False) as c:
         authenticate(c,authorization,"owner")
         own_day(day,since)
-        every,known = job_list.shown(c),facts(c)
+        every,known = held(c)
         _,own,problem = job_store.saved(c); own = own or {}
         found,left = sift(c,every,known,own); left.sort(key=lambda x:(-(x[0]["rank"] or 0),x[0]["id"]))      # the best of the left out, should the list be cut
         aside = [dict(id=p["id"],title=p["title"],company=p["company"],why=why) for p,why in left[:ASIDE]]; left = dict(Counter(why for _,why in left)); worth_ = len(found); names = job_list.role_names(own)
