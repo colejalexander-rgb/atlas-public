@@ -10,6 +10,8 @@ NOW = date(2026,12,30)
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
 SMALL = "[...document.querySelectorAll('#fin button,#fin input,#fin select,#fin summary')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent||n.type)"
+# A setting's own name, or a script. Nothing on a card may show one (FIN-18).
+INTERNAL = r"\b(?:words|profile|plan)\.[a-zA-Z]|\b(?:words|profile) has\b|\w\.py\b"
 NAMELESS = "[...document.querySelectorAll('#fin input,#fin select')].filter(n=>!n.labels.length).length"
 
 def made_up(rows,end=NOW):
@@ -51,6 +53,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         page.set_viewport_size(dict(width=390,height=844)); expect(not page.evaluate(NAMELESS),f"FINVIEW-7 {name}: a field without a label")
     def again(): section(page,"Apps","Job Search"); section(page,"Apps","Finance")
     card = lambda title:fin.locator(".host",has=page.locator("h3",has_text=re.compile(f"^{title}$"))).inner_text()
+    # Every card's words, the folded ones too, without the transactions' own text.
+    seen_all = lambda:fin.evaluate("n=>[...n.querySelectorAll('.host')].flatMap(h=>{const out=[],walk=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let t;while(t=walk.nextNode())out.push(t.data);return out}).join(' ')")
     # Nothing here yet.
     section(page,"Apps","Finance"); fin.get_by_text("No finance records are in Atlas yet").wait_for(); expect("$" not in text() and tag()=="Sandbox · Sample data","FINVIEW-3 an empty page: "+text()); every("empty")
     PLANS = ("How long the cash lasts","Bills due","Budget")
@@ -58,7 +62,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Records without the private settings.
     bring(made_up(400)); again(); fin.get_by_text("Daily review",exact=True).wait_for(); fin.get_by_text("Sources",exact=True).click(); fin.get_by_text("Copied",exact=False).or_(fin.get_by_text("This is a copy of your older Finance app",exact=False)).first.wait_for()
     expect("Records up to Dec 30, 2026 · today" in text() and "does not update by itself" in text(),"FINVIEW-2 "+text()[:300]); expect("Net worth\nNot known" in text() and "$11,520.55" in text() and "Cash less cards is $10,878.37." in text(),"FINVIEW-4 what is known without settings: "+card("Net worth"))
-    expect("Not known: 31 private settings are missing" in card("Spending") and "$" not in card("Spending"),"FINVIEW-3 spending without settings: "+card("Spending")); expect("Kite Works payroll" in text(),"FINVIEW-4 the transactions"); [expect("Not known" in card(t) and "private settings are missing" in card(t) and "atlas/ledger_settings.py" in card(t) and "$" not in card(t),f"FIN-04 {t} without settings: "+card(t)) for t in PLANS]; expect(tag().endswith("except Finance"),"FINVIEW-5 the header: "+tag()); every("no-settings")
+    expect("Not known: some private settings that Atlas sorts your transactions with are missing" in card("Spending") and "$" not in card("Spending"),"FINVIEW-3 spending without settings: "+card("Spending")); expect("Kite Works payroll" in text(),"FINVIEW-4 the transactions"); [expect("Not known" in card(t) and "private settings that Atlas sorts your transactions with are missing" in card(t) and "$" not in card(t),f"FIN-04 {t} without settings: "+card(t)) for t in PLANS]; expect(tag().endswith("except Finance"),"FINVIEW-5 the header: "+tag()); expect(not re.search(INTERNAL,seen_all()),"ASK-4 without settings: "+str(re.findall(INTERNAL,seen_all()))); every("no-settings")
     # With them, and the figures by hand: 3,120.55 + 8,400.00 - 642.18 - 1,800.00.
     code,said = run(ledger_settings,OWNER,"--url",url); expect(code==0 and re.search(r"Stored \d+ settings and read them back",said) and not any(w in said for w in ("feldspar","beryl")),"FINVIEW-4 the settings: "+said)
     again(); fin.get_by_text("$9,078.37").first.wait_for(); seen = text(); expect("Bicycle loan" in seen and "$1,800.00" in seen and "Everyday" in card("Accounts and cards") and "6 days old" in card("Accounts and cards"),"FINVIEW-1 the accounts: "+card("Accounts and cards"))
@@ -114,7 +118,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     bare = made_up(400); del bare["analysis-settings"]["runway"]; bare["budget-settings"] = {}; bring(bare,"--replace"); again(); comes(lambda:"No commitments are entered." in text(),True)
     expect("under Monthly income and commitments" in card("How long the cash lasts") and "Not known: No monthly limit is set." in card("Budget") and "set it with Set the limits" in card("Budget") and "$1,234.56" in card("Bills due"),"FIN-04 nothing entered: "+card("How long the cash lasts")+card("Budget")); every("nothing-entered")
     short = json.loads(OWNER.read_text(encoding="utf8")); del short["plan"]["unlistedCards"]; one = Path(d)/"short.json"; one.write_text(json.dumps(short)); code,said = run(ledger_settings,one,"--url",url); expect(code==0,"the command: "+said)
-    bring(made_up(400),"--replace"); again(); comes(lambda:"private setting is missing" in text(),True); expect("Not known: 1 private setting is missing" in card("How long the cash lasts") and "this month" in card("Budget"),"FIN-04 a missing setting: "+card("How long the cash lasts")); run(ledger_settings,OWNER,"--url",url)
+    bring(made_up(400),"--replace"); again(); comes(lambda:"private setting is missing" in text(),True); expect("Atlas needs your answer to a question on this card" in card("How long the cash lasts") and "Do any of your cards leave purchases out" in card("How long the cash lasts") and "Is any of these not a bill?" not in card("How long the cash lasts") and "this month" in card("Budget"),"FIN-04 a missing setting: "+card("How long the cash lasts")); expect(not re.search(INTERNAL,seen_all()),"ASK-4 one missing: "+str(re.findall(INTERNAL,seen_all()))); run(ledger_settings,OWNER,"--url",url)
+    everything = json.loads(OWNER.read_text(encoding="utf8"))
+    for part,key in [(part,key) for part,held in everything.items() for key in held]:
+        less = json.loads(json.dumps(everything)); del less[part][key]; one.write_text(json.dumps(less)); code,said = run(ledger_settings,one,"--url",url); expect(code==0,f"the command without {part}.{key}: "+said)
+        again(); comes(lambda:"Daily review" in text() and "Working out" not in text(),True); found = re.findall(INTERNAL,seen_all()); expect(not found,f"ASK-4 without {part}.{key}: {found}")
+    run(ledger_settings,OWNER,"--url",url)
     # A card paid too much, and names that turn the reading direction.
     odd = made_up(20); odd["finance-data"]["accounts"]["c"].update(ledger="642.18",name="Blue\u202ecard"); odd["finance-data"]["transactions"]["t00001"]["counterparty"] = "Turned\u202eshop"; bring(odd,"--replace"); again(); fin.get_by_text("paid too much",exact=False).first.wait_for(state="attached")
     for title in ("Net worth","Accounts and cards"): expect("is a credit, but it is counted as owed" in fin.locator(".host",has=page.locator("h3",has_text=re.compile(f"^{title}$"))).evaluate("n=>n.textContent"),"FINVIEW-3 a card with a credit: "+title)
@@ -123,7 +132,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Settings figures.js refuses. The command stops them, so they are sent past it.
     bad = json.loads(OWNER.read_text(encoding="utf8")); bad["words"]["neeeds"] = ["made up"]; wrong = Path(d)/"bad.json"; wrong.write_text(json.dumps(bad)); code,said = run(ledger_settings,wrong,"--url",url); expect(code==1 and "neeeds" in said,"the command takes a bad file: "+said)
     ask = urllib.request.Request(url+"/v1/ledger/settings",json.dumps(dict(request_id="bad",settings=json.dumps(bad))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}); urllib.request.urlopen(ask,timeout=10).close()
-    again(); fin.get_by_text("Your private settings are not used",exact=False).wait_for(); expect("neeeds" in text() and "$11,520.55" in text(),"FINVIEW-4 a refused setting: "+text()[:400])
+    again(); fin.get_by_text("Your private settings are not used",exact=False).wait_for(); expect("neeeds" not in text() and "$11,520.55" in text() and not re.search(INTERNAL,seen_all()),"FINVIEW-4 a refused setting: "+text()[:400])
+    section(page,"Today"); comes(lambda:"Reading" not in page.locator("#ws-content").inner_text(),True); page.wait_for_timeout(500); seen = page.locator("#ws-content").inner_text(); expect(not re.search(INTERNAL,seen),"ASK-4 Today with refused settings: "+seen[:900]); section(page,"Apps","Finance")
     # A mistake in the part for bills and runway takes nothing off the page.
     half = {**json.loads(OWNER.read_text(encoding="utf8")),"plan":{"neverBil":["made up"],"unlistedCards":["card"]}}
     ask = urllib.request.Request(url+"/v1/ledger/settings",json.dumps(dict(request_id="half",settings=json.dumps(half))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}); urllib.request.urlopen(ask,timeout=10).close()

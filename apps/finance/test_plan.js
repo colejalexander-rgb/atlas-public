@@ -132,7 +132,7 @@ test("PLAN-2 the two lists are the owner's, and nothing else decides", () => {
 test("PLAN-2 the owner's own words make a single charge look like a bill", () => {
   const word = OWNER.plan.billWords[0], records = set({ rows: [row("k", "40.00", `Kite ${word} 12`)] }), names = (billWords) => work(records, { ...OWNER, plan: { ...OWNER.plan, billWords } }).bills;
   assert.deepEqual([names([word]).value.suggestions.map((entry) => entry.key), names([]).value.suggestions, names([word]).complete, names([]).complete], [[`kite ${word}`], [], true, true]);
-  assert.match(names(undefined).doubts.join(), /Some suggestions may be missing\. plan\.billWords was not supplied/);
+  assert.match(names(undefined).doubts.join(), /Some suggestions may be missing\. Atlas has no list of your own words that mark a bill/);
   assert.equal(names(undefined).value.monthlyTotal, names([word]).value.monthlyTotal);
 });
 test("PLAN-3 a mistake in plan costs only the figures that need it", () => {

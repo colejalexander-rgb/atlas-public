@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. The arithmetic is the older finance app's own, so the answers are equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. The missed payments are listed by figures.js in its attention list, so the page only counts them beside it.
+plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. Its arithmetic is the older finance app's, equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. figures.js lists the missed payments, so the page only counts them.
 
 `plan(records, owner, { now })` takes the same three things as `figures` and gives four figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 
@@ -23,7 +23,7 @@ Two names are one merchant if they are equal, or one only adds words to the othe
 
 ## Three more private settings
 
-They stand under `plan` in the private file of FIGURES.md, with the same rules for words. Settings without them stay valid. Without the first two only the runway is Not known, and without the third the bills carry a doubt. A mistake in this part costs the same and nothing else. ledger_settings.py refuses a file with a mistake in it.
+They stand under `plan` in the private file of FIGURES.md, with the same rules for words. Settings without them stay valid. Without the first two only the runway is Not known, and without the third the bills carry a doubt. A mistake in this part costs the same and nothing else. ledger_settings.py refuses a file with a mistake in it. The page asks for the first two when missing (FIN-18).
 
 | Setting | Holds |
 |---|---|

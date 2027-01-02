@@ -340,7 +340,7 @@
     if (value) {
       const start = [first, shiftIsoDate(today, -SHORT_RECORDS)].sort()[1];
       if (first > shiftIsoDate(today, -SHORT_RECORDS)) doubts.push(issue("short_records", `The records start on ${first}, so a charge that comes once a year cannot be recognised yet.`));
-      if (!lists.neverBills) doubts.push(issue("missing_settings", "plan.neverBills was not supplied, so something that is not a bill may be listed."));
+      if (!lists.neverBills) doubts.push(issue("missing_settings", "Which repeating charges are not bills is not known, so something that is not a bill may be listed."));
       if (!lists.unlistedCards) doubts.push(issue("missing_settings", "Which cards leave purchases out of their feed is not known."));
       else for (const account of accounts) if (account.subtype === "credit_card" && !account.closed && lists.unlistedCards.test(normalizeText(account.institution))) doubts.push(issue("card_gap", `${account.name || "A card"} can leave purchases out, so a subscription paid with it may be missing.`));
       doubts.push(...spendingDoubts(transactions, accounts, { start, end: today }));
