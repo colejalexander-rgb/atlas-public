@@ -76,7 +76,8 @@
     { key: "ignore", label: "Ignored", test: (c) => c === "ignore" }
   ];
 
-  const moneyText = (value) => roundCents(value).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const DOLLARS = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });   // made once, which toLocaleString is not
+  const moneyText = (value) => DOLLARS.format(roundCents(value));
 
   function toNumber(value) {
     if (typeof value === "number") return Number.isFinite(value) ? value : 0;
@@ -1267,13 +1268,14 @@
   const QUIET_ACCOUNT_DAYS = 95;     // interest every quarter
   // The attention list is not finished without them. The page shows the bills, budget and runway of plan.js in cards of their own, but the list does not check them.
   const NOT_CHECKED = ["work trips and repayments", "the ledger by month", "late bills, budget and runway"];
-  // Asked several times for every row, so without a Date. Every day that a calendar has, and no other.
-  const isRealDay = (value) => {
-    if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value) || value.length !== 10) return false;
+  // Asked several times for every row, so without a Date, and remembered. Every day that a calendar has, and no other.
+  const realDay = remembered((value) => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(value) || value.length !== 10) return false;
     const year = Number(value.slice(0, 4)), month = Number(value.slice(5, 7)), day = Number(value.slice(8));
     const days = month === 2 ? (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
     return month >= 1 && month <= 12 && day >= 1 && day <= days;
-  };
+  });
+  const isRealDay = (value) => typeof value === "string" && realDay(value);
   const isAmount = (value) => value !== null && value !== undefined && String(value).trim() !== "" &&
     Number.isFinite(Number(String(value).replace(/[$,\s]/g, "")));
   const issue = (kind, text, severity = 2) => ({ severity, kind, text, action: "accounts" });
@@ -1489,7 +1491,9 @@
     const rolling = unknownSpending.length ? null : older.analyzeTransactions(transactions, settings, now, estimates, expected);
     // Last month, by the same rules. The age of a balance says nothing about it, but an update before its end does.
     const lastEnd = new Date(now.getFullYear(), now.getMonth(), 0, 12), last = monthRange(lastEnd);
-    const previous = unknownSpending.length ? null : older.buildSpendingCheck(transactions, settings, { now: lastEnd, accounts, spendingAdjustments: estimates, expectedReimbursements: expected, loans });
+    // Worked out when first asked for: the top cards need none of last month, the travel rule or the list, which each go through many rows (SPEED-05).
+    const once = (work) => { let made; return () => made === undefined ? (made = work()) : made; };
+    const previous = once(() => unknownSpending.length ? null : older.buildSpendingCheck(transactions, settings, { now: lastEnd, accounts, spendingAdjustments: estimates, expectedReimbursements: expected, loans }));
     const synced = new Date(data.lastSync || NaN), syncDay = Number.isFinite(synced.getTime()) ? localIsoDate(synced) : "";
     const early = connected && syncDay <= last.end ? [issue("early_sync", "The last update was before this month was over.")] : [];
     const lasting = old.filter((entry) => ["provider_error", "unsupported_accounts", "bad_sync"].includes(entry.kind));
@@ -1504,11 +1508,17 @@
     });
 
     const missing = lacks.length ? [issue("missing_settings", "Atlas lacks some private settings, so some figures are not known.", 1)] : [];
+    const travel = once(() => lacks.length ? null : { on: settings.profile.autoWorkTravel, ...travelRows(transactions.filter((row) => row.status === "posted" && row.date <= today), older, settings) });
+    const lastMonth = once(() => figure(() => {
+      const { result, issues, ...rest } = previous();
+      return { ...rest, categories: result.categories };
+    }, unknownSpending, [...lasting, ...early, ...tooMany, ...accountGaps.filter((entry) => entry.kind === "monthly_card"), ...guessed(last), ...spendingDoubts(transactions, accounts, last, today), ...review(previous())]));
+    const rows = once(listed);
     return {
       today,
       missing: lacks,
       // The rule that takes every hotel and flight for work travel: whether it is on, and what it is about. Null is not known.
-      travel: lacks.length ? null : { on: settings.profile.autoWorkTravel, ...travelRows(transactions.filter((row) => row.status === "posted" && row.date <= today), older, settings) },
+      get travel() { return travel(); },
       refused: Object.values(plan.refused),
       labels: Object.fromEntries(settings.expenseCategories.map((category) => [category.id, category.label])),
       accounts: figure(() => ({ cash: totals.displayed.cash, cardDebt: totals.displayed.cardDebt, position: totals.displayed.position,
@@ -1529,11 +1539,8 @@
         const { result, issues, ...rest } = month;
         return { ...rest, categories: result.categories };
       }, unknownSpending, monthDoubts),
-      lastMonth: figure(() => {
-        const { result, issues, ...rest } = previous;
-        return { ...rest, categories: result.categories };
-      }, unknownSpending, [...lasting, ...early, ...tooMany, ...accountGaps.filter((entry) => entry.kind === "monthly_card"), ...guessed(last), ...spendingDoubts(transactions, accounts, last, today), ...review(previous)]),
-      transactions: listed(),
+      get lastMonth() { return lastMonth(); },
+      get transactions() { return rows(); },
       attention: {
         items: collectAttentionItems(totals.issues.filter((entry) => entry.kind === "calculation"), missed, sync, month?.issues.filter((entry) => entry.kind !== "calculation" && entry.kind !== "uncategorized") || [],
           totals.issues.filter((entry) => entry.kind !== "calculation"), missing, failed, accountGaps.filter((entry) => entry.kind !== "monthly_card"), loanGaps, noLoanBalance.map((text) => issue("unread_loan", text)), retirementGaps),

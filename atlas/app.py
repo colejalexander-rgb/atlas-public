@@ -3,7 +3,7 @@ import asyncio, importlib, sqlite3
 from settings import setting
 from storage import db, use_tables
 import page_parts, sections
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request as Call, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 
@@ -143,6 +143,8 @@ app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # befo
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
+    # The page alone may be kept by the browser, which asks each time whether it changed (SPEED-05). It holds no records.
+    if request.method=="GET" and request.url.path=="/" and "etag" in response.headers: response.headers["Cache-Control"]="no-cache"
     if 200<=response.status_code<300:
         # A page that nobody has touched for a minute says so when it only reads (LIVE-01). A write always counts.
         watching=request.method=="GET" and request.headers.get("x-atlas-watching")=="1"
@@ -212,9 +214,16 @@ for old,new in (("<html lang=en>","<html lang=en data-bare>"),("<span class=tag>
     (" No real devices are connected, and agents run on a pretend AI.</p>","</p>"),('<label for="token">Sandbox credential<','<label for="token">Credential<')):
     BARE = BARE.replace(old,new,1)
 
+# Made from the page's own bytes, so that any change in it, forth or back, is a new tag.
+TAGS = {page:f'"{hashlib.sha256(page.encode()).hexdigest()[:32]}"' for page in (PAGE,BARE)}
+
 @app.get("/")
-def home():
-    return HTMLResponse(PAGE if sections.practice() else BARE)
+def home(request:Call):
+    page = PAGE if sections.practice() else BARE
+    tag = TAGS[page]
+    if tag in (t.strip().removeprefix("W/") for t in request.headers.get("if-none-match","").split(",")):
+        return Response(status_code=304,headers={"ETag":tag})
+    return HTMLResponse(page,headers={"ETag":tag})
 
 @app.get("/state")
 def state():

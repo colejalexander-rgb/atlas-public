@@ -47,10 +47,10 @@ def server(folder,token=TOKEN,settings=None):
     finally: p.terminate(); p.wait(timeout=10)
 
 @contextmanager
-def browser(safari=False):
-    """Chromium, or WebKit, which is the engine of Safari. WEBKIT_PATH names another copy than Playwright's own."""
+def browser(safari=False,whole=False):
+    """whole keeps a left page frozen to come back to, as a real browser does and Playwright turns off. Chromium, or WebKit, which is the engine of Safari. WEBKIT_PATH names another copy than Playwright's own."""
     with sync_playwright() as pw:
-        b = pw.webkit.launch(executable_path=os.getenv("WEBKIT_PATH")) if safari else pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"])
+        b = pw.webkit.launch(executable_path=os.getenv("WEBKIT_PATH")) if safari else pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"],ignore_default_args=["--disable-back-forward-cache"] if whole else None)
         try: yield b
         finally: b.close()
 
