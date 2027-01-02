@@ -17,7 +17,6 @@ SPECS = {
     'docs/ai/SPEC.md#job-01-v1': ('ebaecbf3a576', 'JOB-01 v1', {'JOB-01a','JOB-01b','JOB-01c'}),
     'docs/ai/specs/JOB-02.md': ('ebaecbf3a576', 'JOB-02 v1', {'JOB-1','JOB-2','JOB-3','JOB-4','JOB-5'}),
     'docs/ai/specs/GIG-01.md': ('ebaecbf3a576', 'GIG-01 v1', {'GIG-1','GIG-2','GIG-3'}),
-    'docs/ai/specs/BURBLE-06.md': ('78be5e73ac17', 'BURBLE-06 v1', {'LOADS-1','LOADS-2','LOADS-3','LOADS-4','LOADS-5','LOADS-6','LOADS-7'}),
     'docs/ai/specs/NET-02.md': ('8e5d468a4785', 'NET-02 v2', {'NEXT-1','NEXT-2','NEXT-3','NEXT-4','NEXT-5','NEXT-6','NEXT-7'}),
     'docs/ai/specs/SERV-03.md': ('ebaecbf3a576', 'SERV-03 v1', {'SREAD-1','SREAD-2','SREAD-3','SREAD-4'}),
     'docs/ai/specs/SERV-04.md': ('ebaecbf3a576', 'SERV-04 v2', {'USE-1','USE-2','USE-3'}),

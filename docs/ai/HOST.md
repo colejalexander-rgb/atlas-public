@@ -106,7 +106,7 @@ The switch is `ATLAS_CHAT`. Check first in ChatGPT's Settings, Usage that credit
 
 The switch is `ATLAS_BURBLE_WEATHER`. While someone looks, Atlas asks Open-Meteo and aviationweather.gov. Both see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. **Get the directory** asks www.fourway.org when pressed. The rules are in [burble.md](apps/burble.md).
 
-Load boards inside Atlas have a switch on the page ([rules](apps/burble.md#load-boards)).
+Load boards inside Atlas have a switch on the page, now on ([rules](apps/burble.md#load-boards)).
 
 ### New job postings
 
@@ -236,7 +236,7 @@ Three programs, set up by [SETUP.md step 13](setup/SETUP.md#13-show-the-servers-
 |---|---|---|
 | linux/reporter.py, each minute | Processor, memory, disk, temperature, uptime, Docker, Tailscale and the dates of the copies | A user without rights |
 | linux/drive_reader.py, every five minutes | The drive's own health figures, through a file the reporter reads | The administrator, reads only |
-| linux/network_reader.py, each second. Off until its memory fix is tried there | What the network cards received and sent | A user without rights |
+| linux/network_reader.py, each second | What the network cards received and sent | A user without rights |
 
 The server is called linux-host there. No file name, serial number or error text is sent. Without `--live` a reading is marked as sample data.
 

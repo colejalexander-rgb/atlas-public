@@ -83,7 +83,7 @@ Renew them after Atlas itself. When you go back to an older Atlas, put them back
 
 ## Network activity
 
-**It is off on the server.** A memory leak in linux/reporter.py is fixed, so put the new files in place, as below, before switching it on, and watch its memory for a while. Atlas's container cannot see the computer's network, so this small program keeps running beside it. It uses the reporter's sign-in and file, so do [the reporter](SETUP.md#13-show-the-servers-status-in-atlas) first. `python3 linux/network_reader.py --print` sends nothing and must name your network cards. Install it:
+Atlas's container cannot see the computer's network, so this small program keeps running beside it. It uses the reporter's sign-in and file, so do [the reporter](SETUP.md#13-show-the-servers-status-in-atlas) first. `python3 linux/network_reader.py --print` sends nothing and must name your network cards. Install it:
 
     sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
     sudo install -D -m 644 linux/network_reader.py /usr/local/lib/atlas/network_reader.py
