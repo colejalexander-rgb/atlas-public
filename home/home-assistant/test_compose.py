@@ -54,7 +54,7 @@ class Syntax(unittest.TestCase):
         self.assertEqual(got["volumes"]["state"]["name"],"atlas-rehearsal_state")
         self.assertFalse(got["volumes"]["state"].get("external"))
         self.assertEqual((s["environment"]["ATLAS_LIVE_STATUS"],s["read_only"],s["cap_drop"],s["security_opt"]),("",True,["ALL"],["no-new-privileges:true"]))
-        self.assertEqual((s["cpus"],int(s["mem_limit"]),int(s["memswap_limit"])),(0.5,384*1024**2,384*1024**2))
+        self.assertEqual((s["cpus"],int(s["mem_limit"]),int(s["memswap_limit"])),(1,384*1024**2,384*1024**2))
         for k in ("privileged","network_mode","devices","cap_add","pid"): self.assertFalse(s.get(k),k)
         self.assertNotIn("docker.sock",json.dumps(got))
 
