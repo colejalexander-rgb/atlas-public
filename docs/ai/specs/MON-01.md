@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: installed. Waits for the owner's look at the page.*
+*State: installed. Waits for the network program's install and the owner's look at the page.*
 
 ## MON-01 v1
 
@@ -48,3 +48,25 @@
 **Not yet checked.** Nothing has run on the server, so its drives have not been read from inside the container.
 
 **Rollback target.** Revert the implementation commits. No data or table is added.
+
+## MON-01 v4
+
+2 January 2027. Requested by the owner: live network traffic (issue 210, the rest of part three; batch C3 of issue 216, which the owner approved with this program in it). Follows v3, whose requirements stay.
+
+**Outcome.** Status shows what the computer downloads and uploads, within two seconds.
+
+**Design.** Atlas's container sees only its own network, so a small program runs on the computer. Once a second it reads the byte counts of the network cards and sends them to Atlas, which holds them in memory. It has no administrator rights and no new sign-in: it uses the reporter's, which can only report. Only real cards count, so a bridge, a container's link or Tailscale's own is not counted a second time. No package is added: the program is Python's own library and the reporter that is already there.
+
+**Reuse.** The report sign-in, the way `linux/reporter.py` sends, and the live stream, held hour and charts of v3. A monitoring program was set aside for the reason in v1.
+
+**Affected files.** New: linux/network_reader.py and its test. Changed: atlas/live.py, the Status page parts, their tests, SETUP.md and the guides.
+
+**Exclusions.** No change to stored data: network figures are not in the graphs of 12 hours and more. Nothing is blocked, controlled or opened to another computer. Which program or device used the traffic is not read.
+
+1. MON-11. A report sign-in, or the owner's, can send the counts. Any other sign-in, a wrong one and a computer whose start differs from Atlas's by more than 30 seconds are refused. Speeds come from two readings of the same cards. A count that started over, or a pause of more than three seconds, gives unknown. Nothing is written, and the sending does not hold back an update. Test: atlas/test_live.py.
+2. MON-12. The program sends real cards only and needs no administrator. While Atlas is away or refuses, it waits and goes on, and says so once. Test: linux/test_network_reader.py.
+3. MON-13. Status shows download and upload with the live figures and in the views of 10 minutes and 1 hour. Without figures they are unknown, never zero, and Status says the network program is not installed or not running. Test: atlas/smoke_live.py and atlas/smoke_monitor.py.
+
+**Rollback target.** Turn the program off (`sudo systemctl disable --now atlas-network-reader.service`) and revert the implementation commits. No data or table is added.
+
+**What is not proven.** Nothing has run on the server, no real network card has been read and the service has not been started by systemd there.

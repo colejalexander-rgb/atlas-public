@@ -410,7 +410,7 @@ It shows as sample data. To mark it real, in `atlas`:
     sudo systemctl daemon-reload
     sudo systemctl enable --now atlas-drive-reader.timer
 
-After either program changes, run its `install` line again.
+After a change, repeat its `install` line. Then add [network activity](SERVER.md#network-activity).
 
 ## If something goes wrong
 

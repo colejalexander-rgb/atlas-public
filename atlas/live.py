@@ -3,7 +3,8 @@ tables were written, so that the page reads that part again. It only reads. The 
 memory for the short graphs, MON-01 v3, and starts over with Atlas. Nothing of it is stored.
 
 Inside its container Atlas still sees the computer's processor, memory and uptime, its temperature sensors and what its
-drives have read and written, so no program on the computer is needed for these."""
+drives have read and written, so no program on the computer is needed for these. It does not see the computer's network, so
+linux/network_reader.py runs there and sends what the network cards have counted, MON-01 v4. That is held in memory too."""
 import asyncio, json, logging, signal, sqlite3, threading, time
 from collections import deque
 from datetime import datetime, timezone
@@ -11,8 +12,9 @@ from pathlib import Path
 from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
+from pydantic import Field
 import core, storage
-from core import authenticate, fail, store
+from core import Strict, authenticate, fail, store
 
 router = APIRouter(prefix="/v1/live")
 TICK = .25          # seconds between two messages
@@ -26,12 +28,16 @@ ROOT = Path("/")
 _ticks = deque(maxlen=16)      # (when, all, idle)
 _disks = deque(maxlen=16)      # (when, what each whole drive has read and written)
 _last = None                   # the newest reading, shared by every stream
+_net = None                    # the newest the network program sent: (when it came, the computer's uptime then, the cards)
+_speed = None                  # and what follows from it and the one before: (when, received and sent, in bytes a second)
+SAME_BOOT = 30                 # seconds two accounts of the last start may differ by and still be the same computer
 EVERY = 5                      # seconds between two readings that are held for the short graphs
 # A short range's name, the seconds in one point of its graphs and how many points it has.
 RANGES = {"10m":(EVERY,120),"1h":(10,360)}
-FIGURES = ("cpu","memory","temp","read","write")
+FIGURES = ("cpu","memory","temp","read","write","received","sent")
 _held = deque(maxlen=3600//EVERY)      # (when, the figures)
 _open = _others = 0
+_sending = threading.Lock()
 _stopping = _watched = False
 
 def watch_for_stop():
@@ -84,6 +90,34 @@ def drives(now):
     if new is None: return None,None
     _disks.append((now,new))
     return speeds(old[1],new,now-old[0]) if old else (None,None)
+Count = Annotated[int,Field(ge=0,lt=2**64)]
+Card = Annotated[str,Field(min_length=1,max_length=32,pattern=r'^[A-Za-z0-9_.:@-]+$')]
+class Network(Strict):
+    """What the computer's network cards have received and sent since it started, and how long ago that was."""
+    uptime_s:float = Field(ge=0,le=10**10)
+    cards:dict[Card,tuple[Count,Count]] = Field(max_length=16)
+
+def network(now):
+    """What the computer receives and sends, in bytes a second. Unknown once the program has been quiet for a while."""
+    said = _speed
+    return said[1] if said and now-said[0]<=STALE else (None,None)
+@router.post("/network")
+def counted(req:Network,authorization:str|None=Header(None)):
+    """Taken from the computer Atlas runs on only, told by when it started. Nothing is written, so it holds during a stop too
+    and no open page is told."""
+    global _net,_speed
+    with store(False) as c: authenticate(c,authorization,"report")
+    mine = booted()
+    if mine is None or abs(core.now()-req.uptime_s-mine)>SAME_BOOT: fail(409,"This is not the computer Atlas runs on")
+    now = time.monotonic()
+    with _sending:
+        old = _net if _net and now-_net[0]<=STALE else None
+        seconds = req.uptime_s-old[1] if old else 0
+        if old and seconds<=0: return {}       # sent again, or overtaken by a newer one
+        if old and seconds<=STALE: _speed = now,speeds(old[2],req.cards,seconds)
+        _net = now,req.uptime_s,req.cards
+    return {}
+
 def ticks():
     n = [int(x) for x in (ROOT/"proc/stat").read_text().splitlines()[0].split()[1:9]]
     return sum(n),n[3]+n[4]
@@ -95,12 +129,16 @@ def hold(before):
     """Keep one reading for the short graphs: the processor and the drives as their average since the one before,
     which is what this gives back for the next. A pause in between, as after sleep, is not averaged over."""
     now = time.monotonic()
-    here = now,attempt(ticks),attempt(counters)
+    seen = _net if _net and now-_net[0]<=STALE else None
+    here = now,attempt(ticks),attempt(counters),seen
     old = before if before and now-before[0]<2*EVERY else None
     if old:
         read,write = speeds(old[2],here[2],now-old[0]) if old[2] and here[2] else (None,None)
         processor = share(old[1],*here[1]) if here[1] else None
-        _held.append((core.now(),(processor,attempt(memory),attempt(temperature),read,write)))
+        # Between the program's own two readings, by its own clock, so that a late arrival does not change the speed.
+        was = old[3]
+        received,sent = speeds(was[2],seen[2],seen[1]-was[1]) if was and seen and seen[1]-was[1]<2*EVERY else (None,None)
+        _held.append((core.now(),(processor,attempt(memory),attempt(temperature),read,write,received,sent)))
     return here
 async def forever():
     before = None
@@ -139,7 +177,8 @@ def sample():
     now = time.monotonic()
     if _last is None or now-_last[0]>=TICK*.8:
         read,write = drives(now)
-        _last = now,dict(cpu=attempt(lambda:cpu(now)),memory=attempt(memory),temp=attempt(temperature),read=read,write=write)
+        received,sent = network(now)
+        _last = now,dict(cpu=attempt(lambda:cpu(now)),memory=attempt(memory),temp=attempt(temperature),read=read,write=write,received=received,sent=sent)
     return _last[1]
 
 def who(authorization):

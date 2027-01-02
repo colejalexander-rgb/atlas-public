@@ -26,7 +26,7 @@
 | 1 | Status moves four times a second. Status, Today, Development and Agents follow a change within seconds |
 | 2 | Job Search, Finance, Burble, Food, Income experiments and Chat each reload on their own tables, and their own timers go |
 | 3 | The overview is split into parts, so a change reads one part and not all |
-| 4 | Network, drive activity and each program's load, from a program on the computer that keeps running, if the owner wants them |
+| 4 | Network, drive activity and each program's load, from a program on the computer that keeps running, if the owner wants them. Network is [MON-01 v4](MON-01.md#mon-01-v4) |
 | 5 | The database in WAL mode, so that a long write never makes a page wait. Its own change, with the backups checked |
 
 **What stays as slow as its source.** The bank, job sites, weather services, Burble's boards and the drive's health. Atlas asks none of them more often for this. Live means the page shows their news the moment Atlas has it.
