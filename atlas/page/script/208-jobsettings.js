@@ -1,5 +1,3 @@
-// The settings of Job Search in one place (JOB-23): everything about it that the owner can change on a page.
-// Each part keeps its own fields and checks. This file only says which part shows.
 // The settings of Job Search (JOB-23): everything about it that the owner can change on a page, in three groups (issue 219).
 // A group shows what each part holds now, and a part's fields only once it is opened. Each part keeps its own fields and checks.
 const setting={}
@@ -29,7 +27,7 @@ const SETSUMS={
  searches:()=>{const d=seekin.data;if(!d)return null;if(d.problem)return flat(d.problem)+'.';const t=[...new Set([...d.searches,...d.words].map(s=>flat(s.term)))];return many(d.searches.length,'search','searches')+' on LinkedIn and Indeed, '+many(d.words.length,'set of words','sets of words')+' at Himalayas'+(t.length?': '+firstFew(t):'')},
  employers:()=>{const d=seekin.data;if(!d)return null;if(d.problem)return flat(d.problem)+'.';const bad=d.employers.filter(placeBad).length,paused=d.employers.filter(e=>!e.on).length;return many(d.employers.length,'employer')+(bad?' · '+bad+' not read':'')+(paused?' · '+paused+' paused':'')},
  fetching:()=>jobFetched()?.textContent||null,
- answers:()=>{const f=applying.form;if(!f?.first)return null;const a=JSON.parse(f.first).answers;return a.filter(x=>x.answer.trim()).length+' of '+many(a.length,'question')+' answered'},
+ answers:()=>{const f=applying.form;if(!f)return null;const a=JSON.parse(f.first||f.read()).answers;return a.filter(x=>x.answer.trim()).length+' of '+many(a.length,'question')+' answered'},
  drafting:()=>{const s=drafts.sets;if(!s)return null;return (s.agreed_epoch?'You said yes to what is sent':'Off until your yes')+' · '+s.per_day+' a day, '+s.per_week+' a week'}}
 function setSum(k){
  const t=SETSUMS[k](),box=SETPARTS[k][3]()
@@ -60,7 +58,7 @@ function settingBox(){
  for(const [k,c] of q.cards){
   const open=k===part,words=open?'Close':k==='fetching'?'Open':'Change'
   if(c.b.textContent!==words)c.b.textContent=words
-  c.b.ariaLabel=words+': '+SETPARTS[k][0];c.b.ariaExpanded=String(open);c.card.classList.toggle('open',open);c.head.tabIndex=open?-1:undefined;c.head.className=open?'jobtitle':'';c.head.key=open?'title':''
+  c.b.ariaLabel=words+': '+SETPARTS[k][0];c.b.ariaExpanded=String(open);c.card.classList.toggle('open',open);if(open)c.head.tabIndex=-1;else c.head.removeAttribute?.('tabindex');c.head.className=open?'jobtitle':'';c.head.key=open?'title':''
   if(open){const show=SETPARTS[k][1]();if(c.body.firstChild!==show)c.body.replaceChildren(show)}else if(c.body.firstChild)c.body.replaceChildren()
  }
  // The heading that the keyboard is taken to: of the open part, or else of the group.
@@ -75,8 +73,12 @@ function settingBox(){
 }
 function answerBox(){if(!setting.answers){setting.answers=el('div','');setting.answers.className='jobapply';setting.answers.append(el('p','Reading your answers…'))}return setting.answers}
 // The same form as on the page for applying, with what was typed there. An answer never takes the place of what was typed while Atlas was asked.
-// One read at a time: a group that comes into sight and a press that opens this part ask for the same answers.
-const loadAnswers=()=>setting.reading||=readAnswers().finally(()=>{setting.reading=null})
+// A group that comes into sight and a press that opens this part share one read. A save or a press to try again asks
+// anew (again), so that an answer from before it is dropped and cannot bring back what was there.
+function loadAnswers(again){
+ if(again||!setting.reading){const read=readAnswers().finally(()=>{if(setting.reading===read)setting.reading=null});setting.reading=read}
+ return setting.reading
+}
 async function readAnswers(){
  let held=answerBox().contains(document.activeElement)
  const current=session,mine=setting.asked=(setting.asked||0)+1,f=applying.form,box=answerBox(),show=()=>{const n=applying.form;if(box.firstChild!==n.box||box.children.length>1)box.replaceChildren(n.box);setSums()},typed=()=>{const n=applying.form;return n&&(applying.busy||!n.first||n.read()!==n.first)}
@@ -86,9 +88,9 @@ async function readAnswers(){
  // On another page the form belongs to that page. This part reads again once it is opened.
  if(current!==session||mine!==setting.asked||jobs.view!=='settings')return
  if(typed()){show();return}
- if(!d){box.replaceChildren(el('p','Your answers could not be read. '+lost),jobRowOf(jobButton('Try again',()=>{setting.reading=null;loadAnswers()},'answers again')));setSums();return}
+ if(!d){box.replaceChildren(el('p','Your answers could not be read. '+lost),jobRowOf(jobButton('Try again',()=>loadAnswers(true),'answers again')));setSums();return}
  if(applying.form?.revision!==d.revision){applyForm(d);applying.form.first=applying.form.read()}
  held||=box.contains(document.activeElement);show();if(held&&document.activeElement===document.body)jobFocus()
 }
-async function openAnswers(){await loadAnswers();jobFocus()}
+async function openAnswers(){await loadAnswers(true);jobFocus()}
 function forgetSettings(){const asked=(setting.asked||0)+1;setting.box?.replaceChildren();setting.answers?.replaceChildren();for(const k in setting)delete setting[k];setting.asked=asked;jobs.part=''}

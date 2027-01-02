@@ -33,7 +33,7 @@ async function moreJobs(){
 }
 const jobEnd=lost=>{const d=jobs.data;if(d)jobs.end?.tell(d.picks.length,d.waiting,jobs.more,lost)}
 // What the page is drawn from.
-const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,!!hunt.saved,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.aside,jobs.asideTop,jobs.only,jobNarrow(),seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
+const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,!!hunt.saved,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.aside,jobs.asideTop,jobs.only,jobNarrow(),globalThis.matchMedia?.('(min-width:900px)').matches,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
 // The job after this one in the list that was not put off. When it is not read yet, jobs.at keeps what was there, and the next reading shows the first that was not, unless the owner opened another meanwhile.
 function jobAfter(id){
  const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id),on=p=>!jobs.later.includes(p.id),next=l.slice(i+1).find(on);jobs.at=null
@@ -98,11 +98,13 @@ function drawJobs(fresh){
 }
 // back is the posting that was open, when this is the way back from it.
 function turnJobs(view,back){
+ // A press in the switch keeps the keyboard there.
+ const from=jobDay.contains?.(document.activeElement)&&String(document.activeElement.key).startsWith('list ')&&document.activeElement.key
  look.want='';if(!back){jobs.from='';jobs.told={}}
  if(jobs.view==='all'&&!hunt.saved)hunt.listY=scrollY
  if(hunt.open)closeQuietly()
  jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs();else loadLooks()
- const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:true})
+ const b=[...jobDay.querySelectorAll?.('.jobviews button,.jobswitch button')||[]].find(b=>b.key===(from||'view '+jobTab(view))),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:true})
  if(row)jobSpot(row,back)
 }
 // The place in the list that a job was opened from. Coming back from that job leads there, and from another one to its own row.
@@ -222,7 +224,7 @@ function jobSteps(d){
 }
 async function openSaved(){
  const current=session
- if(!hunt.saved)hunt.saved={size:hunt.size,y:hunt.listY||0}
+ if(!hunt.saved)hunt.saved={size:hunt.size,y:(jobs.view==='all'?globalThis.scrollY:hunt.listY)||0}
  const saved=hunt.saved;hunt.size=25;turnJobs('all');await loadHunt(true)
  if(current===session&&hunt.saved===saved&&jobs.view==='all')hunt.parts?.count.focus({preventScroll:true})
 }

@@ -61,7 +61,7 @@ function waysList(a){
    if(!isChecker(a)&&!a.looks_after&&!v.worked)row.append(press('Try version '+n,'try '+n,()=>giveBox.children[0].open_for(a,n)))
    row.append(press('New from '+n,'from '+n,()=>waysBox.children[0].open_for(a,v)))
    if(isChecker(a)&&(o=>o?.state!=='waiting'||o.stuck)(v.opinions[v.opinions.length-1]))row.append(...send(n,'ask '+n,'Ask version '+n+(v.opinions.length?' again':' for a second opinion'),'versions/'+n+'/opinion',{}))
-   if(a.looks_after&&!v.tried)row.append(el('p','To try it, enter this number under Settings of the Product Owner on its app’s page.'))
+   if(a.looks_after&&!v.tried)row.append(el('p','To try it, enter this number under Settings of the Product Owner on this page.'))
    if(proven(a,v)&&!v.in_use)row.append(...send(n,'use '+n,'Use version '+n))
   }
   out.push(row)

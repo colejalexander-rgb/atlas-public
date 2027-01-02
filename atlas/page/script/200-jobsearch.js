@@ -226,7 +226,7 @@ function drawCompare(){
  if(held&&!held.isConnected)([...box.querySelectorAll('.post')].find(b=>b.posting===held.posting)||(held.tagName==='SUMMARY'&&box.querySelector('summary'))||head).focus({preventScroll:true})
 }
 // Nothing is asked while neither the card, the line about it nor the list that new postings come into is on the page.
-function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent&&!allJobs.offsetParent&&!jobDay.querySelector('.jobfetched')?.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}
+function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent&&!allJobs.offsetParent&&!jobDay.querySelector('.jobfetched')?.offsetParent&&!jobDay.querySelector('.jobsetrow[data-part=fetching]')?.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}
 async function sendFetch(){
  const current=session
  seek.busy=true;seek.asked++;clearTimeout(seek.timer);seek.said='';drawFetch()
