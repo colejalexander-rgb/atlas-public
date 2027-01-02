@@ -37,6 +37,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(asked.count("overview")<=1,f"an idle page reads again and again: {asked}")
     for width,theme in looks(page):
         problems.extend(f"{width} {theme} with network: {x}" for x in page.evaluate(CHECK,width<700) if "live" in x.lower()); picture(page,f"live-network-{width}-{theme}")
+    # With all seven live figures on a phone, a computer's card still starts on the first screen.
+    page.set_viewport_size(dict(width=390,height=844)); page.evaluate("scrollTo(0,0)")
+    top = page.evaluate("()=>{for(const p of liveParts)p.box.hidden=false;return document.querySelector('#hosts .host').getBoundingClientRect().top}")
+    expect(top+100<844,f"with seven live figures the computer's card starts at {top:.0f} px of a phone")
     page.set_viewport_size(dict(width=1200,height=800))
     sent.set()
     expect(comes(down.inner_text,"unknown",8)=="unknown" and why.is_visible(),"the figure stays after the program stops")

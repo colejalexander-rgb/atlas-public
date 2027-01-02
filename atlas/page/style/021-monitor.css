@@ -16,3 +16,5 @@
 @media(max-width:899px){.tiles{grid-template-columns:1fr 1fr}.panels{grid-template-columns:1fr}}
 /* LIVE-01. */
 #live{margin:8px 0}#live .row{justify-content:space-between;align-items:baseline}#live h2{margin:4px 0 8px}#live .tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#live .tile strong{font-variant-numeric:tabular-nums}
+/* On a phone the live figures are seven tiles. Each is kept low, so that the computer's card still starts on the first screen. */
+@media(max-width:599px){#live .tiles{gap:8px}#live .tile{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px;padding:8px 10px}#live .tile strong{font-size:18px;margin:0}#live .plot{width:100%}#live .plot-frame{margin-top:4px}#live .plot-side,#live .plot svg{height:40px}#live .plot-side small:nth-child(1){top:-3px}#live .plot-side small:nth-child(2){top:15px}#live .plot-side small:nth-child(3){top:31px}}
