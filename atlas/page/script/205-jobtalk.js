@@ -176,7 +176,7 @@ async function talkMoney(){
    else if(!p.runway.value){const why=p.runway.unknown.find(t=>!finSettingName(t));found={why:why?'Finance cannot say. '+finPlain(why):p.runway.unknown.every(t=>t.startsWith('plan.'))?'Finance cannot say until you answer its question on How long the cash lasts':'Finance cannot say, because private settings are missing'}}
    else found={goes:p.runway.value.spending,doubts:p.runway.doubts.length+(p.runway.value.attention||[]).filter(a=>['charged_after_cancel','payment_not_seen','card_gap'].includes(a.kind)).length}
   }
- }catch(e){found={why:'Finance could not be read. '+e.message}}
+ }catch(e){found={why:'Finance could not be read. '+finPlain(e.message)}}
  if(current!==session)return
  talking.asking=false;talking.money=found;if(jobs.view==='apply')drawApply()
 }

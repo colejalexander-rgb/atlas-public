@@ -382,7 +382,7 @@ class Undo(Request):
     version:str=Field(min_length=1,max_length=64)     # of what the page showed
     digested:ClassVar=("version",)
 class Change(Undo):
-    change:str=Field(max_length=20_000)               # one change as JSON text. The request log keeps its digest only
+    change:str=Field(max_length=80_000)               # one change as JSON text. The request log keeps its digest only
     digested:ClassVar=("version","change")
 
 def current(c,req):

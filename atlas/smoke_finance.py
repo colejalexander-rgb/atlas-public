@@ -11,7 +11,7 @@ problems = []
 def expect(ok,what): problems.append(what) if not ok else None
 SMALL = "[...document.querySelectorAll('#fin button,#fin input,#fin select,#fin summary')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent||n.type)"
 # A setting's own name, or a script. Nothing on a card may show one (FIN-18).
-INTERNAL = r"\b(?:words|profile|plan)\.[a-zA-Z]|\w\.py\b"
+INTERNAL = r"\b(?:words|profile|plan)\.[a-zA-Z]|\b(?:words|profile) has\b|\w\.py\b"
 NAMELESS = "[...document.querySelectorAll('#fin input,#fin select')].filter(n=>!n.labels.length).length"
 
 def made_up(rows,end=NOW):
@@ -133,6 +133,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     bad = json.loads(OWNER.read_text(encoding="utf8")); bad["words"]["neeeds"] = ["made up"]; wrong = Path(d)/"bad.json"; wrong.write_text(json.dumps(bad)); code,said = run(ledger_settings,wrong,"--url",url); expect(code==1 and "neeeds" in said,"the command takes a bad file: "+said)
     ask = urllib.request.Request(url+"/v1/ledger/settings",json.dumps(dict(request_id="bad",settings=json.dumps(bad))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}); urllib.request.urlopen(ask,timeout=10).close()
     again(); fin.get_by_text("Your private settings are not used",exact=False).wait_for(); expect("neeeds" not in text() and "$11,520.55" in text() and not re.search(INTERNAL,seen_all()),"FINVIEW-4 a refused setting: "+text()[:400])
+    section(page,"Today"); comes(lambda:"Reading" not in page.locator("#ws-content").inner_text(),True); page.wait_for_timeout(500); seen = page.locator("#ws-content").inner_text(); expect(not re.search(INTERNAL,seen),"ASK-4 Today with refused settings: "+seen[:900]); section(page,"Apps","Finance")
     # A mistake in the part for bills and runway takes nothing off the page.
     half = {**json.loads(OWNER.read_text(encoding="utf8")),"plan":{"neverBil":["made up"],"unlistedCards":["card"]}}
     ask = urllib.request.Request(url+"/v1/ledger/settings",json.dumps(dict(request_id="half",settings=json.dumps(half))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}); urllib.request.urlopen(ask,timeout=10).close()

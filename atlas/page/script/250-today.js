@@ -188,7 +188,7 @@ async function readMoney(){
  // What a week ago looked like is an extra. Without it the day itself still stands.
  let week,end;try{const w=await api('ledger/edit/week?today='+today()+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,30);if(w.version===d.edit?.version)week=w.week}catch{}
  await new Promise(r=>setTimeout(r,0))
- try{end=FinanceEndDay.endDay(files,own,{now,week})}catch(e){end={value:null,unknown:['It could not be worked out. '+e.message]}}
+ try{end=FinanceEndDay.endDay(files,own,{now,week})}catch(e){end={value:null,unknown:['It could not be worked out. '+finPlain(e.message)]}}
  const newest=f.transactions.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,'')
  const said={held:true,value:f.accounts.value?.position??null,newest,end,look:f.attention.items.slice(0,2).map(i=>i.text)}
  if(current===session)daily.money={said,day:today(),at:Date.now()};return said

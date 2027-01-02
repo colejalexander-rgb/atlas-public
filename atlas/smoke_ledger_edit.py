@@ -1,5 +1,5 @@
 """FIN-07 in Chromium: the owner changes a transaction, the budget, commitments, bills and accounts where each is shown, and undoes it. Every record is made up."""
-import contextlib, io, json, os, sys, tempfile, urllib.request
+import contextlib, io, json, os, re, sys, tempfile, urllib.request
 from pathlib import Path
 import ledger_settings
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
@@ -138,6 +138,8 @@ def asked():
     base = made_up(); data = base["finance-data"]
     card = lambda id,name,bank:{id:dict(id=id,name=name,institution=bank,type="credit",subtype="credit_card",currency="USD",ledger="-40.00",available="-40.00",balanceDate="2026-12-30",source="feed")}
     data["accounts"] |= card("b","Blue card","Imaginary Union")|card("r","Red card","Imaginary Union")|card("x","Short card","Zz")
+    # A second merchant whose name holds the first one's.
+    for month in ("09","10","11","12"): data["transactions"]["plus"+month] = dict(id="plus"+month,accountId="a",date=f"2026-{month}-20",amount="9.00",description="Lantern tv",counterparty="Lantern tv",category="uncategorized",status="posted"); data["transactions"]["lan"+month] = dict(data["transactions"]["plus"+month],id="lan"+month,date=f"2026-{month}-02",amount="25.00",description="Lantern",counterparty="Lantern")
     base["analysis-settings"] = dict(runway=dict(monthlyIncome=1000,items=[dict(id="c",name="Room",amount=300,kind="bill",everyMonths=1,dueDay=5,match="paper room",decision="keep")]))
     return base
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
@@ -166,6 +168,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     cash.get_by_label("Kite club",exact=False).check(); page.evaluate("fin.data.records='';loadFin()"); page.wait_for_timeout(500)
     expect(cash.get_by_label("Kite club",exact=False).is_checked(),"ASK-2 a redraw lost a tick"); press("Save ticked: Is any of these not a bill?"); has("Repeating charges that are not bills: kite club")
     plan = stored()["plan"]; expect(len(plan["neverBills"])==1 and plan["neverBills"][0].startswith("kite club") and {k:v for k,v in stored().items() if k!="plan"}==own,"ASK-2 the charge: "+str(plan))
+    # A word also fits longer names that hold it. The box it covers is ticked with it, and says so, before anything is saved.
+    press("Change: Repeating charges that are not bills"); wide = cash.get_by_label(re.compile("^Lantern ·")); other = cash.get_by_label(re.compile("^Lantern tv"))
+    expect("a tick also covers Lantern tv" in words() and not other.is_checked(),"ASK-2 covering is not said: "+words()); wide.check(); expect(other.is_checked() and other.is_disabled(),"ASK-2 the covered box")
+    wide.uncheck(); expect(not other.is_checked() and other.is_enabled(),"ASK-2 the covered box goes back"); press("Cancel")
     # Settings says what holds and opens the change beside the figure.
     fin.page.get_by_role("group",name="Finance").get_by_role("button",name="Settings").click()
     page.get_by_role("button",name="Change: Cards that leave purchases out",exact=True).click()

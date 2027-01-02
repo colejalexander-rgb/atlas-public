@@ -10,7 +10,7 @@ function finLoans(newest,{own,now,plan}){
    const box=item(flat(l.name||'A loan without a name'),'Not known',!p.loans.value?'':FinanceFigures.parts.sanitizeManualLoans([l]).length?'This loan has the same ID as another one, so it is not counted. Remove it and add it again.':'This entry cannot be read as a loan. Press Change to put it right.');box.append(finLoanForm(key,l));return box
   })
   return [finPair(finLoanCard('Loans',p.loans,age,finOwed,...stray),finLoanCard('Cash with the loans',p.cash,age,finLoanCash))]
- }catch(e){return [finCard('Loans',el('p','These could not be worked out. '+e.message))]}
+ }catch(e){return [finCard('Loans',el('p','These could not be worked out. '+finPlain(e.message)))]}
 }
 function finLoanCard(title,part,age,show,...more){
  const [head,line,...rest]=part.value?show(part.value):[finPlanBig('Not known'),null]
