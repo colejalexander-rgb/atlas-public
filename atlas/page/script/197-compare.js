@@ -63,10 +63,10 @@ function sideCard(slot){
   state.textContent=STATE[s.state];state.className='standing'+(s.state==='blocked'?' hot':s.state==='comparable'?' good':'');name.textContent=s.name||'Nothing written yet'
   const said=JSON.stringify(s)
   if(said!==shown){
-   shown=said;const onPreview=acts.contains?.(document.activeElement)
+   shown=said;const atPreview=acts.contains?.(document.activeElement)
    body.replaceChildren(...sideShown(s))
    const go=s.preview&&jobButton('Preview in Finance',()=>previewCash(shownSide(slot)));if(go)go.ariaLabel='Preview in Finance: '+SIDES[slot]
-   acts.replaceChildren(...(go?[go]:[]));if(onPreview)(go||sum).focus({preventScroll:true})
+   acts.replaceChildren(...(go?[go]:[]));if(atPreview)(go||sum).focus({preventScroll:true})
   }
   // The list of experiments changes without this place changing.
   const names=JSON.stringify(experiments)
