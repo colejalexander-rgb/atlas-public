@@ -39,7 +39,7 @@ Atlas finds jobs and keeps track. You send every application.
 - **Search rules and results** has your limits and counts. A count opens its list, and **Left out** shows what each rule dropped.
 - **The open pick** shows pay, years and skills beside yours, and reasons. The score is your chance of hire, and pressing it shows the sum. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss things, so read the posting.
 - **Get ready to apply** picks the closest resume, has your usual answers to copy and keeps the posting as it read. **I sent it** sets a follow-up a week later.
-- **Resumes** keeps your facts once. Tick what is right, then download PDF or Word versions.
+- **Resumes** keeps your facts once, in the **Source document**. Check its lines, add your name and contact, then download PDF or Word versions.
 - **Applied** shows where each application stands, with **Add an interview** and **Add an offer** inside. **What gets answers** adds up what worked.
 - **All jobs** searches every posting, and **Add a job** takes one you found. **Local jobs** are near home, outside your own kind of work.
 - **Settings** has everything you can change. Nothing counts until you press **Save**.

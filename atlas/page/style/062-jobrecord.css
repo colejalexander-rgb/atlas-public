@@ -2,4 +2,6 @@
 .jobrecord,.jobrecord>*,.recordside,.recordform{min-width:0;max-width:100%}.jobrecord>div,.jobrecord .applytwo,.recordside,.recordform{width:100%}.recordside,.recordform{display:grid;gap:12px;align-content:start}
 .recordline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.recordline p{margin:0;color:var(--ink)}.recordline small{display:block;color:var(--soft)}.recordline small.draftwarn{color:var(--warn)}.recordline.inner{padding-left:22px}.recordline .tick{overflow-wrap:anywhere;min-width:0}.jobrecord h5{margin:8px 0 0;font-size:13px;color:var(--soft)}.jobrecord h4,.jobrecord .day-card>p{overflow-wrap:anywhere}
 .jobrecord pre{font:13px/1.5 var(--sans)}
-@media(min-width:1100px){.jobrecord .applytwo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.jobrecord .applytwo>:first-child{grid-column:2;grid-row:1}.jobrecord .applytwo>:last-child{grid-column:1;grid-row:1}}
+.recordline .jobgo{justify-content:flex-end}.recordopen h5{scroll-margin-top:calc(var(--bar,0px) + 64px)}.recordopen:empty{display:none}
+@media(max-width:699px){.recordline:has(>.jobgo){grid-template-columns:minmax(0,1fr)}.recordline .jobgo{justify-content:flex-start}}
+@media(min-width:1100px){.jobrecord .applytwo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
