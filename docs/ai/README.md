@@ -9,7 +9,7 @@ The rules come first, in [AGENTS.md](../../AGENTS.md).
 | Start, close and save a session | [MEMORY.md](MEMORY.md), for the owner's private notes [SHARED-MEMORY.md](SHARED-MEMORY.md) |
 | How a change is made and checked | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | How Atlas is built | [ARCHITECTURE.md](ARCHITECTURE.md), the portal in [atlas.md](atlas.md) |
-| How a screen looks | [DESIGN.md](DESIGN.md), the design package in [orbit](orbit) |
+| How a screen looks | [DESIGN.md](DESIGN.md) |
 | What was agreed | [SPEC.md](SPEC.md) and [specs](specs), plans for tickets in [designs](designs) |
 | What is built and what it waits for | `python tools/status.py` |
 | The owner's computer | [HOST.md](HOST.md), its [switches](SWITCHES.md), and [ACTIVATION.md](ACTIVATION.md) for real AI |
@@ -17,4 +17,4 @@ The rules come first, in [AGENTS.md](../../AGENTS.md).
 | A part of the setup, or another computer | [setup](setup) |
 | Open-source choices | [reuse.md](reuse.md) |
 | Work with a next step still open | [handoffs](handoffs) |
-| Closed notes and old pages | [history](history). Not current |
+| Finished notes and old pages | Deleted. Git's history keeps them |

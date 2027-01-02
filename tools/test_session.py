@@ -32,13 +32,6 @@ class Session(unittest.TestCase):
         self.assertEqual(check(SHA, both, SHA, DRAFT+'\n'), 'duplicate')
         self.assertEqual(check(SHA, both, SHA, DRAFT+' again'), 'conflict')
 
-    def test_an_archived_id_is_not_used_again(self):
-        files = {**note(), mem.ARCHIVE + KEY + '.md': DRAFT}
-        self.assertEqual(resume(SHA, files)['open'], ['git-memory-20261229'])
-        self.assertEqual(check(SHA, files, SHA, DRAFT), 'duplicate')
-        self.assertEqual(check(SHA, files, SHA, DRAFT + ' again'), 'conflict')
-        self.assertEqual(check(SHA, files, SHA, DRAFT.replace(KEY, KEY.upper())), 'conflict')
-
     def test_windows_and_cli_replay(self):
         files = {**note(), PATH: DRAFT}
         other = DRAFT.replace(KEY, KEY.upper())

@@ -10,10 +10,9 @@ These pages are in plain language and describe the Atlas on your desktop.
 |---|---|
 | Open Atlas, or know what a page does | [Using Atlas](2-Using-Atlas.md) |
 | Know what happens at home: a night off, updates, backups | [At home](3-At-Home.md) |
-| Know what waits for me and what comes next | [Status and next](4-Status-And-Next.md) |
 | Know what Atlas is for, and when it is finished | [Goals](GOALS.md) |
 | Talk about one area, such as Job Search or Finance | [One page for each area](areas/README.md) |
-| See the whole road ahead | [Roadmap](ROADMAP-STATUS.md) |
+| Know what comes next and what waits for a decision | [Roadmap](ROADMAP-STATUS.md) |
 | Set up something at home, in one order | [Home checklist](HOME.md) |
 | Fix a problem, ask for a change or look up a word | [Help and words](5-Help-And-Words.md) |
 

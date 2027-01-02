@@ -23,9 +23,9 @@ def resume(sha, files, topic=''):
 
 
 def taken(files, key):
-    """The note that already has this ID, open or archived, in any capitals."""
+    """The open note that already has this ID, in any capitals."""
     names = {p.casefold(): p for p in files}
-    return next((names[n] for n in ((f + key + '.md').casefold() for f in (memory.FOLDER, memory.ARCHIVE)) if n in names), None)
+    return names.get((memory.FOLDER + key + '.md').casefold())
 
 
 def check(sha, files, expected, body):

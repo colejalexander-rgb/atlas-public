@@ -39,6 +39,12 @@ The open checks at home are steps 6, 7 and 9 of [HOME.md](HOME.md).
 - **Home network.** Pi-hole waits for a computer that is always on ([docs/ai/setup/PIHOLE.md](../ai/setup/PIHOLE.md)).
 - **Page gaps** found on 29 December 2026: a section has no address to return to, histories without a trend line, dates in several styles, no undo for a cancelled task or a revoked sign-in, and no compact view or saved filters. The redesign of the screens decides which stay.
 
+## Still to build
+
+- **Advisors** ([ADVISE-01](../ai/specs/ADVISE-01.md)). No worker asks Fable yet, and the loop does not yet cause a question from a project's files.
+- **Product Owner** ([OWNER-01](../ai/specs/OWNER-01.md)). After the first real run, read its notes with the owner. Then a second area, Finance, with its own spec.
+- **Job Search settings** ([JOB-26](../ai/specs/JOB-26.md)). The weights and the rules that are patterns have no page.
+
 ## Waiting on a decision
 
 Nothing here changes until Cole says. Each keeps its current behaviour.
@@ -50,11 +56,10 @@ Nothing here changes until Cole says. Each keeps its current behaviour.
 | Should an old demo or handoff still count after a new commit? | It does |
 | Should a feature's history have a size limit? | It has none |
 | How long may a removed service stay listed as missing before its alert is dropped? | 24 hours |
+| How long are the answers kept that Atlas saves for repeated requests? | For ever |
 
 ## Never shown yet
 
 - A review by a different AI than the one that wrote the code. So far a second Claude session reads each large change.
 - The browser checks on Windows or a real phone. GitHub runs them on Linux, one of them in the engine of Safari.
 - The owner's acceptance of a feature, recorded in Atlas.
-
-Earlier states of this page are in [docs/ai/history](../ai/history/ROADMAP-2026-12-31.md).

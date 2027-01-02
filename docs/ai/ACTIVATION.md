@@ -1,6 +1,6 @@
 # Before a real provider may run
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This is about agents. The owner's own chat is separate ([CHAT-01](specs/CHAT-01.md)) and gives agents no way to use an AI. A pause for ChatGPT holds both back.
 
@@ -102,7 +102,7 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 
 Two helpers in `install/first-job` do steps 3 to 6 as scripts. `make_signin.py` runs `claude setup-token` and writes the sign-in into its file without showing it. Only the owner types the one-time code in: an assistant does not enter it for them. `first_job.py` starts a disposable Atlas and repository and runs one small job.
 
-One such run passed on 30 December 2026 ([note](history/handoffs/first-job-20261231.md)). It ticks no box above: the boxes are for agents that run unattended.
+One such run passed on 30 December 2026 ([note](https://github.com/colejalexander-rgb/atlas-public/blob/773ab7da2a91/docs/ai/history/handoffs/first-job-20261231.md)). It ticks no box above: the boxes are for agents that run unattended.
 
 ### The loop, by itself
 
