@@ -150,7 +150,7 @@ class Copies(Case):
     def test_a_restored_copy_reads_as_old_until_it_is_asked_again(self):
         self.add(); self.send(self.change()); copy = self.path+".copy"; recovery.check(self.path,copy); os.environ["ATLAS_DB"] = copy
         p = self.project(); x = self.one(); self.assertEqual((True,"unknown","passed"),(p["stale"],x["state"],x["last_state"]))
-        self.scoped("next","report"); self.clock += 1; b = self.body(trouble="limit"); del b["changes"]; self.ok("next","changes/report",**b); self.assertTrue(self.project()["stale"])
+        self.scoped("next","report"); self.clock += 1; b = self.body(trouble="limit"); del b["changes"]; self.ok("next","changes/report",**b); p = self.project(); self.assertEqual((True,False),(p["stale"],p["silent"]))      # it reports again, so it is not stopped
         self.send(self.change(),who="next"); self.assertEqual("passed",self.one()["state"])
 
 LINUX = Path(__file__).resolve().parent.parent/"linux"

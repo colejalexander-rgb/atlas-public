@@ -33,7 +33,7 @@
 
 **Affected files.** atlas/upkeep.py, atlas/changes.py, atlas/page/script/140-changes.js and their checks. KEEP-1 to KEEP-6 hold for it too.
 
-1. KEEP-7. It is listed once a reading of it arrived, and is not well after one hour without one, also in a restored copy, which forgets the reader's sign-in. One that was never listed and last sent over 48 hours ago is not listed. Readings typed in by hand do not count.
+1. KEEP-7. It is listed once a reading of it arrived, and is not well after one hour without one, also in a restored copy, which forgets the reader's sign-in. One that was never listed and last sent over 48 hours ago is not listed. Readings typed in by hand do not count. One reading of either provider counts for both. After the owner switches the reader off, the entry is retired by hand.
 2. KEEP-8. The notice of a silent reader says what stands still.
 3. KEEP-9. Development says when no reader has reported on a project lately, that its list stands still, and when the last report came. A reader that reports that it got no list is not called stopped.
 

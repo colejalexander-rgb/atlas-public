@@ -615,7 +615,7 @@ install/allowance_reader.py asks Claude Code and Codex, signed in by you on this
 
    Its log is `$HOME\AtlasAllowance\log.txt`. After an hour without a reading the fuel gauge, when it is on, holds agents back. You can still type a reading in.
 
-To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1.
+To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, revoke allowance-reader-1, and retire **Allowance reader** on Services, or it is told as stopped.
 
 ## 15. Let agents work with Claude
 
