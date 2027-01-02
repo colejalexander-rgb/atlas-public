@@ -64,3 +64,18 @@ test("WHATIF-4 a loan payment that a commitment covers is counted once, and one 
   const plain = records([room]);
   assert.equal(start(plan(plain, OWNER, { now: NOW }).runway.value, null).loanMonthly, 0);
 });
+test("WHATIF-4 an old first payday is still counted to the end", () => {
+  for (const first of ["2020-01-03", "1990-01-05"]) {
+    const out = preview(freeze({ ...base, items: [] }), { months: 24, ...pay(first, 100, "week") });
+    assert.equal(out.events.length, 104);
+  }
+  assert.equal(preview(freeze({ ...base, items: [] }), { months: 24, ...pay("1990-01-31", 100, "month") }).events.length, 24);
+});
+test("WHATIF-3 and WHATIF-4 unknown loans are said, and a cancellation that pays a loan still counts", () => {
+  const runway = { today: "2027-01-01", freeCash: 1000, monthlyIncome: 0, everyday: { monthly: 0 }, items: [bill("gym", 25, 2, { decision: "cancel" }), bill("payment", 90, 7, { decision: "cancel" })] };
+  const cash = { dueToday: 0, items: [runway.items[0], { amount: 90, everyMonths: 1, dueDay: 7, nextDate: "2027-01-07" }], loans: [{ payment: 90 }], leftOut: ["Bicycle loan"] };
+  const out = preview(start(runway, cash), { months: 1, income: "saved", leaveOut: true });
+  assert.deepEqual([out.left, out.monthly.total], [["gym"], 90]);
+  assert.match(out.notes.join(" "), /payment: it pays a loan/);
+  assert.deepEqual([start(runway, cash).leftOut, start(runway, null, true).loansUnknown, start(runway, null).loansUnknown], [["Bicycle loan"], true, false]);
+});

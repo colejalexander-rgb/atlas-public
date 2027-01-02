@@ -21,14 +21,20 @@
    * What the runway and the loans card hold, as a preview starts from it.
    * runway  the value of plan().runway
    * cash    the value of loans().cash, or null when it is not known or there are no loans
+   * unread  true when there are loans and cash is not known
    */
-  function start(runway, cash) {
+  function start(runway, cash, unread = false) {
     return {
       today: runway.today,
       cash: roundCents(runway.freeCash - (cash?.dueToday || 0)),
       // Each obligation once: a commitment that pays a loan is left to the loan's own payments.
       items: cash ? cash.items : runway.items.filter((item) => item.decision !== "cancelled"),
       loanMonthly: cash ? sumCents(cash.loans.filter((loan) => !loan.paidOff).map((loan) => loan.payment)) : 0,
+      // Loan payments that are missing here: all that no commitment covers, or those of these loans.
+      loansUnknown: unread,
+      leftOut: cash?.leftOut || [],
+      planned: runway.items.filter((item) => item.decision === "cancel").map((item) => item.name),
+      dueToday: cash?.dueToday || 0,
       everyday: runway.everyday.monthly,
       income: runway.monthlyIncome
     };
@@ -37,11 +43,14 @@
   // The days money comes in, after today and up to `end`. A payment dated today or earlier is in the balance or is not coming.
   function paydays({ amount, first, every, last }, today, end) {
     const days = [];
-    for (let i = 0; i < 200; i++) {
-      const date = !EVERY[every] ? first : EVERY[every] > 0 ? shiftIsoDate(first, i * EVERY[every]) : monthsOn(first, i);
+    const step = EVERY[every];
+    // An old first payday starts counting near today, however long ago it was.
+    const passed = !step || first >= today ? 0 : step > 0 ? Math.floor(daysBetween(first, today) / step) : Math.max(0, (Number(today.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(first.slice(5, 7)) - 1);
+    for (let i = passed; ; i++) {
+      const date = !step ? first : step > 0 ? shiftIsoDate(first, i * step) : monthsOn(first, i);
       if (date > end || last && date > last) break;
       if (date > today) days.push({ date, amount });
-      if (!EVERY[every]) break;
+      if (!step) break;
     }
     return days;
   }
@@ -67,7 +76,7 @@
       if (balance < lowest.balance) lowest = { date, balance };
       if (!short && roundCents(balance) < 0) short = date;
     }
-    return { short, lowest: { date: lowest.date, balance: roundCents(lowest.balance) }, end: roundCents(balance) };
+    return { short, lowest: { date: lowest.date, balance: roundCents(lowest.balance) || 0 }, end: roundCents(balance) || 0 };
   }
 
   /**
@@ -114,10 +123,14 @@
     if (cut > base.everyday) notes.push("You cut more than your everyday spending, so it counts as nothing.");
     const items = base.items.filter((item) => !choice.leaveOut || item.decision !== "cancel");
     if (problems.length) return { today, until: end, months, problems, notes };
+    // A commitment that pays a loan is counted as the loan, which cancelling does not end.
+    const left = base.items.filter((item) => !items.includes(item)).map((item) => item.name);
+    const stays = choice.leaveOut ? (base.planned || []).filter((name) => !left.includes(name)) : [];
+    if (stays.length) notes.push(`${stays.join(", ")}: it pays a loan, so it still counts.`);
 
     const commitments = sumCents(items.filter((item) => item.decision).map((item) => item.amount / item.everyMonths));
     return {
-      today, until: end, months, problems, notes, income, everyday,
+      today, until: end, months, problems, notes, income, everyday, left,
       asSaved: walk(base.cash, base.items, base.everyday, base.income, [], today, end),
       tried: walk(base.cash, items, everyday, income, events, today, end),
       events: events.sort((a, b) => a.date.localeCompare(b.date)),

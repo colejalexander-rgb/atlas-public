@@ -11,7 +11,7 @@ function finWhatIf(part,work){
 function finWhatIfBody(part,work){
  if(!part.value)return [el('p','A what-if starts from the runway, and that is not known.'),...finPlanWhy(part)]
  const p=FinancePreview,loans=FinanceLoans.loans(fin.files,work.own,{now:work.now,plan:work.plan}),cash=loans.count?loans.cash:null
- const base=p.start(part.value,cash?.value||null),draft=fin.whatif??={},box=el('div',''),out=el('div',''),fields=el('div','');box.className='extra whatif';fields.className='fields';out.role='status'
+ const base=p.start(part.value,cash?.value||null,!!cash&&!cash.value),draft=fin.whatif??={},box=el('div',''),out=el('div',''),fields=el('div','');box.className='extra whatif';fields.className='fields';out.role='status'
  const saved=dollars(base.income)+' a month',buffer=finShown(fin.files['budget-settings']?.safetyBuffer)
  const field=(name,title,value,options,type='text')=>{
   const l=el('label',title),n=el(options?'select':'input','')
@@ -34,12 +34,12 @@ function finWhatIfBody(part,work){
   const extra={amount:money('extra'),first:from.n.value,every:often.n.value,last:often.n.value==='once'?'':last.n.value},typed=money('buffer')
   const r=p.preview(base,{months:Number(months.n.value),income:way,amount:money(way==='pay'?'each':'amount'),first:first.n.value,every:every.n.value,keepSaved:kept.checked,cut:money('cut'),leaveOut:left.checked,extra,
    buffer:draft.buffer===undefined?Number(buffer)||0:typed})
-  out.replaceChildren(...finWhatIfShown(r,base,{way,money,extra,leave:left.checked,keep:kept.checked,every:every.n.value,first:first.n.value}))
+  out.replaceChildren(...finWhatIfShown(r,base,{way,money,extra,keep:kept.checked,every:every.n.value,first:first.n.value}))
  }
  const doubts=[...new Set([...(cash?.value?cash.doubts:[]),...part.doubts,...(work.end?.value?.distrust||[]).map(endText)])]
- const unsaid=cash&&!cash.value?[el('p','Loan payments that are not among your commitments are left out, because they are not known.'),...finPlanWhy(cash,'the Budget card','this card')]:[]
+ const unsaid=cash&&!cash.value?finPlanWhy(cash,'the Budget card','this card'):[]
  box.append(fields,reset,out,
-  el('p','Starts from '+dollars(base.cash)+' of cash less cards. Commitments fall on their days'+(cash?.value?', loan payments until each is paid off':'')+', and '+dollars(base.everyday)+' of everyday spending is spread over each month, as is a monthly income.'),
+  el('p','Starts from '+(base.dueToday?dollars(part.value.freeCash)+' of cash less cards, less '+dollars(base.dueToday)+' of loan payments due today.':dollars(base.cash)+' of cash less cards.')+' Commitments fall on their days'+(cash?.value?', loan payments until each is paid off':'')+', and '+dollars(base.everyday)+' of everyday spending is spread over each month, as is a monthly income.'),
   ...unsaid,...finWhy({unknown:[],doubts}),el('p','Only this page works it out. Nothing is saved or sent.'))
  show()
  return [box]
@@ -56,12 +56,13 @@ function finWhatIfShown(r,base,c){
  if(c.way==='other')changed.push(dollars(r.income)+' a month comes in instead of '+dollars(base.income)+'.')
  if(c.way==='pay')changed.push('Pay of '+dollars(c.money('each'))+', '+how(c.every)+', first on '+dayText(c.first)+'. '+(c.keep?'The saved income is counted too.':'The saved income of '+dollars(base.income)+' a month is left out.'))
  if(r.everyday!==base.everyday)changed.push('Everyday spending is '+dollars(r.everyday)+' a month instead of '+dollars(base.everyday)+'.')
- if(c.leave)changed.push('Commitments you plan to cancel are left out.')
+ if(r.left.length)changed.push('Left out: '+r.left.map(flat).join(', ')+'.')
  if(c.extra.amount)changed.push('Temporary earnings of '+dollars(c.extra.amount)+', '+how(c.extra.every)+', from '+dayText(c.extra.first)+(c.extra.last?' to '+dayText(c.extra.last):'')+'.')
+ const short_of=base.loansUnknown?'Loan payments that are not among your commitments are not known, so they are left out.':base.leftOut.length?'The payments of '+base.leftOut.map(flat).join(', ')+' are not known, so they are left out.':''
  const m=r.monthly,share=c.money('share'),fair=share>0&&share<=100
- const yearly=share===null?'For a yearly pay before tax, type the share of pay you would keep.':fair?'About '+dollars(Math.round(m.total*1200/share))+' a year before tax, only if you keep '+share+'%. It is not a tax estimate.':'Share of pay kept: enter a number up to 100.'
- return [label,finPlanBig(b.short?'Short from '+dayText(b.short):'Not short in '+span),table,
+ const yearly=share===null?'For a yearly pay before tax, type the share of pay you would keep.':fair?(short_of?'At least ':'About ')+dollars(Math.round(m.total*1200/share))+' a year before tax, only if you keep '+share+'%. It is not a tax estimate.':'Share of pay kept: enter a number up to 100.'
+ return [label,finPlanBig(b.short?'Short from '+dayText(b.short):'Not short in '+span),...(short_of?[el('p',short_of+' Money can run short sooner than shown.')]:[]),table,
   ...(b.lowest.balance<0?[el('p','Other cash needed once: '+dollars(-b.lowest.balance)+', starting by '+dayText(b.short)+', to stay at zero or above until '+dayText(r.until)+'.')]:[]),
   el('h4','What changed'),...(changed.length?changed:['Nothing yet. Both columns are what is saved.']).map(t=>el('p',t)),...r.notes.map(t=>el('p',t)),
-  el('h4','To break even each month'),facts([['Commitments',dollars(m.commitments)],['Everyday spending',dollars(m.everyday)],['Loan payments',dollars(m.loans)],['Buffer',dollars(m.buffer)],['Has to come in',dollars(m.total)]]),el('p',yearly)]
+  el('h4','To break even each month'),facts([['Commitments',dollars(m.commitments)],['Everyday spending',dollars(m.everyday)],['Loan payments',base.loansUnknown?'Not known':dollars(m.loans)+(base.leftOut.length?', not all':'')],['Buffer',dollars(m.buffer)],['Has to come in',(short_of?'At least ':'')+dollars(m.total)]]),el('p',yearly)]
 }
