@@ -47,4 +47,5 @@ The import stops whole at the first bad record and names its section and place, 
 ## On the page
 
 - The first line says when the copy was made, when the bank was last heard and the newest transaction. A month after the last record is Not known, not $0.00. The page never calls a figure up to date.
+- One reading and one plan serve every card and Today while records, settings and day are the same, ten minutes at most, never past sign-out. Daily review to Daily spending is drawn first, the rest after; a redraw draws all at once.
 - A value stands with its doubts and the age of the records. A figure that is Not known says why and how to make it known. A mistake in one card takes nothing else off the page.
