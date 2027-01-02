@@ -66,7 +66,6 @@ function fileUsage(){
 const minutes=ms=>(ms/60000).toFixed(1)
 function usageTotals(rows){
  return rows.map(u=>item(u.provider+' · '+(u.simulated===false?'real AI':'pretend AI'),u.passed+' of '+u.attempts+' passed',
-  [u.fresh_tokens,u.cached_tokens,u.output_tokens,u.duration_ms].every(v=>v==null)?'Total tokens and time unknown: not every attempt recorded them':
   'Input '+count(u.fresh_tokens)+' · Cached '+count(u.cached_tokens)+' · Output '+count(u.output_tokens)+' · Minutes '+(u.duration_ms==null?'unknown':minutes(u.duration_ms))))
 }
 function usageByTask(u){
