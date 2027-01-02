@@ -361,10 +361,10 @@
     if (cut > base.everyday) notes.push("You cut more than your everyday spending, so it counts as nothing.");
     const items = base.items.filter((item) => !choice.leaveOut || item.decision !== "cancel");
     if (problems.length) return { today, until: end, months, problems, notes };
-    // A commitment that pays a loan is counted as the loan, which cancelling does not end.
+    // A commitment that belongs to a loan is counted as the loan, or not at all once that is paid off. This choice cannot change it.
     const left = base.items.filter((item) => !items.includes(item)).map((item) => item.name);
     const stays = choice.leaveOut ? (base.planned || []).filter((name) => !left.includes(name)) : [];
-    if (stays.length) notes.push(`${stays.join(", ")}: it pays a loan, so it still counts.`);
+    if (stays.length) notes.push(`${stays.join(", ")}: it belongs to a loan, so this choice does not change it.`);
 
     const commitments = sumCents(items.filter((item) => item.decision).map((item) => item.amount / item.everyMonths));
     return {

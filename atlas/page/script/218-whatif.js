@@ -58,10 +58,10 @@ function finWhatIfShown(r,base,c){
  if(r.everyday!==base.everyday)changed.push('Everyday spending is '+dollars(r.everyday)+' a month instead of '+dollars(base.everyday)+'.')
  if(r.left.length)changed.push('Left out: '+r.left.map(flat).join(', ')+'.')
  if(c.extra.amount)changed.push('Temporary earnings of '+dollars(c.extra.amount)+', '+how(c.extra.every)+', from '+dayText(c.extra.first)+(c.extra.last?' to '+dayText(c.extra.last):'')+'.')
- const short_of=base.loansUnknown?'Loan payments that are not among your commitments are not known, so they are left out.':base.leftOut.length?'The payments of '+base.leftOut.map(flat).join(', ')+' are not known, so they are left out.':''
+ const short_of=base.loansUnknown?'Loan payments that are not among your commitments are not known, so they are left out.':base.leftOut.length?'The payments of '+base.leftOut.map(flat).join(', ')+' are not known. Only what a commitment covers of them is counted.':''
  const m=r.monthly,share=c.money('share'),fair=share>0&&share<=100
  const yearly=share===null?'For a yearly pay before tax, type the share of pay you would keep.':fair?(short_of?'At least ':'About ')+dollars(Math.round(m.total*1200/share))+' a year before tax, only if you keep '+share+'%. It is not a tax estimate.':'Share of pay kept: enter a number up to 100.'
- return [label,finPlanBig(b.short?'Short from '+dayText(b.short):'Not short in '+span),...(short_of?[el('p',short_of+' Money can run short sooner than shown.')]:[]),table,
+ return [label,finPlanBig(b.short?'Short from '+dayText(b.short):'Not short in '+span),...(short_of?[el('p',short_of+' Money may run short sooner than shown.')]:[]),table,
   ...(b.lowest.balance<0?[el('p','Other cash needed once: '+dollars(-b.lowest.balance)+', starting by '+dayText(b.short)+', to stay at zero or above until '+dayText(r.until)+'.')]:[]),
   el('h4','What changed'),...(changed.length?changed:['Nothing yet. Both columns are what is saved.']).map(t=>el('p',t)),...r.notes.map(t=>el('p',t)),
   el('h4','To break even each month'),facts([['Commitments',dollars(m.commitments)],['Everyday spending',dollars(m.everyday)],['Loan payments',base.loansUnknown?'Not known':dollars(m.loans)+(base.leftOut.length?', not all':'')],['Buffer',dollars(m.buffer)],['Has to come in',(short_of?'At least ':'')+dollars(m.total)]]),el('p',yearly)]
