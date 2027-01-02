@@ -17,6 +17,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     points = lambda:len((box.locator("polyline").first.get_attribute("points") or "").split())
     first = points(); page.wait_for_timeout(2000)
     expect(points()-first>=4,f"fewer than two readings a second: {points()-first} in two seconds")
+    # The live graphs have figures and times too.
+    figures = box.locator(".tile",has_text="Memory").locator(".plot-side small").all_inner_texts()
+    expect(len(figures)==3 and all(f.endswith("%") for f in figures) and figures[2]=="0%",f"live scale: {figures}")
+    expect(box.locator(".tile",has_text="Memory").locator(".plot-axis small").all_inner_texts()==["1 min ago","now"],"no times under a live graph")
     # Nothing is written while nothing happens, so nothing is read again.
     asked.clear(); page.wait_for_timeout(4000)
     expect(asked.count("overview")<=1,f"an idle page reads again and again: {asked}")

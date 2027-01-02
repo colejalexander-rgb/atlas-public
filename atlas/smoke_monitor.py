@@ -38,14 +38,26 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     plot = card.locator(".plot svg").first; box = plot.bounding_box()
     page.mouse.move(box["x"]+box["width"]-1,box["y"]+30); note = card.locator(".plot-note").first.inner_text()
     expect(":" in note and "%" in note,"pointing at a graph says nothing: "+note)
-    page.get_by_role("button",name="7 days").click(); page.get_by_text("7 days ago").first.wait_for()
+    # Every graph has figures at its side, fitted to what it shows, and times under it.
+    tiles = card.locator(".tile")
+    side = lambda n:tiles.nth(n).locator(".plot-side small").all_inner_texts()
+    under = lambda:card.locator(".tile").first.locator(".plot-axis small").all_text_contents()
+    expect([side(n) for n in range(4)]==[["15%","7.5%","0%"],["60%","30%","0%"],["55°","50°","45°"],["25%","12.5%","0%"]],f"scales: {[side(n) for n in range(4)]}")
+    expect(len(under())==3 and under()[2]=="now" and ":" in under()[0],f"times of a day: {under()}")
+    page.get_by_role("button",name="12 hours").click(); card.locator("svg[aria-label^='12 hours']").first.wait_for()
+    expect(card.locator(".plot polyline").count()>=4 and side(0)[0]=="15%","12 hours draws nothing")
+    page.get_by_role("button",name="7 days").click(); card.locator("svg[aria-label^='7 days']").first.wait_for()
+    expect(":" not in under()[0],f"times of a week: {under()}")
     expect(page.get_by_role("button",name="7 days").get_attribute("aria-pressed")=="true","the chosen range is not marked")
     expect(card.locator(".plot polyline").count()>4,"a gap of five hours does not break the lines")
     page.get_by_role("button",name="7 days").focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(600)
     expect(page.evaluate("document.activeElement.textContent")=="7 days","a check takes the keyboard off the range")
     page.locator(".service",has_text="Sample GigCheck").wait_for()
+    page.mouse.move(0,0)      # a button under the pointer changes colour slowly, which the contrast check would catch half way
     for width,theme in looks(page):
         problems.extend(f"{width} {theme}: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"monitor-{width}-{theme}")
+        rows = page.locator("#hosts>.spans button").evaluate_all("bs=>new Set(bs.map(b=>b.offsetTop)).size")
+        expect(rows==1,f"{width}: the ranges take {rows} rows")
     # A history that cannot be loaded is said to be missing. The figures of now stay.
     page.route("**/v1/status/history*",lambda r:r.abort()); page.get_by_role("button",name="1 year").click(); page.wait_for_timeout(600)
     expect("History unavailable" in card.inner_text() and "11%" in card.inner_text(),"without a history: "+card.inner_text()[:200])

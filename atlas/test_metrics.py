@@ -91,7 +91,7 @@ class Graphs(History):
         self.assertEqual(self.graph()["restarts"],1)
     def test_every_range_and_who_may_ask(self):
         self.send(cpu_pct=10)
-        for name,count in (("24h",288),("7d",168),("30d",180),("1y",365)):
+        for name,count in (("12h",144),("24h",288),("7d",168),("30d",180),("1y",365)):
             h = self.graph(name)
             self.assertEqual((len(h["points"]),h["points"][-1]["cpu"],h["up_pct"]),(count,10.0,100.0),name)
         self.graph("2y",422)
