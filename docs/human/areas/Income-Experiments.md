@@ -14,7 +14,7 @@ In your words: "a platform and eventually persistent agent for running various t
 ## What works today
 
 - **Your own experiments:** write the question and the rules, add results, and Atlas says keep going, stop or promising.
-- **Compare:** an experiment, gig work and one idea side by side: evidence, time, costs and a stop rule. An amount an hour shows only when they hold. A press tries one in Finance's what-if.
+- **Compare:** an experiment, gig work and one idea side by side: evidence, time, costs, a stop rule. An hourly amount shows only when they hold. Try one in Finance's what-if.
 - **Retail arbitrage:** the 20-item test on paper, with costs, fees and your time counted. No real item is in it yet.
 
 **Built**

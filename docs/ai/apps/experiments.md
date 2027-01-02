@@ -16,7 +16,7 @@ Sources: [IDEAS.md](IDEAS.md). The exact rules: [register.json](../../../apps/ex
 
 Would buying discounted goods in shops and reselling them pay a fair hourly rate? **Apps > Income experiments > Retail arbitrage** finds out without buying anything: set the usual costs once (0 for none, empty means not known), then check items the owner could really buy, bad-looking ones too. The owner looks each sold price up, because eBay bans automated tools, and types a low recent price with shipping for the same condition.
 
-Or use a sheet: copy `arbitrage.csv` to `my-arbitrage.csv` (Git ignores it) and run `python lab.py my-arbitrage.csv` in apps/experiments. The page and a sheet do not share items.
+Or copy `arbitrage.csv` to `my-arbitrage.csv` (Git ignores it) and run `python lab.py my-arbitrage.csv` in apps/experiments. Sheet and page share no items.
 
 An item passes when at least $10.00 is left after every cost, something is left if it sells for 15% less, and at least 3 sold in the last 14 days.
 
