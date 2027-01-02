@@ -10,10 +10,11 @@ SMALL = "[...document.querySelectorAll('.feature summary,.feature button')].filt
 
 with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":"on"}) as url, browser() as b:
     page = b.new_page(viewport=dict(width=1440,height=900)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
-    card = page.locator(".feature"); top = lambda:card.locator(">summary").inner_text(); stage = lambda title:card.locator(".stages details",has=page.locator("summary>span",has_text=title)); said = lambda title:stage(title).inner_text(); node = lambda title:card.locator(".node",has_text=title)
+    card = page.locator(".feature"); top = lambda:card.evaluate("n=>[...n.querySelectorAll(':scope>summary,:scope>p')].map(x=>x.textContent).join(' ')"); head = lambda:card.locator(">summary").inner_text(); stage = lambda title:card.locator(".stages details",has=page.locator("summary>span",has_text=title)); said = lambda title:stage(title).inner_text(); node = lambda title:card.locator(".node",has_text=title)
     task = lambda id:next(t for t in ask(url,"overview")["tasks"] if t["id"]==id); lines = lambda kind:page.locator(f".chain path{kind}").count(); fresh = lambda:page.evaluate("checkStatus()"); marked = lambda:card.locator(".stage strong").count()
     sign_in(page,url,to="Development"); page.get_by_text("Add a made-up feature to follow").click(); card.wait_for()
-    # ORB-10: progress without opening anything.
+    # ORB-10: closed, one line says the state and what blocks (issue 223). The rest of the progress opens with it.
+    expect(all(w in head() for w in ("Add recipe filters","in progress","sample data","Blocked: RF-3 failed")) and "Next:" not in head(),"the closed line: "+head())
     expect(all(w in top() for w in ("Add recipe filters","in progress","2 of 3 criteria proven","sample photographer working now","Check RF-3 failed by sample builder","sample data","Blocked: RF-3 failed","Next: Implementer: RF-3 failed")),"progress: "+top()); expect("%" not in top(),"a percentage nobody can know")
     # ORB-12: from Today it is one press to the feature, open at the stage where it stands, with the proof and who corrects it.
     section(page,"Today"); page.locator("#today").get_by_role("button",name="Add recipe filters").first.click(); stage("Checks").wait_for()

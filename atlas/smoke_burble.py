@@ -94,7 +94,7 @@ with browser() as b:
     # ---- Fetching is off, as it is today.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, server(d) as url:
         page = fresh(url); section(page,"Apps","Burble"); page.get_by_text("No drop zones are in Atlas yet",exact=False).wait_for(); tag = lambda:page.locator("header .tag").inner_text()
-        expect("burble_import.py" in text(page) and not GOOD.search(text(page)) and tag()=="Sandbox · Sample data","DZVIEW-5 nothing imported: "+text(page)+tag()); every(page,"empty")
+        expect("Bringing them in is done once" in text(page) and ".py" not in text(page) and not GOOD.search(text(page)) and tag()=="Sandbox · Sample data","DZVIEW-5 nothing imported: "+text(page)+tag()); every(page,"empty")
         bring(url); section(page,"Apps","Finance"); section(page,"Apps","Burble"); comes(lambda:title(page),"Weather fetching is switched off"); expect(title(page)=="Weather fetching is switched off","DZVIEW-5 off: "+title(page))
         seen = text(page); expect(words(page)==["Not known"]*5 and not GOOD.search(seen) and "This is a choice and not a fault" in seen and "not a safety decision" in seen and tag().endswith("except Burble"),"DZVIEW-3 off: "+seen+tag())
         expect(not page.get_by_role("button",name="Ask again").is_visible() and [l[0] for l in lines(page)][:2]==["Example Calm","Example Rain"] and line(page,"Example Breeze")[2]=="56 miles · always listed","DZVIEW-1 off, nearest first: "+str(lines(page)))

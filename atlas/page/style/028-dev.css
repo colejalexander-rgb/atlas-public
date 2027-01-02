@@ -1,0 +1,11 @@
+.dev-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.dev-tiles button{display:grid;gap:2px;align-content:start;text-align:left;margin:0;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.dev-tiles span,.dev-tiles small{color:var(--soft);font-size:13px;font-weight:400}.dev-tiles strong{font-size:19px;font-variant-numeric:tabular-nums}
+.code-place.shut{display:none}
+.dev-tiles button.warn{border-color:var(--warn)}.dev-tiles button.warn strong{color:var(--warn)}
+.dev-tiles button.bad{border-color:var(--warn)}.dev-tiles button.bad strong{color:var(--warn)}
+.fold{margin:8px 0}.fold>summary{min-height:44px;padding-block:12px;color:var(--soft)}.fold.about{font-size:13px}
+.dev-pair{display:grid;gap:0 24px;align-items:start}.dev-pair>div{min-width:0}.dev-pair[hidden]{display:none}.dev-pair>div>div>h2{margin-top:18px}.dev-pair>div>h2{margin-top:18px}
+.tickets small{color:var(--soft)}
+@media(min-width:700px){.dev-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1200px){.dev-pair{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-pair:has(.feature[open]){grid-template-columns:minmax(0,1fr)}.dev-pair .service>summary{grid-template-columns:minmax(0,1fr) auto}.dev-pair .service .week{grid-column:1/-1;text-align:left}}

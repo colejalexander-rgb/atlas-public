@@ -4,18 +4,19 @@ let ticketsAsked=0,ticketsShown=''
 function ticketLine(t){
  const li=el('li',''),a=el('a','#'+t.number+' '+t.title)
  a.href=t.url;a.target='_blank';a.rel='noopener noreferrer';li.append(a)
+ if(t.opened_at)li.append(el('small',' · '+age(t.opened_at)))
  return li
 }
 // What is not current says so before any ticket, and an old list never reads as "nothing open".
 function ticketsView(d){
  const from=d.read_at?'The list below was read '+ago(d.read_at)+' and may have changed.':'Nothing is known about the open tickets.'
- const head=d.state==='current'?[el('p','Read from GitHub '+ago(d.read_at)+'.')]
+ const head=d.state==='current'?[el('p','Read from GitHub '+age(d.read_at)+' ago.')]
   :d.state==='off'?[item('Tickets','unknown','Live readings are switched off, so GitHub is not asked.',...(d.read_at?[from]:[]))]
   :[item('Tickets','unknown',(TICKET_TROUBLE[d.trouble]||'They could not be read')+'.'+(d.tried_at?' Last tried '+ago(d.tried_at)+'.':''),from)]
  const groups=d.areas.flatMap(area=>{
   const some=d.tickets.filter(t=>t.area===area);if(!some.length)return []
   const list=el('ul','');list.className='tickets';list.append(...some.map(ticketLine))
-  return [groupTitle(area+' · '+some.length),list]
+  return [foldUp('tickets '+area,area+' · '+some.length,list)]
  })
  const all=el('a','All issues at GitHub'),more=el('p','');all.href=d.url;all.className='service-open';all.target='_blank';all.rel='noopener noreferrer';more.append(all)
  return [...head,...(d.state==='current'&&!d.tickets.length?[el('p',d.more?'No ticket is among those that were read.':'No ticket is open.')]:[]),...groups,
@@ -26,9 +27,9 @@ function ticketsView(d){
 function drawTickets(key,make){
  ticketsBox.className=''
  if(key===ticketsShown)return
- const at=document.activeElement,held=ticketsBox.contains?.(at)&&at.href
+ const at=document.activeElement,held=ticketsBox.contains?.(at)&&(at.href||at.key)
  ticketsShown=key;ticketsBox.replaceChildren(el('h2','Tickets'),...make())
- if(held){const a=[...ticketsBox.querySelectorAll?.('a')||[]].find(a=>a.href===held);a?a.focus({preventScroll:true}):focusTab()}
+ if(held){const a=[...ticketsBox.querySelectorAll?.('a,summary')||[]].find(a=>(a.href||a.key)===held);a?a.focus({preventScroll:true}):focusTab()}
 }
 function lostTickets(why){ticketsAsked++;if(ticketsBox.children.length)drawTickets('lost '+why,()=>[el('p','Nothing is known about the open tickets. '+why)])}
 function forgetTickets(){ticketsAsked++;ticketsShown='';ticketsBox.className='';ticketsBox.replaceChildren()}

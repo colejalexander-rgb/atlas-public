@@ -13,8 +13,10 @@ function changeView(x){
  const card=el('details',''),top=el('summary',''),state=el('span',changeState(x)),key=keyOf(x),t=x.task,link=el('p',''),a=el('a','Open at GitHub')
  card.className='host service change';card.change=named(x);card.open=opened.has(key);card.ontoggle=()=>{if(!card.isConnected)return;card.open?opened.add(key):opened.delete(key)}
  state.className='state'+(MARK[x.state]??' unknown')
- const lines=el('span',[named(x),x.mine?'':'from someone else: '+x.author,'opened '+age(x.created_at)+' ago',x.required==null?'checks not read':x.passed==null||!x.required?'':x.passed+' of '+many(x.required,'required check')+' passed',t?(t.agent?'by '+t.agent_name+' for ':'for ')+t.title:''].filter(Boolean).join(' · '))
- lines.className='week';top.append(el('h3',x.title+(x.simulated?' · sample data':'')),state,lines);card.append(top)
+ const lines=el('span',[named(x),x.mine?'':'from someone else: '+x.author,x.required==null?'checks not read':x.passed==null||!x.required?'':x.passed+' of '+many(x.required,'required check')+' passed',t?(t.agent?'by '+t.agent_name+' for ':'for ')+t.title:''].filter(Boolean).join(' · '))
+ // One line while closed. A stranger's name and sample data stay on it.
+ const line=el('span',[!x.mine&&'from someone else: '+x.author,'opened '+age(x.created_at)+' ago',x.simulated&&'sample data'].filter(Boolean).join(' · '));line.className=lines.className='week'
+ top.append(el('h3',x.title),state,line);card.append(top,lines)
  const why=x.stale?'The list is old, so nothing is known about its checks now.':x.checks==null?(x.left_out?'The hourly limit left no room to ask about its checks yet.':'Its required checks could not be read.')
   :x.state==='unknown'?(x.last_state==='unknown'?'At least one result could not be told.':'Its checks were last read too long ago.'+(x.left_out?' The hourly limit left no room to ask again.':''))
   :x.state==='none'?'GitHub requires no check here, so nothing shows whether it works.':!x.mine&&x.state==='passed'?'It comes from another account, so look at it closely before you decide anything.':''
@@ -41,10 +43,22 @@ function changesList(d){
  const real=d.projects.filter(p=>!p.simulated),asked=(real.length?real:d.projects).map(p=>['limit','budget'].includes(p.trouble)?p.read_at:p.tried_at).filter(Boolean).sort().at(-1),lines=d.projects.map(projectLine).filter(Boolean),fine=d.projects.filter(p=>p.read_at&&!p.stale&&!p.trouble),quiet=fine.filter(p=>!p.open)
  const of=n=>d.changes.filter(x=>x.need===n),dark=d.changes.some(x=>x.state==='unknown'&&!x.draft)
  const calm=fine.length===d.projects.length&&!dark&&!of('ready').length&&!d.projects.some(p=>p.more)&&d.changes.every(x=>x.state==='running'||x.draft&&x.state==='passed')
- return [el('p',asked?'GitHub was last asked '+ago(asked)+'.':(real.length?real:d.projects).some(p=>p.tried_at)?'GitHub could not be asked lately.':'GitHub was never asked.'),
+ return [el('p',asked?'GitHub was last asked '+age(asked)+' ago.':(real.length?real:d.projects).some(p=>p.tried_at)?'GitHub could not be asked lately.':'GitHub was never asked.'),
   ...(calm?[el('p','All is well. '+(d.changes.length?'Nothing here needs you.':'No change is open.'))]:[]),...lines,
   ...(quiet.length&&!(calm&&!d.changes.length)?[el('p','Nothing open in '+quiet.map(p=>p.repo).join(', ')+'.')]:[]),
-  ...NEEDS.flatMap(([n,title])=>of(n).length?[groupTitle(title+' · '+of(n).length),...of(n).map(changeView)]:[])]
+  ...NEEDS.flatMap(([n,title])=>{
+   const some=of(n),head=title+' · '+some.length
+   // What waits on nobody here is folded.
+   return !some.length?[]:['waiting','draft'].includes(n)?[foldUp('changes '+n,head,...some.map(changeView))]:[groupTitle(head),...some.map(changeView)]
+  })]
+}
+// For the top of the page. A list that is not current never counts as "none".
+function tellChanges(d){
+ const of=n=>d.changes.filter(x=>x.need===n).length,ready=of('ready'),broke=of('failed'),sample=d.projects.some(p=>p.simulated)&&'sample data'
+ const dark=d.projects.some(p=>p.silent||p.trouble||p.stale||!p.read_at)||d.changes.some(x=>x.state==='unknown'&&!x.draft)
+ const count=[ready&&many(ready,'to decide','to decide'),broke&&many(broke,'check failed','checks failed')].filter(Boolean)
+ if(!d.projects.length)return sayTile('changes','None listed','No project is listed')
+ sayTile('changes',dark?'unknown':ready?ready+' to decide':broke?broke+' failed':'None waiting',[dark?count.length?count.join(', ')+', as last read':'The list is not current':ready&&broke?many(broke,'check failed','checks failed'):'',d.projects.some(p=>p.more)&&'more than are listed',sample].filter(Boolean).join(' · '),dark||ready||broke?'warn':'')
 }
 // Taken as GitHub shows it, also as a whole address. Empty when it is no name.
 const projectName=t=>(String(t).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/)||[])[1]||''
@@ -73,22 +87,24 @@ async function goTask(id){
  goTo('Work',()=>{const r=row()||(known()?null:[...ws.children].find(n=>n.older));return r?.querySelector('button')})
 }
 // What was read a while ago must not stand as if it were current while the next answer is on its way.
-function dropChanges(){changeAsked++;changesOf.clear();changesBox.className='';changesBox.replaceChildren()}
-function goChange(x){opened.add(keyOf(x));goTo('Development',()=>[...changesBox.children].find(n=>n.change===named(x))?.firstChild)}
-function lostChanges(why){const held=changesBox.contains?.(document.activeElement);changeAsked++;changeKept=null;changesOf.clear();linkTasks();changesBox.className='';changesBox.replaceChildren(el('h2','Open changes'),el('p',why));if(held)focusTab()}
+function dropChanges(){sayTile('changes');changeAsked++;changesOf.clear();changesBox.className='';changesBox.replaceChildren()}
+const changeCards=()=>[...changesBox.querySelectorAll?.('.change')||[]]
+function goChange(x){opened.add(keyOf(x));goTo('Development',()=>{const n=changeCards().find(n=>n.change===named(x));if(n?.parentElement!==changesBox&&n)n.parentElement.open=true;return n?.firstChild})}
+function lostChanges(why){const held=changesBox.contains?.(document.activeElement);changeAsked++;changeKept=null;changesOf.clear();linkTasks();changesBox.className='';changesBox.replaceChildren(el('h2','Open changes'),el('p',why));sayTile('changes','unknown','They could not be read','warn');if(held)focusTab()}
 function heldChange(){
- const at=document.activeElement,card=changesBox.contains?.(at)&&at.closest('.change')
+ const at=document.activeElement,held=changesBox.contains?.(at),card=held&&at.closest('.change')
+ if(held&&!card&&at.key)return {key:at.key}
  return card?{change:card.change,which:at===card.firstChild?'summary':at.matches('a')?'a':'button'}:null
 }
 // Back after a while: the list keeps its room, so the place on the page stays, but it cannot be read until the next answer.
 function hideChanges(){
- changeKept=heldChange();changeAsked++;changesOf.clear();linkTasks()
+ changeKept=heldChange();sayTile('changes');changeAsked++;changesOf.clear();linkTasks()
  hideTickets()
  if(tab==='Development'&&changesBox.children.length)changesBox.className='asking'
 }
 async function loadChanges(){
  const current=session,mine=++changeAsked,old=()=>current!==session||mine!==changeAsked
- if(!overview.identity.scopes.includes('owner')){changesBox.replaceChildren(el('h2','Open changes'),el('p','Only the owner’s sign-in shows these.'));return}
+ if(!overview.identity.scopes.includes('owner')){sayTile('changes','Owner only','Not shown to this sign-in');changesBox.replaceChildren(el('h2','Open changes'),el('p','Only the owner’s sign-in shows these.'));return}
  linkTasks()
  if(!changesBox.children.length)changesBox.replaceChildren(el('p','Loading open changes…'))
  let d,list
@@ -105,7 +121,7 @@ async function loadChanges(){
  changesOf.clear();for(const x of d.changes)if(x.task)changesOf.set(x.task.id,[...(changesOf.get(x.task.id)||[]),x])
  linkTasks()
  const place=heldChange()||(!document.activeElement||document.activeElement===document.body?changeKept:null);changeKept=null;changesBox.className=''
- changesBox.replaceChildren(el('h2','Open changes'),el('p','A reader outside Atlas asks GitHub. Nothing here merges, comments or decides.'),...list)
- if(place){const n=[...changesBox.children].find(n=>n.change===place.change)?.querySelector(place.which);n?n.focus({preventScroll:true}):focusTab()}
+ changesBox.replaceChildren(el('h2','Open changes'),...list,aboutFold('changes',el('p','A reader outside Atlas asks GitHub. Nothing here merges, comments or decides.')));tellChanges(d)
+ if(place){const n=place.key?[...changesBox.querySelectorAll?.('summary')||[]].find(n=>n.key===place.key):changeCards().find(n=>n.change===place.change)?.querySelector(place.which);n?n.focus({preventScroll:true}):focusTab()}
 }
 function forgetChanges(){dropChanges();changeKept=null;changeForm='';changeFormBox.replaceChildren()}
