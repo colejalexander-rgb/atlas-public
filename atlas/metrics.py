@@ -11,7 +11,7 @@ from core import add_columns
 KEEP_HOURS = 400*24
 SLOT,SLOTS = 300,2*288     # five-minute tallies, kept two days
 # A range's name, the seconds in one point of its graphs and how many points it has.
-RANGES = {"24h":(SLOT,288),"7d":(3600,168),"30d":(4*3600,180),"1y":(86400,365)}
+RANGES = {"12h":(SLOT,144),"24h":(SLOT,288),"7d":(3600,168),"30d":(4*3600,180),"1y":(86400,365)}
 # Error counts of a drive. Each only ever grows, so a higher one than a day ago is new trouble.
 COUNTERS = ("transfer_errors","reallocated","uncorrectable","timeouts","dropouts")
 HOST_PLAN = 24*3600   # how long a host's own shutdown message covers, as in alerts
