@@ -19,7 +19,8 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 - Shows accounts, loans until they are paid off, bills, budget, subscriptions and price rises.
 - Works out how long the cash lasts, with and without the loans.
 - Asks on that card which cards leave purchases out and which repeating charges are not bills. One press saves, Undo takes it back and Finance > Settings changes it.
-- Takes a balance you type for an account that no bank sends, and lets you try another monthly income.
+- Takes a balance you type for an account that no bank sends.
+- Tries a what-if without changing a record: no income, later pay, less spending or temporary earnings. It shows the first day short and what has to come in each month.
 - Shows on **Today** the day the cash runs out, what moved it since about a week ago, and when not to count on the date.
 - Opens with the top cards first, and works your records out once for them, the rest and **Today**.
 - Lets you correct categories, bills, loans and limits, and undo it. Enter 0 for no monthly income. A saved zero stays visible when you reopen the form.
