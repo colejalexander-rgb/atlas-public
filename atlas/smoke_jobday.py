@@ -25,6 +25,8 @@ RECORDS = dict(passes=[],locals=[],
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page = b.new_page(viewport=dict(width=390,height=844)); errors = []; asked = []; page.on("pageerror",lambda e:errors.append(str(e))); page.on("request",lambda r:asked.append(r.url))
+    # These checks hold readings back and stand in answers, so the page is not told of writes (LIVE-01).
+    page.route("**/v1/live",lambda r:r.abort())
     box = page.locator("#jobday"); text = lambda:box.inner_text(); title = lambda:page.evaluate("(pickSeen()?jobDay.querySelector('.picktitle'):jobTop())?.textContent"); told = lambda:box.locator(".jobtold p").inner_text(); press = lambda name:box.get_by_role("button",name=name,exact=True)
     view = lambda name:box.locator(".jobviews button",has_text=name); active = lambda:page.evaluate("document.activeElement.key||document.activeElement.className||document.activeElement.tagName"); about = lambda n:call(url,"job-search/postings/"+id(n))["change"]
     def key(k): comes(lambda:page.evaluate("jobEarly()"),False); page.keyboard.press(k)          # a new job takes no press in its first moment

@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     post(url,"services/sample"); post(url,"features/sample"); post(url,"crew",id="builder",name="Builder",duty="Writes the change",part="staff",provider="claude"); sign_in(page,url)
     # Everything it can go to, with trouble first and its state said in words.
     find(page,""); page.locator(".hit",has_text="JOB-02").wait_for(); listed = hits(page)
-    expect(listed[0]=="Today" and {"Records","Go to Stop all work"}<=set(listed) and listed.index("Sample Finance")<listed.index("Sample GigCheck"),f"the list: {listed}")
+    expect(listed[0]=="Today" and {"Usage","Go to Stop all work"}<=set(listed) and listed.index("Sample Finance")<listed.index("Sample GigCheck"),f"the list: {listed}")
     expect("service · stopped · sample data" in page.locator(".hit",has_text="Sample Finance").inner_text(),"a service does not say it is stopped, or that it is a sample")
     expect(page.locator(".hit[aria-selected=true]").count()==1 and page.get_attribute("#find-text","aria-activedescendant")=="hit-0","a screen reader is not told which one is chosen")
     # Going to a service opens its row and puts the keyboard on it.
@@ -75,7 +75,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         page.click("#search"); page.locator(".hit",has_text="Sample GigCheck").wait_for(); box = page.locator("#find").bounding_box()
         expect(not sideways(page) and box["x"]>=0 and box["x"]+box["width"]<=width and box["y"]+box["height"]<=844,f"{width} {theme} search leaves the screen"); expect(page.locator(".hit").evaluate_all("a=>a.every(n=>n.getBoundingClientRect().height>=44)"),f"{width} a result is too small to tap")
         picture(page,f"search-{width}-{theme}"); page.keyboard.press("Escape")
-    page.set_viewport_size(dict(width=390,height=844)); page.click("#search"); page.locator(".hit",has_text="Records").click(); expect(here(page)=="Records" and page.evaluate("scrollY")==0,"a tap on a result")
+    # REAL-12. What the Records page held is found where it went.
+    for word,section_ in (("memory","Development"),("projects","Development"),("activity","Settings"),("events","Settings"),("denied","Settings")):
+        find(page,word); expect(section_ in hits(page),f"search for {word}: {hits(page)}"); page.keyboard.press("Escape")
+    page.set_viewport_size(dict(width=390,height=844)); page.click("#search"); page.locator(".hit",has_text="Usage").click(); expect(here(page)=="Usage" and page.evaluate("scrollY")==0,"a tap on a result")
     # Losing access while it is open leaves nothing behind.
     token = post(url,"identities",name="phone",scopes=["read"])["token"]; phone = b.new_page(); sign_in(phone,url,token); phone.keyboard.press("Control+k"); phone.locator(".hit",has_text="Sample GigCheck").wait_for(); expect("Go to Stop all work" not in hits(phone),"a read-only sign-in is offered the stop switch")
     post(url,"identities/phone/revoke"); phone.evaluate("checkStatus()"); phone.get_by_text("no longer accepted",exact=False).wait_for(); expect(not shown(phone) and phone.locator("#found").inner_text()=="" and phone.evaluate("things.length+hits.length")==0,"search keeps a list after access is withdrawn")

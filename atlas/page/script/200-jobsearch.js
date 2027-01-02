@@ -24,9 +24,9 @@ function original(where){
 // While Atlas fetches, the newest come first, as a fetched posting has no rating yet. A pick of the owner's stays until signing out.
 const huntQuery=q=>hunt.saved?{words:'',status:'preparing',weak:true}:{words:(q?.words.value||'').trim(),status:q?.status.value||'',weak:!!hunt.weak,role:+(q?.role.value||0),industry:+(q?.industry.value||0)}
 const huntOrder=()=>hunt.picked||(seek.data?.on?'newest':'best')
-async function loadHunt(focus){
+async function loadHunt(focus,quiet){
  const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder(),mode=!!hunt.saved,criteria=huntQuery(q)
- if(q){q.count.textContent='Looking…';q.order.value=order}
+ if(q){if(!quiet)q.count.textContent='Looking…';q.order.value=order}
  try{
   const d=await listParts((start,size)=>api('job-search/find',{...criteria,order,start,size},true,10),hunt.size,'rows','found')
   if(old())return

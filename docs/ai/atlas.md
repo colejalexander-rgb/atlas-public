@@ -1,6 +1,6 @@
 # Atlas, the portal
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 FastAPI, SQLite and one page. This is for whoever runs or changes it. For setting it up at home start with [HOME.md](../human/HOME.md), then [HOST.md](HOST.md). [ARCHITECTURE.md](ARCHITECTURE.md) maps the modules, [SWITCHES.md](SWITCHES.md) the settings.
 
@@ -24,7 +24,7 @@ Without Docker, with Python 3.12 in a virtual environment, in the atlas folder:
     python -m unittest -v
     python -m uvicorn app:app --host 127.0.0.1 --port 8876
 
-To sign in, set `ATLAS_OWNER_TOKEN` to a private random value of 32 characters or more before the start. Enter it under Workspace. Give each program or phone a limited sign-in of its own, under Records.
+To sign in, set `ATLAS_OWNER_TOKEN` to a private random value of 32 characters or more before the start. Enter it under Workspace. Give each program or phone a limited sign-in of its own, under Settings.
 
 **The practice screen.** Open Task and press the button three times: a sample test fails, the retry passes, and the change is accepted. Usage then shows two attempts. The failure and the AI names are scripted. **Reset demo** starts it again and the audit keeps what happened before.
 

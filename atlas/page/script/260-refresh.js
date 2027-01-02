@@ -37,7 +37,7 @@ async function refresh(first){
  place('Agents')
  ws.append(updateBox,sentBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
- ws.append(featuresBox,...codeView(overview.usage_log?.code))
+ ws.append(featuresBox,...projectsView(),...codeView(overview.usage_log?.code))
  place('Development')
  ws.append(el('h2','AI usage by agents'))
  if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
@@ -197,8 +197,6 @@ async function refresh(first){
  ws.append(dnsBox)
  if(overview.dns&&!bare)ws.append(...dnsChanges(overview.dns,can('home'),can('owner'),data.approvals||[]))
  place('Network')
- ws.append(...recordsView(can('owner')))
- place('Records')
  if(can('owner')){ws.append(settingsBox);showPush()}
  place('Settings')
  // The page is whole, so the sign-in goes now. A section can wait up to a minute for an answer of its own.
@@ -218,18 +216,18 @@ async function refresh(first){
  if(old())return
  place('Work')
 }
-function recordsView(owner){
- const current=session,out=[]
- if(overview.projects?.length){
-  out.push(el('h2','Project index'),...overview.projects.map(p=>item(p.project,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString())))
- }
- out.push(el('h2','Shared notes'),...overview.memory.map(m=>{const n=item(m.project,'revision '+m.revision,m.note);n.classList?.add('note');return n}),...(overview.memory.length?[]:[el('p','No shared note is stored.')]),
-  el('h2','What was done'),el('p',many(overview.audit_count,'recorded event')+(owner?'':'. Only the owner can read them')+'.'))
- if(!owner)return out
- const log=el('div',''),show=(text,kind)=>{const n=el('button',text);n.style.margin='4px 8px 4px 0';n.onclick=async()=>{
-   try{const rows=await api('audit?kind='+kind);if(current===session)log.replaceChildren(...eventList(rows,kind))}
-   catch(e){if(current===session)log.replaceChildren(el('p','The events are unavailable. '+e.message))}
- };return n}
- out.push(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
- return out
+// The project index, with each project's shared note folded under it. A note without an entry is listed too.
+function projectsView(){
+ const index=overview.projects||[],names=[...new Set([...index,...overview.memory].map(x=>x.project))].sort()
+ if(!names.length)return []
+ return [el('h2','Project index'),...names.map(name=>{
+  const p=index.find(x=>x.project===name),note=overview.memory.find(x=>x.project===name)
+  const box=p?item(name,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString()):item(name,'not in the index')
+  if(note){
+   const more=el('details',''),top=el('summary','Shared note · revision '+note.revision),key='note '+name
+   more.className='note';top.key=key;more.open=opened.has(key);more.ontoggle=()=>{if(!more.isConnected)return;more.open?opened.add(key):opened.delete(key)}
+   more.append(top,el('p',note.note));box.append(more)
+  }
+  return box
+ })]
 }

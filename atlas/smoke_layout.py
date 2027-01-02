@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as d:
                 page.set_viewport_size({"width":width,"height":844})
                 for theme in ("light","dark"):
                     if page.locator("body.light").count()!=(theme=="light"): page.evaluate("does.theme()")
-                    for name in ("Today","Apps","Development","Agents","Status","Work","Usage","Home","Network","Records","Settings"):
+                    for name in ("Today","Apps","Development","Agents","Status","Work","Usage","Home","Network","Settings"):
                         tab(page,name).click()
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):

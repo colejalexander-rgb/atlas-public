@@ -6,7 +6,7 @@ from api_case import ApiCase
 import alerts, core
 
 HERE = Path(__file__).resolve().parent
-EVERY = ["Today","Apps","Development","Agents","Status","Work","Usage","Home","Network","Records"]
+EVERY = ["Today","Apps","Development","Agents","Status","Work","Usage","Home","Network"]
 OWNER = [*EVERY,"Settings"]
 
 class Sections(ApiCase):
@@ -29,16 +29,16 @@ class Sections(ApiCase):
             self.assertEqual((True,EVERY,["Job Search","GigCheck","Finance"]),self.seen("phone"),value)
     def test_off_shows_only_what_has_something_real(self):
         self.off(); self.scoped("phone","read")
-        self.assertEqual((False,["Today","Apps","Development","Agents","Status","Records","Settings"],["Job Search","Finance","Burble","Food","Income experiments"]),self.seen())
-        self.assertEqual((False,["Today","Development","Status","Records"],[]),self.seen("phone"))
+        self.assertEqual((False,["Today","Apps","Development","Agents","Status","Settings"],["Job Search","Finance","Burble","Food","Income experiments"]),self.seen())
+        self.assertEqual((False,["Today","Development","Status"],[]),self.seen("phone"))
         # A sample resolver or receiver is not a real one.
         self.resolver("sample-pihole",True); self.receiver("sample-radio",True)
-        self.assertEqual(["Today","Apps","Development","Agents","Status","Records","Settings"],self.seen()[1])
-        self.receiver("attic",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Records","Settings"],self.seen()[1])
-        self.resolver("pihole",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Records","Settings"],self.seen()[1])
+        self.assertEqual(["Today","Apps","Development","Agents","Status","Settings"],self.seen()[1])
+        self.receiver("attic",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Settings"],self.seen()[1])
+        self.resolver("pihole",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Settings"],self.seen()[1])
         self.ok("owner","services",id="web",name="Web app")
-        self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Records","Settings"],self.seen()[1])
-        self.assertEqual(["Today","Development","Status","Home","Network","Records"],self.seen("phone")[1])
+        self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Settings"],self.seen()[1])
+        self.assertEqual(["Today","Development","Status","Home","Network"],self.seen("phone")[1])
     def test_gigcheck_waits_for_its_first_shift(self):
         self.off()
         self.assertNotIn("GigCheck",self.seen()[2])
