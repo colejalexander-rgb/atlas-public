@@ -21,6 +21,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 - Keeps every decision, application, follow-up, interview and offer. Open Saved from Today to resume saved and ready roles on either device.
 - Helps you apply: the closest resume, your saved answers to copy and a follow-up note.
 - Shows what gets answers, and has its settings in one tab.
+- Keeps your resume facts once, and makes PDF and Word versions from the ones you tick.
 
 **Not reliable yet**
 

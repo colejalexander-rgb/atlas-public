@@ -1,8 +1,8 @@
 # Holding up after years, on a full disk and after a cut
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-*State: planned. Waits for a second reader.*
+*State: planned. Waits for a restore drill on the server.*
 
 ## SPEED-03 v1
 
