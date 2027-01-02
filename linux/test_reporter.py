@@ -213,9 +213,9 @@ class Reporter(unittest.TestCase):
         status = self.dir/"status.json"
         status.write_text(json.dumps(dict(last_attempt="success",last_success_at=None,restore=None,sign_in=dict(ends_at=None,ended=True))))
         with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root),"--compare",str(other),"--backup-status",str(status)]): reporter.main()
-        self.assertEqual([True,False],["reporter_old" in p for p in sent])
-        self.assertEqual([True,False],["usage" in p for p in sent],"an older Atlas gets the rest")
-        self.assertNotIn("sign_in_ended",sent[1]["backup"])
+        self.assertEqual([True,True,False],["reporter_old" in p for p in sent])
+        self.assertEqual([True,False,False],["usage" in p for p in sent],"an older Atlas gets the rest")
+        self.assertNotIn("sign_in_ended",sent[-1]["backup"])
         self.assertIn("not allowed",self.run_tool("--units",self.dir/"bad","--compare",self.dir/"a b.py",ok=False))
     def test_the_drive_and_the_power_are_said_when_known(self):
         self.assertFalse({"drive","power"}&set(self.show()["payload"]))

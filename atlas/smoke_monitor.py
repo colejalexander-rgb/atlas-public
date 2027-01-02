@@ -103,8 +103,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(uses.locator(".use-row[open] .plot svg").count()==2,"a row does not show its two graphs")
     rows.first.focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(600)
     expect(uses.locator(".use-row[open]").count()==1 and page.evaluate("document.activeElement.parentElement.className")=="use-row","a new reading closes the row or takes the keyboard")
-    uses.get_by_role("button",name="Largest processor first").click()
-    expect("sample-busy" in rows.first.inner_text(),"not the largest processor first")
+    uses.get_by_role("button",name="Largest processor first").focus(); page.keyboard.press("Enter")
+    expect("sample-busy" in rows.first.inner_text() and page.evaluate("document.activeElement.ariaLabel")=="Largest processor first","the sort takes the keyboard")
+    page.mouse.move(0,0); page.wait_for_timeout(600)
     for width,theme in looks(page):
         problems.extend(f"{width} {theme} use: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"use-{width}-{theme}")
     # A computer that stops sending them is said to, never shown as zero.
@@ -114,6 +115,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.route("**/v1/status/history*",lambda r:r.abort()); page.get_by_role("button",name="1 year").click(); page.wait_for_timeout(600)
     expect("History unavailable" in card.inner_text() and "11%" in card.inner_text(),"without a history: "+card.inner_text()[:200])
     page.unroute("**/v1/status/history*")
+    page.route("**/v1/**",lambda r:r.abort()); page.evaluate("refresh().catch(notCurrent)")
+    expect(comes(lambda:"nothing here is current" in page.locator("#hosts-use").inner_text() and rows.count()==0,True),"an old table stays when Atlas cannot be reached")
+    page.unroute("**/v1/**"); page.evaluate("checkStatus()")
     page.click("#disconnect"); expect(page.locator("#hosts .host").count()==0 and page.locator("#hosts-use .use").count()==0 and not errors,f"something stays after signing out, or an error: {errors}")
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Status passed: graphs, ranges, uptime, drive and services at 4 widths in 2 themes")
