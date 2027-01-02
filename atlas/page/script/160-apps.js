@@ -45,8 +45,11 @@ async function loadApps(){
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent
   if(names.join()===had.map(b=>b.textContent).join())return
-  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>{const held=row.contains?.(document.activeElement);trail.app=null;showFlap('');show(name);if(held)$('#apps-open').focus({preventScroll:true})};return b}))
-  if(!names.includes(chosen)&&names.length)show(names[0])
+  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>{const held=row.contains?.(document.activeElement);trail.app=null;showFlap('');try{localStorage.atlasApp=name}catch{}show(name);if(held)$('#apps-open').focus({preventScroll:true})};return b}))
+  // The app that is being gone to, else the one used last, so that no other app is read first. The browser keeps that one name.
+  if(names.includes(chosen)||!names.length)return
+  let last='';try{last=localStorage.atlasApp}catch{}
+  show([trail.app?.name,last].find(n=>names.includes(n))||names[0])
  }
  appsBox.replaceChildren(row,page)
  offerApps()

@@ -62,6 +62,9 @@ function drawJobs(fresh){
  const d=jobs.data,empty=d&&!d.held
  if(empty&&!['settings','add','apply','resumes'].includes(jobs.view))jobs.view='all'
  allJobs.hidden=jobs.view!=='all'
+ // A reading of the list that waited. A caller that reads it itself does so first, and then there is nothing left to do here.
+ if(jobs.view==='all'&&hunt.stale&&hunt.shown)Promise.resolve().then(()=>{if(hunt.stale&&jobs.view==='all')loadHunt()})
+ showTag()
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p){if(jobs.at&&jobs.at.id===jobs.shown)jobs.at.id=p.id;jobShows(p.id)}}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
  const now=jobsNow();if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
@@ -106,7 +109,7 @@ function closeQuietly(){const from=jobs.from;jobs.from='';closePosting();jobs.fr
 // Opens a posting with everything about it. Back leads to where it was opened.
 async function showJob(id){
  if(!hunt.parts){
-  const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt();if(current!==session)return
+  const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt(false,false,true);if(current!==session)return
   if(!hunt.parts){jobs.told={text:'The posting cannot be opened, because the list of jobs could not be read. '+hunt.lost+' Press it again to try once more.'};drawJobs();return}
  }
  if(jobs.view!=='all')leaveSpot(id)
