@@ -57,7 +57,7 @@ with browser() as b:
         page.set_viewport_size(dict(width=390,height=844))
     with atlas(False) as url:
         page = opened(url); card = page.locator("#fetch")
-        card.get_by_text("The owner can switch this on, and HOST.md says how.").wait_for(); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button while off"); every(page,"off"); page.close()
+        card.get_by_text("The owner switches it on where Atlas runs.").wait_for(); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button while off"); every(page,"off"); page.close()
     with atlas(True) as url:
         page = opened(url); card = page.locator("#fetch"); said = lambda t:card.get_by_text(t,exact=False).first.wait_for()
         said("Not ready. The Job Search settings are missing."); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button before anything is set")

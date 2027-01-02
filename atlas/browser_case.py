@@ -127,12 +127,17 @@ def sign_out(page):
     page.click("#disconnect")
 
 def all_jobs(page):
-    """Job Search's list of every posting. It opens on Today once it holds any."""
-    page.locator(".jobviews").get_by_text("All jobs",exact=True).click()
+    """Job Search's list of every posting. Jobs opens on the picks once it holds any, and holds the switch to this list."""
+    page.locator(".jobviews button",has_text="Jobs").click(); every = page.locator(".jobswitch").get_by_text("All jobs",exact=True)
+    if every.is_visible(): every.click()
 
+SETTINGS = {"What you want":("Your limits","Drive to each town","Local jobs","Hidden employers"),
+    "Where to look":("Searches","Employers","Fetching"),"Applying":("Answers for applying","Drafting")}
 def job_settings(page,part):
-    """One part of Job Search's settings, by its name."""
-    page.locator(".jobviews").get_by_text("Settings",exact=True).click(); page.locator(".jobsetnav").get_by_text(part,exact=True).click()
+    """One part of Job Search's settings, by its name. It is opened in its group."""
+    page.locator(".jobviews").get_by_text("Settings",exact=True).click()
+    page.locator(".jobsetnav b").get_by_text(next(g for g,parts in SETTINGS.items() if part in parts),exact=True).click()
+    page.get_by_role("button",name=("Open: " if part=="Fetching" else "Change: ")+part,exact=True).click()
 
 def rated(folder):
     """Say that the stored scores are rated, so that the look of every minute does not rate them again in the middle of a check (JOB-30)."""

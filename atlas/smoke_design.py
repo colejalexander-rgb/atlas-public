@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as d:
         box = page.locator("#jobowner"); row = lambda n:box.locator(".ticket",has_text=re.compile(f"Ticket {n} ·")); shown = lambda:page.evaluate("document.activeElement.textContent"); fresh = lambda:page.evaluate("checkStatus()")
         def enter(n): n.focus(); page.keyboard.press("Enter")
         # The choice at a ticket: on for a large one, off for a small one, and never made without its agent.
-        sign_in(page,url,to="Apps"); open_app(page,"Job Search"); page.locator(".jobviews button",has_text="Settings").click(); page.locator(".jobsetnav button",has_text="Product Owner").click(); box.locator("> summary").click() if box.evaluate("n=>!n.open") else None; row(2).wait_for()
+        sign_in(page,url,to="Agents"); box.locator("> summary").click(); row(2).wait_for()
         tick = lambda n:row(n).get_by_label("Have a design written first"); who = lambda n:row(n).get_by_label("Agent that writes the design")
         for n in (1,2): enter(row(n).locator("summary",has_text=f"Approve ticket {n}"))
         expect((tick(1).is_checked(),tick(2).is_checked(),who(1).is_visible(),who(2).is_visible())==(True,False,True,False),"the choice at a large and a small ticket"); expect("This makes three jobs." in row(1).inner_text() and "This makes one job." in row(2).inner_text(),"what a press makes")

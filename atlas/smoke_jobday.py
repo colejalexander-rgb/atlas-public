@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
             expect(not sideways(page),f"DAY-11 {name} {width} {theme} scrolls sideways"); expect(not page.evaluate(SMALL),f"DAY-11 {name} {width}: too small {page.evaluate(SMALL)}"); expect(not page.evaluate(CUT),f"DAY-11 {name} {width}: cut off {page.evaluate(CUT)}"); picture(page,f"day-{name}-{width}-{theme}")
         page.set_viewport_size(dict(width=390,height=844))
     # DAY-10. Nothing brought over yet: only the list's own words, and no empty pages.
-    sign_in(page,url); section(page,"Apps"); page.locator("#hunt").get_by_text("Atlas holds no Job Search records yet",exact=False).wait_for(); expect(comes(lambda:box.locator("button").all_inner_texts(),["All jobs","Resumes","Settings"])==["All jobs","Resumes","Settings"],"DAY-10 pages without a record")
+    sign_in(page,url); section(page,"Apps"); page.locator("#hunt").get_by_text("Atlas holds no Job Search records yet",exact=False).wait_for(); expect(comes(lambda:box.locator("button").all_inner_texts(),["Jobs","Resumes","Settings"])==["Jobs","Resumes","Settings"],"DAY-10 pages without a record")
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at(0),parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
     page.click("#disconnect"); sign_in(page,url); section(page,"Apps"); says("9 jobs worth your time"); says("So the picks do not know your lowest pay or your years."); expect(not page.locator("#hunt").is_visible(),"the list shows under Today")
     given = kept.own(); given["pay"]["floor"] = 40000; given["titles"].update(exclude=[],exclude_unless_in_lane=[]); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(given)); section(page,"Status"); section(page,"Apps"); comes(lambda:"So the picks do not know" in text(),False); expect("So the picks do not know" not in text(),"DAY-10 the settings arrived")
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     key("l"); expect(comes(title,EVIL)==EVIL and about(1)["decision"] is None and "comes back after the others" in told(),"DAY-4 later: "+told())
     # Not interested, one press on a reason. X again puts the reasons away.
     key("x"); expect(active()=="why experience","DAY-11 the reasons are not reached: "+active()); every("why"); page.keyboard.press("x"); expect(not box.locator(".jobwhy").is_visible() and active()=="do X","the reasons stay: "+active()); page.keyboard.press("x")
-    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click(); says("is out. Reason: "); expect(about(2)["decision"]["status"]=="passed","DAY-4 not interested"); says("Head Gardener"); view("Today").click(); box.get_by_text("Search rules and results",exact=True).click(); says("1, see why"); box.locator(".lookmore").click(); says("Jobs like one you refused for its pay"); says("1 left out"); box.locator(".lookmore").click()
+    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click(); says("is out. Reason: "); expect(about(2)["decision"]["status"]=="passed","DAY-4 not interested"); says("Head Gardener"); view("Jobs").click(); box.get_by_text("Search rules and results",exact=True).click(); says("1, see why"); box.locator(".lookmore").click(); says("Jobs like one you refused for its pay"); says("1 left out"); box.locator(".lookmore").click()
     # An independent client changes the same stage with another reason before this request reaches Atlas.
     pick = box.locator(".jobline-pick",has_text="Head Gardener")
     pick.click()
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect("Location or commute" in c["decision"]["notes"],"The independent refusal was lost")
     call(url,"job-search/undo",request_id="reset-other",posting=id(3),version=c["version"])
     page.evaluate("loadJobs()")
-    view("Today").click(); pick.wait_for()
+    view("Jobs").click(); pick.wait_for()
     prior = len(about(3)["history"])
     # A lost answer: the press can be repeated and counts once.
     box.locator(".jobline-pick",has_text="Head Gardener").click(); comes(title,"Head Gardener with a very long title "+"Unbroken"*9); page.route("**/job-search/decide",lambda r:(r.fetch(max_retries=2),r.abort())); page.route("**/job-search/postings/*",lambda r:r.abort()); pressed("Save"); says("Couldn’t confirm this change."); page.unroute("**/job-search/decide"); page.unroute("**/job-search/postings/*")
@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     n = lambda:sum(bool(about(i)["decision"]) for i in range(1,10)); before = n(); key("s"); comes(lambda:title()!=was,True); page.keyboard.press("s"); page.wait_for_timeout(300); expect(n()==before+1,f"DAY-4 a double press decides {n()-before} times")
     stays = title(); extra = dict(call(url,"job-search/day?day="+day(0)+"&since="+day(0)+"T00:00:00%2B00:00&size=99")["picks"][0],id=id(99),title="A better one",rank=99)
     def better(r): a = r.fetch(); g = a.json(); r.fulfill(response=a,json={**g,"picks":[extra,*g["picks"]],"waiting":g["waiting"]+1})
-    more = f"Today{page.evaluate('jobs.data.waiting')+1}"; page.route("**/job-search/day*",better); page.evaluate("loadJobs()"); comes(lambda:more in view("Today").inner_text().replace("\n",""),True); expect(title()==stays,"a new pick takes the place of the one on the screen: "+title()); page.unroute("**/job-search/day*")
+    more = f"Jobs{page.evaluate('jobs.data.waiting')+1}"; page.route("**/job-search/day*",better); page.evaluate("loadJobs()"); comes(lambda:more in view("Jobs").inner_text().replace("\n",""),True); expect(title()==stays,"a new pick takes the place of the one on the screen: "+title()); page.unroute("**/job-search/day*")
     # Undo that another tab was faster than is not called undone. One whose answer never came can be pressed again.
     key("s"); comes(lambda:press("Undo").count(),1); m = int(stays.split()[-1]); call(url,"job-search/decide",request_id="t2",posting=id(m),version=about(m)["version"],change='{"status":"interview"}'); press("Undo").click(); says("The page shows what Atlas holds now."); expect("Undone" not in told() and about(m)["decision"]["status"]=="interview","DAY-4 a refused undo: "+told())
     key("s"); comes(lambda:press("Undo").count(),1); page.route("**/job-search/undo",lambda r:r.abort()); press("Undo").click(); says("Couldn’t confirm this change."); page.unroute("**/job-search/undo"); press("Retry change").click(); says("Undone.")
@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     says("You have decided about every job"); says("Nothing else is worth a look right now."); every("done")
     # DAY-10. Old records, weak ones only, and no list to open a job from.
     def old(r): a = r.fetch(); r.fulfill(response=a,json={**a.json(),"as_of":at(40),"newest":at(40),"picks":[],"decided":0,"waiting":0,"left_out":{},"way":dict(found=3,worth=0,applied=0,answered=0,offers=0)})
-    page.route("**/job-search/day*",old); view("Today").click(); says("40 days ago, so some may be gone"); says("No job that waits for your decision has a rating"); page.unroute("**/job-search/day*")
+    page.route("**/job-search/day*",old); view("Jobs").click(); says("40 days ago, so some may be gone"); says("No job that waits for your decision has a rating"); page.unroute("**/job-search/day*")
     page.route("**/job-search/find",lambda r:r.abort()); page.evaluate("hunt.parts=hunt.data=null;loadJobs()"); comes(lambda:"40 days ago" in text(),False); box.get_by_role("button",name="Applied").first.click(); box.locator(".jobapp").first.click(); says("could not be read"); page.unroute("**/job-search/find"); page.evaluate("loadHunt(false,false,true)"); comes(lambda:page.evaluate("!!hunt.parts"),True)
     # DAY-5 and DAY-6. Applications, and the way back to them.
     view("Applied").click(); says("7 applications are open"); line = box.locator(".jobapp",has_text="Orchard Hand 32").inner_text(); expect("Interview by" in line and "Prepare for the interview tomorrow" in line,"DAY-5 a line: "+line); expect("Quiet for 20 days" in text() and "Send the form, 2 days late" in text(),"DAY-5 quiet: "+text())
@@ -150,7 +150,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     sign_in(desktop,url); section(desktop,"Apps")
     # Issue 236. The list that is not on the screen is not read, and one reading follows when it is opened.
     desktop.locator("#jobday").get_by_role("button",name="Saved",exact=False).first.wait_for(); desktop.wait_for_timeout(700); expect(not finds,f"LOAD: the hidden list was read: {finds}")
-    all_jobs(desktop); desktop.locator("#hunt .post").first.wait_for(); desktop.wait_for_timeout(700); expect(len(finds)==1,f"LOAD: readings of the list: {len(finds)}"); desktop.locator(".jobviews").get_by_text("Today",exact=True).click()
+    all_jobs(desktop); desktop.locator("#hunt .post").first.wait_for(); desktop.wait_for_timeout(700); expect(len(finds)==1,f"LOAD: readings of the list: {len(finds)}"); desktop.locator(".jobviews").get_by_text("Jobs").click()
     desktop.locator("#jobday").get_by_role("button",name="Saved",exact=False).first.click()
     result = desktop.locator("#hunt .post",has_text="Head Gardener")
     result.wait_for()

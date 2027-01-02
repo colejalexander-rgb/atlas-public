@@ -120,7 +120,7 @@ function draftSettings(){if(!drafts.settings){drafts.settings=el('div','');draft
 async function loadDraftSettings(){
  const current=session,box=draftSettings(),mine=drafts.reads=(drafts.reads||0)+1;let me,s
  try{[me,s]=await Promise.all([api('job-search/drafts/me',undefined,false,15),api('job-search/drafts',undefined,false,15)])}
- catch(e){if(current===session&&mine===drafts.reads&&!drafts.me)box.replaceChildren(el('p','Drafting could not be read. '+e.message),jobRowOf(jobButton('Try again',loadDraftSettings,'drafting again')));return false}
+ catch(e){if(current===session&&mine===drafts.reads&&!drafts.me)box.replaceChildren(el('p','Drafting could not be read. '+e.message),jobRowOf(jobButton('Try again',loadDraftSettings,'drafting again')));setSums();return false}
  if(current!==session||mine!==drafts.reads)return
  const f=drafts.me;if(!f||f.read()===f.first&&f.revision!==me.revision)drafts.me=draftFacts(me)
  // A field that is about to be typed in stays, unless what is saved is something else now.
@@ -129,8 +129,9 @@ async function loadDraftSettings(){
  drawDraftSettings(s)
 }
 function drawDraftSettings(s){
+ drafts.sets=s
  const box=draftSettings(),at=box.contains(document.activeElement)&&document.activeElement,key=at&&at.key,intro=drafts.intro??=el('p','');intro.textContent=s.why?dotted(s.why):'Drafting is on. You ask for each draft while you apply, and nothing is sent to an employer.'
- box.replaceChildren(intro,drafts.me.box,draftSends(s),drafts.limits.box)
+ box.replaceChildren(intro,drafts.me.box,draftSends(s),drafts.limits.box);setSums()
  if(at&&!at.isConnected)([...box.querySelectorAll('button')].find(b=>b.key===key)||setting.title).focus({preventScroll:true});else if(at)at.focus({preventScroll:true})
 }
 function draftFacts(me){
@@ -170,7 +171,7 @@ const CAREERWAYS={role:['limits','Open your limits'],search:['searches','Open yo
 function careerBox(){
  const o=owning.data?.owner,c=o?.career,box=el('div','');box.className='day-card careerbox'
  if(!o)return null
- const go=jobButton(c.agreed_epoch?'About this look':'Look at what it sends',()=>{owning.open.add('career');openJobSettings('owner');drawOwner(true)},'career about'),h=el('h3','Where your search is going'),r=c.review
+ const go=jobButton(c.agreed_epoch?'About this look':'Look at what it sends',()=>openOwner('career'),'career about'),h=el('h3','Where your search is going'),r=c.review
  if(!r){box.append(h,el('p',c.agreed_epoch?dotted(c.why||c.not_due||'The first weekly look comes when the agents’ loop comes by'):'Once a week Claude can read how your applications went and suggest what to try or drop. It is off.'),jobRowOf(go));return box}
  const odd=x=>{const p=el('p','Not in what Atlas counted: '+x.join(', ')+'.');p.className='draftwarn';return p}
  box.append(h,el('p',runLine(r)+(r.simulated?'. Only a try, not advice.':'.')),ownerText(r.review.note),...(r.review.strange.length?[odd(r.review.strange)]:[]))
