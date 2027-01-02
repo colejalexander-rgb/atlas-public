@@ -23,12 +23,11 @@ STATES = {
 }
 AREAS = {"Job Search":"JOB","Finance":"FIN SUBS","Other apps":"BURBLE GIG INCOME FOOD SHOP","Status, services and alerts":"SERV ALERT PAGE DASH MON LIVE","Home network":"NET",
          "Backups and updates":"SAFE ONE UPDATE NEWS INSTALL HOME DESKTOP","The page and signing in":"ORBIT FRAME UI SIGN CHAT",
-         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE PROOF TEAM LINE ADVISE OWNER NOTES POOL STICK","Development":"DEV LOC DEPS ARCH REF SAFARI SPEED MEM DOCS TICK ROLE"}
+         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE PROOF TEAM LINE ADVISE OWNER NOTES POOL STICK QUEUE","Development":"DEV LOC DEPS ARCH REF SAFARI SPEED MEM DOCS TICK ROLE"}
 # Agreed text that shares a page with other text has no page of its own to carry the line. Do not add to this list: a new spec gets its own file.
 SHARED = {
     "JOB-01":("Weekly response rates","SPEC.md#job-01-v1","practice","an independent audit"),
     "SYNC-03":("Personal memory shared by ChatGPT and Claude","SHARED-MEMORY.md","installed","a try in the phone apps"),
-    "DESKTOP-01":("Atlas on the Windows desktop, now only the way back","SPEC.md#desktop-01-v2","aside",""),
     "CONTINUITY-01":("Atlas takes over the owner's older software","SPEC.md#continuity-01-v1","planned","the owner's yes before any older data is deleted"),
     "LOC-01":("Lines of code over time","apps/lines.md","installed",""),
     "AG5a":("Reports on AI use","reuse.md#inspect-local-usage","installed","a comparison with the providers' own records"),

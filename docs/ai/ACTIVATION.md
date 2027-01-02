@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-This is about agents. The owner's own chat is separate and gives agents no way to use an AI. A pause for ChatGPT holds both back.
+This is about agents. The owner's own chat gives them no way to use an AI. A pause for ChatGPT holds both back.
 
 **Almost everything is off.** Atlas's pages start only fake_provider.py, and Codex's own program cannot run. Claude's own program can run in two ways, both in the sandbox and through the gateway: one job [started by hand](#the-first-job-by-hand), and [the loop](#the-loop-by-itself) with `--real claude`. Both need a subscription's sign-in in the gateway's folder and the Docker network `atlas-gate-out`, which only the owner makes. Neither is set up on the server. Another provider (`LOOP` in atlas/ways.py) is a reviewed code change plus Cole's written yes, one at a time. No setting does it.
 
@@ -97,7 +97,7 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 6. Read the attempt's log in Atlas: how many requests the gateway let out and which it refused. Compare the account's usage page.
 7. Afterwards switch Claude off in Atlas, remove the file, revoke the sign-in in the account's settings and `docker network rm atlas-gate-out`. Until the next written yes, that computer runs nothing real again.
 
-`make_signin.py` and `first_job.py` in install/first-job do steps 3 to 6. Only the owner types the one-time code in. One such run passed on 30 December 2026, on another computer. It ticks no box above.
+`make_signin.py` and `first_job.py` in install/first-job do steps 3 to 6. Only the owner types the one-time code in. One run passed 30 December 2026, elsewhere.
 
 ### The loop, by itself
 
