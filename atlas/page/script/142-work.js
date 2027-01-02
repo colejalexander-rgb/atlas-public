@@ -32,7 +32,7 @@ function workBody(data){
   const by=el('div','');by.className='seg';by.setAttribute('role','group');by.setAttribute('aria-label','Period')
   by.append(...['week','month'].map(k=>button(k==='week'?'Weeks':'Months',()=>{S.by=k;S.from=null},S.by===k)))
   if(!periods.length){root.append(by,el('p','No pull request is counted yet.'));return}
-  const [start,total,models]=periods[at],open=workOpen(S.by,start,data.at)
+  const [start,total,models]=periods[at],open=workOpen(S.by,start,data.read||data.at)
   // The newest period follows as new ones come. An older one that was picked stays.
   const pick=i=>{S.from=i===periods.length-1?null:periods[i][0]}
   const step=(label,to)=>{const b=button(label,()=>pick(to));b.disabled=to<0||to>=periods.length;return b}
@@ -51,7 +51,8 @@ function workBody(data){
   root.append(el('p','Tokens are unknown for all '+many(total,'pull request','pull requests')+': the counts are in your private memory, which Atlas has no key to read. What is left of each allowance is on Usage.'),
    aboutFold('How this is counted',el('p','A line is credited to the commit that wrote it. A pull request counts for every model that signed a commit in it. Still there means main holds the line now, edits and moves between files count as replaced, and documentation is left out.'),
     el('p','Models get different tasks, so the figures say what happened and not which model is better. Weeks start on Monday, in UTC.')))
-  if(held)root.querySelector?.('[data-key="'+CSS.escape(held)+'"]')?.focus({preventScroll:true})
+  // A press on Earlier or Later may switch that button off. The keyboard then goes to the period shown.
+  if(held){const again=root.querySelector?.('[data-key="'+CSS.escape(held)+'"]');(again&&!again.disabled?again:trend.querySelector?.('[aria-pressed=true]'))?.focus({preventScroll:true})}
  }
  draw()
  return root

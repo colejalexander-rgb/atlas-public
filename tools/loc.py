@@ -52,7 +52,8 @@ def area(path):
 
 def git(*args):
     # No window flashes up when a scheduled task on Windows runs this.
-    return subprocess.check_output([*GIT, *args], stdin=subprocess.DEVNULL, timeout=120,
+    # Names with accents come as they are, so that they can be handed back to Git.
+    return subprocess.check_output([*GIT, '-c', 'core.quotepath=false', *args], stdin=subprocess.DEVNULL, timeout=120,
                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).decode(errors='replace')
 
 
@@ -78,7 +79,11 @@ def writers(sha, base, patches, brought, touched):
         if len(names) == 1 and path not in moved:
             who[path] = next(iter(names))
         else:
-            found = re.findall(r'^([0-9a-f]{40,64}) \d+ (\d+)', git('blame', '--porcelain', sha, '^'+base, '--', path), re.M)
+            try:
+                said = git('blame', '--porcelain', sha, '^'+base, '--', path)
+            except subprocess.CalledProcessError:
+                continue      # a name Git writes another way: its lines stay with the last commit, and the count goes on
+            found = re.findall(r'^([0-9a-f]{40,64}) \d+ (\d+)', said, re.M)
             who[path] = {int(line): brought[commit][1] for commit, line in found if commit in brought}
     return who
 

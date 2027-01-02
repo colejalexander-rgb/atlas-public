@@ -113,6 +113,9 @@ class Credits(unittest.TestCase):
             run('switch', '-qc', 'topic')
             commit('both.py', 'one\ntwo\n', 'First')
             commit('own.py', 'own\n', 'First')
+            # A name Git would otherwise write in quotes, worked on by two models.
+            commit('é.py', 'a\n', 'First')
+            commit('é.py', 'a\nb\n', 'Second')
             commit('both.py', 'one\ntwo\nthree\n', 'Second')
             run('switch', '-q', 'main')
             commit('main.py', 'main\n', 'Third')
@@ -120,9 +123,9 @@ class Credits(unittest.TestCase):
             run('merge', '-q', '--no-ff', 'main', '-m', 'Take in main\n\nAI-Model: Fourth')
             run('switch', '-q', 'main')
             run('merge', '-q', '--no-ff', 'topic', '-m', 'Merge pull request #3 from topic')
-            with patch.object(loc, 'git', run), patch.object(loc, 'SEED', loc.Path(tmp, 'none')):
+            with patch.object(loc, 'GIT', ['git', '-C', tmp]), patch.object(loc, 'SEED', loc.Path(tmp, 'none')):
                 data = loc.count()
-            self.assertEqual({r[0]: r[3] for r in data['rows']}, {'First': 3, 'Second': 1, 'Seed': 1, 'Third': 1})
+            self.assertEqual({r[0]: r[3] for r in data['rows']}, {'First': 4, 'Second': 2, 'Seed': 1, 'Third': 1})
             # The merge of main is no work of its own, and what main brought is not this pull request's.
             self.assertEqual({m[0]: m[1] for m in data['work']['week'][0][2] if m[1]}, {'First': 1, 'Second': 1})
             self.assertEqual(data['work']['week'][0][1], 1)

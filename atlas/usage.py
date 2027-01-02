@@ -149,7 +149,8 @@ def built_snapshot():
 def code_snapshot():
     """The newer of the count made with this copy and the one the reader last sent."""
     built = built_snapshot()
-    if not followed or built and built.get('at',0)>followed['at']: return built
+    # Of two counts of one main, a reader from before LOC-02 sends the one without the work by model.
+    if not followed or built and (built.get('at',0),'work' in built)>(followed['at'],'work' in followed): return built
     # A copy that shows recorded figures does not know which revision it runs.
     runs = built.get('revision') if built and not built.get('recorded') else None
     return dict(followed,built=runs)

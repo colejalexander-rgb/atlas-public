@@ -41,7 +41,7 @@ WORK = dict(week=[["2026-12-21",3,[["Claude Sonnet 5.6",3,900,800,300,90]]],
             month=[["2026-12-01",44,[["Claude Opus 5.6",44,30000,24000,17000,4000]]]])
 def with_work(route):
     answer = route.fetch(); body = answer.json(); log = body.get("usage_log")
-    if log is not None: log["code"] = dict(log.get("code") or {},at=1_798_900_000,work=WORK)
+    if log is not None: log["code"] = dict(log.get("code") or {},at=1_798_900_000,read=1_798_900_000,work=WORK)
     route.fulfill(response=answer,json=body)
 def working(page,url):
     page.route("**/v1/overview*",with_work); fresh(page); section(page,"Development")
