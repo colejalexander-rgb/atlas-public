@@ -48,3 +48,7 @@
 1. TICK-5. Made-up issues and changes give each of the seven states, and unknown where a record is missing. Test: atlas/test_repo_tickets.py.
 2. TICK-6. Each kind of waiting thing is listed, and the to-do list is unknown. Test: atlas/test_needs_me.py and atlas/smoke_tickets.py.
 3. TICK-7. Off, nothing is told. On, each new thing is told once and the backlog never. An unread source neither forgets nor repeats. Test: atlas/test_needs_me.py.
+
+## TICK-01 v3
+
+2 January 2027. v2 stands, but the closed lists are read in pages of 25, back to the oldest ticket shown and at most 8 pages at first, and kept between reads and restarts in a file beside the database, in no backup. One that fails or is slow leaves the open tickets shown, with a line on what is missing. By GitHub's count of what is left this hour, a long read stops at 30 and a look for what is new at 10.
