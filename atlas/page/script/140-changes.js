@@ -28,6 +28,8 @@ function changeView(x){
 // What is not in order about a project comes before the changes. One that is fine only shares a line.
 function projectLine(p){
  const from=p.read_at?'The list below is from '+ago(p.read_at)+'.':'There is no list yet.',name=p.repo+(p.simulated?' · sample data':'')
+ // No report at all is another thing than a report that brought no list.
+ if(p.silent)return item(name,'reader stopped','Nothing new arrives, so this list stands still.','Last report from the reader: '+ago(p.tried_at)+'.',from)
  if(p.trouble)return item(name,p.stale||!p.read_at?'unknown':'not updated',sentence(TROUBLES[p.trouble])+'. Last tried '+ago(p.tried_at)+'.',from)
  if(!p.read_at)return item(name,'not read yet','No reader has reported on it.')
  if(p.stale)return item(name,'old','No reader has reported on it lately.',from)

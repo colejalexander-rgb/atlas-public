@@ -43,6 +43,12 @@ def job_copy(added):
     # An import made once, long ago, does not mean that a copy comes every day.
     if added is None and (not row or core.now()-row[0]>COPY): return None
     return row[0] if row else added,None,()
+def allowance_reader(added):
+    # The time of its last reading. A restore forgets which sign-in was the reader and keeps this, so a reader that was
+    # not set up again on a new computer is still told.
+    with store(False,patient=True) as c: heard, = c.execute("SELECT max(sent) FROM allowance_readers").fetchone()
+    if heard is None or added is None and core.now()-heard>COPY: return None
+    return heard,None,()
 def pr_reader(added):
     with store(False,patient=True) as c:
         heard, = c.execute("SELECT max(tried) FROM change_latest JOIN change_projects USING(repo) WHERE simulated=0").fetchone()
@@ -52,7 +58,8 @@ def pr_reader(added):
 JOBS = (("atlas-bank-sync","Bank sync",bank_sync,13*3600,bank.EVERY,"No good sync for 13 hours"),
     ("atlas-job-fetch","Job fetching",job_fetching,25*3600,job_fetch.EVERY,"No finished run for 25 hours"),
     ("atlas-job-copy","Job Search daily copy",job_copy,COPY,0,"No copy for 48 hours"),
-    ("atlas-pull-requests","Pull request reader",pr_reader,3600,0,"Nothing heard from it for an hour"))
+    ("atlas-pull-requests","Pull request reader",pr_reader,3600,0,"Nothing heard for an hour, so pull requests and line counts stand still"),
+    ("atlas-allowance","Allowance reader",allowance_reader,3600,0,"Nothing heard for an hour, so the allowance figures stand still"))
 
 def judge(good,wrong,tries,limit,every,late,told,catching_up):
     """The state and the reason. told is whether it is already told as not well."""

@@ -108,7 +108,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [SERV-02](specs/SERV-02.md) | Notices when a listed service stops | installed | Readings from the older apps, if any stay in use |
 | [SERV-03](specs/SERV-03.md) | Readings from the listed apps | practice | A list of real apps. Its schedule is for Linux only |
 | [SERV-04](specs/SERV-04.md) | How often each app is used | practice | One real app that uses it |
-| [SERV-05](specs/SERV-05.md) | Atlas's own timed jobs on Services | installed | The four jobs seen over a night off |
+| [SERV-05](specs/SERV-05.md) | Atlas's own timed jobs on Services | installed | The jobs seen over a night off, and v2 waits for a merge |
 
 ## Home network
 

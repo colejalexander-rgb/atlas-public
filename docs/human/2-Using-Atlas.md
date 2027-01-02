@@ -101,7 +101,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 - **Atlas's own version** says what runs here and what is newer. [Updates](3-At-Home.md#updates) has the details.
 - **Accepted work** shows what became of results you accepted. Once set up, accepting one opens a pull request at GitHub, where anyone can read it. Nothing is merged.
-- **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
+- **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here. When its reader has stopped, it says so and shows when the last report came.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Lines of code** shows the project's size by area or model. Press a row to hide it; drag the strip to zoom.
 
@@ -109,7 +109,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 ## Status, Network, Records and Settings
 
-- An open app follows what changes in Atlas by itself, within seconds.
+- Apps update by themselves.
 - **Status** shows the computer Atlas runs on, live and in graphs up to 1 year, its uptime, drive and copies, and the **services** Atlas runs by itself.
 - To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
 - **Network** shows NextDNS counts, once that is set up.
