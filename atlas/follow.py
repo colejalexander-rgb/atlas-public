@@ -75,6 +75,9 @@ def alerting(c):
     now = row(c)
     r = now["report"]
     if not r: return []      # there never was one here
+    # Every sign-in of the updater revoked: the owner switched it off.
+    signins,working_ones = c.execute("SELECT count(*),sum(revoked=0) FROM identities WHERE name GLOB 'updater-*'").fetchone()
+    if signins and not working_ones: return []
     bad = r["last"] and WORDS.get(r["last"]["outcome"])
     found = [("update",bad)] if bad else []
     if r.get("again"): found.append(("yes",AGAIN))

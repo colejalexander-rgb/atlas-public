@@ -228,19 +228,25 @@ class Pressure(Status):
     def test_memory_that_stays_high_is_told_once(self):
         """HEALTH-1."""
         self.run_for(30,memory_pct=40); self.run_for(5,memory_pct=95); self.assertEqual(self.told(),[],"a busy moment")
-        self.run_for(60,memory_pct=95); self.assertEqual(self.told(),["box: memory has stayed over 90% full"])
+        self.run_for(60,memory_pct=95); self.assertEqual(self.told(),["box: memory has been 90% full or more on average for half an hour"])
         self.run_for(60,memory_pct=88); self.assertEqual((self.open(),len(self.told())),(["memory"],1),"not clearly lower yet")
         self.run_for(60,memory_pct=80); self.assertEqual(self.told()[1:],["box: memory is no longer staying high"])
     def test_a_disk_that_fills_fast_is_told_once(self):
         """HEALTH-2."""
-        self.run_for(1,disk_pct=60); self.clock += 20*3600; self.run_for(15,disk_pct=70)
+        self.run_for(1,disk_pct=60); self.clock += 20*3600; self.run_for(60,disk_pct=70)
         self.assertEqual(self.told()[-1],"box: the disk is filling fast. It is 70% full and at the past day's pace is full within a week")
         self.assertEqual(sum("filling" in line for line in self.told()),1)
+        self.clock += 3600; self.run_for(70,disk_pct=70); self.assertEqual(sum("filling" in line for line in self.told()),1,"it stays open, quietly")
         self.run_for(1,disk_pct=92); self.run_for(20,disk_pct=92)
         self.assertEqual((self.told()[-1],sum("no longer" in line for line in self.told())),("box: disk is 92% full",0),"full is not the end of filling")
+    def test_a_file_that_is_gone_again_says_nothing(self):
+        """HEALTH-2."""
+        self.run_for(1,disk_pct=66); self.clock += 20*3600
+        for _ in range(3): self.run_for(50,disk_pct=66); self.run_for(5,disk_pct=75); self.run_for(30,disk_pct=66)
+        self.assertEqual(self.told(),[])
     def test_a_rise_on_an_empty_disk_says_nothing(self):
         """HEALTH-2."""
-        self.run_for(1,disk_pct=20); self.clock += 20*3600; self.run_for(15,disk_pct=30)
+        self.run_for(1,disk_pct=20); self.clock += 20*3600; self.run_for(60,disk_pct=30)
         self.assertNotIn("filling",self.alerts())
 
 class DriveAndPower(ApiCase):

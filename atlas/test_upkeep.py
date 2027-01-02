@@ -72,6 +72,12 @@ class Allowance(Jobs):
         self.sent(); self.run_for(2*HOUR); told = self.told(); self.assertEqual(len(told),1)
         self.sql("UPDATE allowance_readers SET reader=NULL"); self.run_for(HOUR)
         self.assertEqual((self.sql("SELECT 1 FROM alerts"),self.told()),([],told))
+    def test_a_newly_named_reader_is_not_late_before_its_first_reading(self):
+        self.sent(); self.run_for(600); self.sql("UPDATE identities SET revoked=1 WHERE name='meter'"); self.run_for(2*HOUR)
+        self.scoped("meter-2","report")
+        revision = next(r["revision"] for r in self.get("owner","allowance")["readers"] if r["provider"]=="claude")
+        self.ok("owner","allowance/claude",revision=revision,reader="meter-2"); self.run_for(2*HOUR)
+        self.assertEqual(self.told(),[])
     def test_one_that_stopped_long_ago_is_not_listed(self):
         self.sent(upkeep.COPY+1); self.watch.tick(); self.assertEqual(self.listed(),{})
 
@@ -115,6 +121,13 @@ class List(Jobs):
         """HEALTH-6."""
         self.project(); self.read(); self.run_for(600); self.sql("UPDATE identities SET revoked=1 WHERE name='reader'"); self.run_for(3*HOUR)
         self.assertEqual(self.told(),[])
+    def test_a_restored_reader_with_a_new_sign_in_and_no_list_is_told(self):
+        self.project(); self.read(); self.sql("UPDATE change_latest SET old=1"); self.sql("UPDATE identities SET revoked=1 WHERE name='reader'")
+        self.scoped("reader-2","report"); self.clock += 60
+        for _ in range(12):
+            self.ok("reader-2","changes/report",repo=REPO,private=False,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),trouble="limit")
+            self.run_for(600)
+        self.assertEqual(len(self.told()),1)
     def test_a_disconnected_bank_raises_nothing(self):
         self.connect(); self.run_for(600); bank.file().unlink(); self.run_for(HOUR); self.assertEqual(self.told(),[])
     def test_a_sample_project_is_no_reader(self):

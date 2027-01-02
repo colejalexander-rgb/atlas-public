@@ -118,6 +118,13 @@ class Updates(ApiCase):
         wait(60); self.assertEqual([[follow.QUIET_UPDATER]],lines())
         self.tell(); alerts.tick(); self.clock += alerts.SETTLE; self.tell(); alerts.tick()
         self.assertEqual(["The updater is reporting again"],lines()[0])
+    def test_an_updater_whose_sign_in_was_revoked_raises_nothing(self):
+        """HEALTH-6."""
+        lines = lambda:[n["lines"] for n in self.get("owner","overview")["alerts"]["notices"]]
+        self.tell(); self.sql("UPDATE identities SET revoked=1 WHERE name GLOB 'updater-*'")
+        alerts.started = self.clock-alerts.QUIET
+        for _ in range(30): self.clock += 60; alerts.tick()
+        self.assertEqual([],lines())
     def test_a_press_that_ended_otherwise_asks_for_no_yes(self):
         again = lambda:self.get("owner","updates")["report"]["again"]
         def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["settings"])["pull"]["asked"]

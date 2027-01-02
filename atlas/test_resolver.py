@@ -178,6 +178,10 @@ class NextDns(Dns):
         for _ in range(5): self.count(api_ok=False,queries_total=None,queries_blocked=None,queries_month=None); self.hours(1)
         self.assertEqual((["api"],1),([a["key"] for a in self.alerts()],self.notices()))
         self.count(); self.hours(1); self.count(); self.hours(1); self.assertEqual([],self.alerts())
+    def test_one_failed_read_now_and_then_rings_nothing(self):
+        """HEALTH-4."""
+        for n in range(9): self.count(**(dict(api_ok=False,queries_total=None,queries_blocked=None,queries_month=None) if n%3==0 else {})); self.hours(1)
+        self.assertEqual(0,self.notices())
     def test_a_revoked_reader_rings_nothing(self):
         self.count(); self.sql("UPDATE identities SET revoked=1 WHERE name='report'"); self.hours(8)
         self.assertEqual(([],0),(self.alerts(),self.notices()))

@@ -106,11 +106,12 @@ def alerting(c):
     for r in readings(c):
         if r["name"] in off: continue
         source = "dns:"+r["name"]
-        def alert(key,text,level="problem"): return dict(source=source,key=key,level=level,text=text)
+        def alert(key,text,level="problem",**more): return dict(source=source,key=key,level=level,text=text,**more)
         found = []
         if r["kind"]=="nextdns":      # Lookups at home do not depend on its reader. Only the counts do, so nothing else of it rings
-            if not r["fresh"]: found.append(alert("contact",f"{r['name']}: the lookup counts are no longer being read","unknown"))
-            elif r["api"]=="error": found.append(alert("api",f"{r['name']}: the lookup counts cannot be read","unknown"))
+            # It runs once an hour. A missed turn after a start, and one failed read, must pass before anything rings.
+            if not r["fresh"]: found.append(alert("contact",f"{r['name']}: the lookup counts are no longer being read","unknown",grace=75*60))
+            elif r["api"]=="error": found.append(alert("api",f"{r['name']}: the lookup counts cannot be read","unknown",grace=COUNTS_AGE))
         elif not r["fresh"]: found.append(alert("contact",f"No current DNS reading from {r['name']}","unknown"))
         elif r["state"]=="not answering": found.append(alert("answer",f"DNS on {r['name']} is not answering. Devices using it cannot look up addresses"))
         else:

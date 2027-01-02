@@ -51,7 +51,8 @@ def choose(name:Name,req:Choice,authorization:str|None=Header(None)):
             row = c.execute("SELECT scope FROM identities WHERE name=? AND revoked=0",(req.reader,)).fetchone()
             if not row: fail(404,"There is no such sign-in")
             if row[0]!="report": fail(409,"Name a sign-in that can only send readings")
-        c.execute("UPDATE allowance_readers SET revision=revision+1,reader=? WHERE provider=?",(req.reader,name))
+        # Another reader has not been heard yet, so the last one's time is not its own (MON-02).
+        c.execute("UPDATE allowance_readers SET revision=revision+1,sent=CASE WHEN reader IS ? THEN sent END,reader=? WHERE provider=?",(req.reader,req.reader,name))
         return show(c,name)
     return mutate(authorization,"owner",f"allowance:{name}",req,op)
 

@@ -90,7 +90,7 @@ def check(c):
                 if (text,held,None,None)!=(row["text"],row["held"],row["clear"],row["missing"]):
                     c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
                         (text,held,row["clear"] is not None and not fainter,name,key))
-            waited = level=="problem" or now-row["opened"]>=GRACE
+            waited = level=="problem" or now-row["opened"]>=a.get("grace",GRACE)
             quiet = starting and key=="contact" and heard.get(name,now)<started
             if not held and not quiet and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
                 c.execute("UPDATE alerts SET told=? WHERE source=? AND key=?",(level,name,key)); problem.append(a["text"])

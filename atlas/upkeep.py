@@ -58,9 +58,10 @@ def allowance_reader(added):
     return heard,None,()
 def pr_reader(added):
     with store(False,patient=True) as c:
-        # old marks what came with a restored copy. The owner's own sign-in is in no list of identities.
+        # A sign-in that a restore or the owner revoked is no reader. The owner's own is in no list of identities, and old marks
+        # what came with a restored copy.
         rows = c.execute("""SELECT l.tried,l.at,l.trouble,p.added FROM change_latest l JOIN change_projects p USING(repo)
-            WHERE p.simulated=0 AND l.old=0 AND l.actor NOT IN (SELECT name FROM identities WHERE revoked=1)""").fetchall()
+            WHERE p.simulated=0 AND (l.actor IN (SELECT name FROM identities WHERE revoked=0) OR l.actor='owner' AND l.old=0)""").fetchall()
     if not rows: return None
     now,heard = core.now(),max(r[0] for r in rows)
     # It is heard from, but no try for any project brings a list. Then the newest list is what counts, not the last try.

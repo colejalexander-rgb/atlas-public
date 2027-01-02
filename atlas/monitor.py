@@ -89,7 +89,7 @@ RESTORE_DAYS = 30
 DRIVE_HOT = 65     # °C. Above what an SSD sees at work
 BACKUP_MAX_HOURS = 48   # roadmap C7: a reporter may ask for less, never more
 MEMORY_HIGH,MEMORY_CLEAR = 90,85   # average percent of the last half hour. An open alert stays until it is clearly lower
-DISK_RISE,DISK_DAYS = 5,7          # points in a day before a pace means anything, and how soon full at that pace is told
+DISK_RISE,DISK_DAYS,DISK_HELD = 5,7,3   # points in a day before a pace means anything, how soon full at it is told, and what keeps that open
 SIGN_IN_WARN_HOURS = 24 # a sign-in that is about to end is told this long before
 def recent(at):
     """Whether a restore was tested lately. Without a date, or with one still to come, nobody can tell."""
@@ -132,7 +132,7 @@ def problems(s):
             for x in s["services"] if x["state"]!="running"]
     if (s["disk_pct"] or 0)>=90: out.append(alert("disk",f"{name}: disk is {s['disk_pct']:.0f}% full"))
     elif filling(s): out.append(alert("disk-filling",f"{name}: the disk is filling fast. It is {s['disk_pct']:.0f}% full and at the past day's pace is full within a week"))
-    if (s.get("memory_mean") or 0)>=MEMORY_HIGH: out.append(alert("memory",f"{name}: memory has stayed over {MEMORY_HIGH}% full"))
+    if (s.get("memory_mean") or 0)>=MEMORY_HIGH: out.append(alert("memory",f"{name}: memory has been {MEMORY_HIGH}% full or more on average for half an hour"))
     if (s["temp_c"] or 0)>=90: out.append(alert("temperature",f"{name}: temperature is {s['temp_c']:.0f} °C"))
     d = s.get("drive") or {}
     if d.get("healthy") is False: out.append(alert("drive",f"{name}: the drive says it is failing"))
@@ -155,10 +155,11 @@ def problems(s):
     return out
 
 def filling(s):
-    now,low = s["disk_pct"],s.get("disk_low")
-    if now is None or low is None: return False
-    rise = now-low
-    return rise>=DISK_RISE and now+DISK_DAYS*rise>100
+    """Still rising, by enough in the past day to be full within a week. One step up that then holds is told at most once."""
+    level,low,before = s.get("disk_level"),s.get("disk_low"),s.get("disk_before")
+    if s["disk_pct"] is None or None in (level,low,before): return False
+    rise = level-low
+    return rise>=DISK_RISE and level>before and level+DISK_DAYS*rise>100
 
 def unread(s,key):
     """Whether this reading says nothing about an open problem, so it must not be taken as fixed."""
@@ -168,7 +169,8 @@ def unread(s,key):
     if key.startswith("signin") and s["backup"]["status"]=="unknown": return True
     if key=="memory": return s.get("memory_mean") is None or s["memory_mean"]>=MEMORY_CLEAR
     # Past 90% the disk is told as full in place of filling, which is not thereby over.
-    if key=="disk-filling": return s["disk_pct"] is None or s["disk_pct"]>=90
+    # It stays open while the past day still shows a fair part of the rise, so that a pace near the line does not ring again and again.
+    if key=="disk-filling": return s["disk_pct"] is None or s["disk_pct"]>=90 or None in (s.get("disk_level"),s.get("disk_low")) or s["disk_level"]-s["disk_low"]>=DISK_HELD
     d = s.get("drive") or {}
     unsaid = dict(disk=s["disk_pct"],temperature=s["temp_c"],power=s.get("power"),**{"drive":d.get("healthy"),"drive-errors":None if s.get("unsure") else d,"drive-temperature":d.get("temp_c")})
     return key in unsaid and unsaid[key] is None
