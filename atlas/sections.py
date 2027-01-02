@@ -23,7 +23,7 @@ def sections(c,actor):
              "Status":True,
              "Usage":holds(c,"SELECT 1 FROM attempts WHERE simulated=0"),      # what a real AI used here
              "Home":holds(c,"SELECT 1 FROM receivers WHERE simulated=0"),
-             "Network":holds(c,"SELECT 1 FROM resolvers WHERE simulated=0"),
+             "Network":actor=="owner" or holds(c,"SELECT 1 FROM resolvers WHERE simulated=0"),      # NET-02: the owner sees what it waits for
              "Settings":actor=="owner"}      # FRAME-01
     return [name for name,yes in shown.items() if yes]
 

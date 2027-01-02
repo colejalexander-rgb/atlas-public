@@ -99,7 +99,7 @@ Five tiles at the top say what needs you, or **unknown**. Press one to go there.
 - **Status** shows the computer Atlas runs on, its graphs, what each service uses, drive, copies and Atlas's own **services**. A reading needs its small program on the server, and shows unknown without it.
 - Atlas raises a notice when a reader goes quiet, memory stays high, the disk is filling fast or the updater stops reporting. A reader you switched off raises none.
 - For problems on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
-- **Network** shows NextDNS counts, once set up.
+- **Network** shows how much NextDNS blocked, by day. It reads unknown until set up.
 - **Settings** has **What’s new**, colors, phone alerts, devices and limited sign-ins (**Revoke** cancels one), **Activity** and each app's settings.
 
 **Chat** with ChatGPT is built and off. [A practice copy](../ai/atlas.md) with made-up data has more screens.

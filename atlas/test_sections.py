@@ -29,12 +29,13 @@ class Sections(ApiCase):
             self.assertEqual((True,EVERY,["Job Search","GigCheck","Finance"]),self.seen("phone"),value)
     def test_off_shows_only_what_has_something_real(self):
         self.off(); self.scoped("phone","read")
-        self.assertEqual((False,["Today","Apps","Development","Agents","Status","Settings"],["Job Search","Finance","Burble","Food","Income experiments"]),self.seen())
+        self.assertEqual((False,["Today","Apps","Development","Agents","Status","Network","Settings"],["Job Search","Finance","Burble","Food","Income experiments"]),self.seen())
         self.assertEqual((False,["Today","Development","Status"],[]),self.seen("phone"))
         # A sample resolver or receiver is not a real one.
         self.resolver("sample-pihole",True); self.receiver("sample-radio",True)
-        self.assertEqual(["Today","Apps","Development","Agents","Status","Settings"],self.seen()[1])
-        self.receiver("attic",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Settings"],self.seen()[1])
+        self.assertEqual(["Today","Apps","Development","Agents","Status","Network","Settings"],self.seen()[1])
+        self.receiver("attic",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Settings"],self.seen()[1])
+        self.assertEqual(["Today","Development","Status","Home"],self.seen("phone")[1])      # NEXT-7: no resolver yet
         self.resolver("pihole",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Settings"],self.seen()[1])
         self.ok("owner","services",id="web",name="Web app")
         self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Settings"],self.seen()[1])
