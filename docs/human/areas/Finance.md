@@ -52,12 +52,38 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 
 ## What bothers you
 
-Nothing is on record about Finance itself.
+It takes about a second or more to open ([issue 236](https://github.com/colejalexander-rgb/atlas-public/issues/236)).
 
 ## Open questions
 
 - What annoys you when you use it?
 - Which one number should the top of the page answer?
 - Do you miss anything from the older app, now that it is off?
+
+## For whoever builds it
+
+**Which file does what**
+
+- `atlas/ledger.py` holds the records and answers the page. `atlas/ledger_shape.py` says what each column holds.
+- `atlas/ledger_edit.py` stores what the owner changes, with what stood before, so the newest can be undone first.
+- `atlas/bank.py` fetches from SimpleFIN Bridge, `atlas/bank_merge.py` merges and `atlas/bank_reads.py` notes days read in full.
+- `apps/finance/figures.js` works out what is owed, owned and spent, inside the page. `apps/finance/plan.js` works out bills, budget and how long the cash lasts.
+- `apps/finance/pace.js`, `apps/finance/loans.js`, `apps/finance/subscriptions.js` and `apps/finance/endday.js` add daily spending, loan payoff, price rises and the day the cash runs out.
+- `atlas/page/script/210-finance.js` draws the screen, and files 215 to 220 add its cards.
+- `atlas/ledger_import.py` and `atlas/ledger_settings.py` bring in the older app's records and settings.
+- `atlas/test_ledger.py` holds the main tests. The figures have tests beside them in apps/finance.
+
+**What must stay true**
+
+- Only the owner's sign-in reads or writes finance records.
+- In Atlas a positive amount is money in. The page's figures use the older app's way. `atlas/bank_merge.py` turns the bank's sign into the older app's, and only `atlas/ledger_shape.py` turns between that and Atlas's.
+- The bank connection only reads. Its access address stays in a file beside the database, in no backup, log or answer.
+- A change answers with a count only, so no name, text or amount reaches the audit list.
+- Once the bank added records, or while an owner's change stands, another copy cannot be imported, even as a replacement.
+- The figures keep the older app's arithmetic, function by function.
+
+**Open problems**
+
+- A stuck bank that keeps sending old rows is not noticed yet.
 
 For the technical side, see [records and bank](../../ai/apps/RECORDS.md), [figures](../../ai/apps/FIGURES.md), [run rate](../../ai/apps/PACE.md), [loans](../../ai/apps/LOANS.md) and [bills, budget and cash](../../ai/apps/PLAN.md).

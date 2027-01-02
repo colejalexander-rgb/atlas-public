@@ -69,6 +69,15 @@ class Docs(unittest.TestCase):
         self.assertEqual([],self.wrong(guide,"**A heading.** Press **Fetch now**, then **Switch to ...**.\n- **Point:** text"))
         self.assertIn("**Fetch later**",self.wrong(guide,"Press **Fetch later**.")[0])
 
+    def test_an_area_page_is_short_and_has_its_roles(self):
+        said = self.wrong("docs/human/areas/Job-Search.md","x"*8001)
+        self.assertIn("docs/human/areas/Job-Search.md has 8001 characters, 1 more than an area page holds. Shorten it",said)
+        self.assertIn("docs/ai/roles/owner-job-search.md is missing",said)
+        self.assertIn("docs/ai/roles/updater.md is missing",said)
+        for role in ("owner-job-search",*docs.HELPERS): self.put(f"docs/ai/roles/{role}.md","# Role\n")
+        self.assertEqual([],self.wrong("docs/human/areas/Job-Search.md","x"*8000))
+        self.assertIn("docs/ai/roles/updater.md names Codex. A role file names no AI provider",self.wrong("docs/ai/roles/updater.md","Ask Codex."))
+
     def test_a_long_document_says_by_how_much(self):
         self.assertIn("1250 words, 50 more",self.wrong("docs/ai/a.md","word "*1250)[0])
         (self.root/"docs/ai/a.md").unlink()

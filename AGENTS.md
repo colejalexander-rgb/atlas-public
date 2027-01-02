@@ -12,8 +12,8 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 
 ## Start
 
-1. State the observable result, its check and what stays unchanged in one or two lines. Follow [Start](docs/ai/MEMORY.md#start). Check open pull requests and main's actual commit before relying on a note.
-2. Read what applies: [what comes next](docs/human/ROADMAP-STATUS.md), the state of the feature (`python tools/status.py`), its spec in docs/ai/specs and, before editing code, [ARCHITECTURE.md](docs/ai/ARCHITECTURE.md). [README.md](README.md) has the setup, [HOME.md](docs/human/HOME.md) the desktop. [GOALS.md](docs/human/GOALS.md) and the roadmap decide product questions. Do not guess about live state.
+1. State the observable result, its check and what stays unchanged in one or two lines. Follow [Start](docs/ai/MEMORY.md#start). Check open pull requests and main before relying on a note.
+2. Read what applies: the [area's page](docs/human/areas/README.md), [what comes next](docs/human/ROADMAP-STATUS.md), the state of the feature (`python tools/status.py`), its spec in docs/ai/specs and, before editing code, [ARCHITECTURE.md](docs/ai/ARCHITECTURE.md). [README.md](README.md) has the setup, [HOME.md](docs/human/HOME.md) the desktop. [GOALS.md](docs/human/GOALS.md) and the roadmap decide product questions. Never guess live state.
 3. Branch from current main: `git fetch origin && git switch -c NAME origin/main`. Look for uncommitted changes first, and keep unrelated work intact.
 
 ## Build
