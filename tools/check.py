@@ -22,7 +22,7 @@ SPECS = {
     'docs/ai/specs/SERV-03.md': ('ebaecbf3a576', 'SERV-03 v1', {'SREAD-1','SREAD-2','SREAD-3','SREAD-4'}),
     'docs/ai/specs/SERV-04.md': ('ebaecbf3a576', 'SERV-04 v2', {'USE-1','USE-2','USE-3'}),
     'docs/ai/specs/SERV-06.md': ('5ffe84c98d72', 'SERV-06 v1', {'UNITS-1','UNITS-2','UNITS-3','UNITS-4','UNITS-5'}),
-    'docs/ai/specs/SERV-07.md': ('3312ea285aa0', 'SERV-07 v1', {'LIGHT-1','LIGHT-2','LIGHT-3'}),
+    'docs/ai/specs/SERV-07.md': ('31b4c14c4fc6', 'SERV-07 v1', {'LIGHT-1','LIGHT-2','LIGHT-3'}),
     'docs/ai/specs/FUEL-01.md': ('ebaecbf3a576', 'FUEL-01 v3', {'FUEL-1','FUEL-2','FUEL-3','FUEL-4','FUEL-5','FUEL-6','FUEL-7'}),
     'docs/ai/specs/CREW-01.md': ('ebaecbf3a576', 'CREW-01 v2', {'CREW-1','CREW-2','CREW-3','CREW-4','CREW-5','CREW-6'}),
     'docs/ai/specs/MAP-01.md': ('ebaecbf3a576', 'MAP-01 v1', {'MAP-1','MAP-2','MAP-3','MAP-4','MAP-5'}),

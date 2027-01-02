@@ -217,14 +217,14 @@ Then `again down`, `docker volume rm atlas-rebuild_state`, delete COPY-FOLDER an
 
 ## 8. Show your real pull requests
 
-**This holds for sections 8, 9 and 11 to 14 too.** Each is a small program outside Atlas with a sign-in that can only send readings. [SERVER.md](setup/SERVER.md) makes the sign-ins and timers.
+**This holds for sections 9 and 11 to 14 too.** Each program runs outside Atlas with a sign-in that can only send readings. [SERVER.md](setup/SERVER.md) makes the sign-ins and timers.
 
-- A program refuses a key file that others on the computer can read. Put it back with `chmod 600`.
+- A program refuses a key file that others can read. Fix it with `chmod 600`.
 - A restore signs every one of them out. Make each a new sign-in with the next number in its name.
-- To take a program's access away, open **List identities** under **Settings** and revoke its name.
+- To take access away, revoke its name in **Settings**, **List identities**.
 - To stop one: `sudo systemctl disable --now NAME.timer`.
 
-linux/changes_reader.py (timer atlas-server-changes) asks GitHub every ten minutes for the open pull requests of the listed public projects. It has no GitHub key, so it reads only what everybody can read. Private projects are not covered. It also downloads the main branch of atlas-public into ~/AtlasReader/atlas.git to count **Lines of code**. If the log keeps saying `lines not counted`, delete that folder.
+linux/changes_reader.py (timer atlas-server-changes) asks GitHub every ten minutes for the open pull requests of the listed public projects. It has no GitHub key, so private projects are not covered. It also downloads the main branch of atlas-public into ~/AtlasReader/atlas.git to count **Lines of code**. If the log keeps saying `lines not counted`, delete that folder.
 
 Name the projects on the page under **Choose the projects**. `ATLAS_LIVE_STATUS=on` must be set, or Atlas refuses real readings. To look without sending anything: `python3 linux/changes_reader.py --live --print`, with `--token-file` and `--state` as the service names them. The log is ~/AtlasReader/log.txt.
 
@@ -242,46 +242,46 @@ The server is called linux-host there. No file name, serial number or error text
 
 ## 10. Alerts on your iPhone
 
-Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, Tailscale on the phone and the https address of section 4. It rings for real readings only.
+Atlas can ring on the iPhone when something breaks, with iOS 18.4 or later, Tailscale on the phone and the https address of section 4. It rings for real readings only.
 
 1. In Safari open Atlas's https address. Press Share, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
 2. Open Atlas from the new icon and sign in there. If Face ID is refused, add the phone again there with a code from another device.
 3. In **Settings**, under **Alerts on this phone**, press **Turn on alerts** and allow it. **Send a test alert** should arrive within seconds.
 
-A new problem rings within about a minute. The news that one is over arrives without a sound. If Apple cannot be reached, Atlas tries for six hours and then drops the notice.
+A new problem rings within about a minute, its end arrives silently. If Apple cannot be reached, Atlas tries for six hours and then drops the notice.
 
 **What leaves the house.** Apple sees the home's internet address, and when, to which phone and how long a message was. The words are encrypted for that phone. They name machines and services and what is wrong, never an amount, an employer or a posting. To hide them on the lock screen, turn off Show Previews for Atlas.
 
-**To undo it** press **Turn off** on the card, for a lost phone from any other device. The keys are in push.json beside the database, in no backup. After a restore on a new computer turn alerts on again. Never start a second Atlas on a copy of that folder: it would ring too.
+**To undo it** press **Turn off** on the card (any device, if the phone is lost). The keys are in push.json beside the database, in no backup. After a restore on a new computer turn alerts on again. Never start a second Atlas on a copy of that folder: it would ring too.
 
 ## 11. An email when this computer is off
 
-Atlas cannot tell you that its own computer is off. [Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can. The timer atlas-server-checkin checks in every five minutes, and the service emails when the check-ins stop.
+[Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can say what Atlas cannot: that its computer is off. The timer atlas-server-checkin checks in every five minutes, and the service emails when the check-ins stop.
 
-- The server stays on, so any silence is a fault, by day and by night. The check has **Period** 5 minutes and **Grace Time** 20 minutes.
-- Whoever has the check's address can fake a check-in, so keep it private. It stays in ~/AtlasCheckin/address and is never printed or logged.
+- The server stays on, so any silence is a fault. The check has **Period** 5 minutes and **Grace Time** 20 minutes.
+- Whoever has the check's address can fake a check-in. It stays in ~/AtlasCheckin/address and is never printed or logged.
 - The service sees the account's email address, the home's internet address and when the server is on. Nothing else is sent.
 - The email means that the server is off or stuck, or the home's internet is down. It says nothing about Atlas itself.
 
-Test it once: disable the timer, wait 25 minutes for the email, and enable it again. Before a planned shutdown press **Pause** on the check. The next check-in ends the pause.
+Test it once by disabling the timer for 25 minutes. **Pause** the check before a planned shutdown. The next check-in ends that.
 
 ## 12. Show what NextDNS blocked
 
 install/nextdns_reporter.py asks NextDNS how many names it looked up and blocked, for the **Network** page. It never asks which names, and changes nothing there. **It has no timer on the server yet:** `server_timers.py` does not write one.
 
-**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the account. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or a command line.
+**The key is powerful.** NextDNS describes no read-only key, so it may change the account. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or command line.
 
 1. Make a key under **API** on [NextDNS's account page](https://my.nextdns.io/account) and put it into that file: `umask 077; mkdir -p ~/AtlasNextDNS; nano ~/AtlasNextDNS/key`.
 2. `python3 install/nextdns_reporter.py --print` shows what it would send. With several profiles add `--profile` and the ID.
 3. Give it a sign-in called nextdns-reader-server-1 in ~/AtlasNextDNS/token, with the lines of [SERVER.md](setup/SERVER.md#their-sign-ins), and run it with `--live`, each hour once it has a timer.
 
-The counts read unknown when the last reading is over three hours old, and a notice follows if they stay so. A day's count covers the 24 hours before its last reading, so days cannot be added up. To undo it delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
+Counts read unknown after three hours without a reading, and a notice follows if they stay so. A day's count covers the 24 hours before its last reading, so days do not add up. To undo it delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
 
 ## 13. Stay on the newest main
 
 install/updater.py (timer atlas-server-updater) runs every minute and keeps Atlas on the newest main. A merge to main is therefore a deployment. The switch is under **Development**: **Switch automatic updates on**, or **Pull from main** for one update.
 
-**What it may install.** Only the newest commit of main on which GitHub's jobs portable, docker and browser all passed, and only when the installed version is an earlier commit without local changes. Skipped, missing or unreadable counts as not passed.
+**What it may install.** Only main's newest commit, if GitHub's jobs portable, docker and browser passed (skipped or unreadable is not passed) and the installed version is an earlier commit without local changes.
 
 **When.** While nobody uses a page and nothing runs in Atlas, at most once an hour. A tap, key press or scroll holds it back for about five minutes. A page that is only open does not. A press works while pages are open and lapses after an hour. It never skips the checks or the backup.
 
@@ -294,7 +294,7 @@ install/updater.py (timer atlas-server-updater) runs every minute and keeps Atla
 
 Settings that bring in anything from outside the checkout are never installed, also after a yes. A change that adds or alters stored data installs by itself, and the page names the tables afterwards.
 
-**How.** A backup, the new image, a trial start on a copy without network, then the switch and a check that it answers, still asks for a sign-in and has lost no records. If one fails, the version before comes back with its exact database and sign-ins, and that version is not tried again by itself. The databases from before the last five updates stay in the volume as before-update-DATE.db, and what a failed version wrote as failed-update-DATE.db.
+**How.** A backup, the new image, a trial start on a copy without network, the switch, and a check that it answers, asks for a sign-in and lost no records. If one fails, the version before comes back with its exact database and sign-ins, and that version is not tried again by itself. The databases from before the last five updates stay in the volume as before-update-DATE.db, and what a failed version wrote as failed-update-DATE.db.
 
 **When you change Atlas:** a setting that decides what a start clears must be added to `NEEDED` in install/updater.py in the same pull request, or the trial gives a false answer. The trial lasts two seconds. It does not see values written over in place, or rows removed later. The updater has no GitHub key and no way in from GitHub. Atlas can only say "you may" or "please".
 
@@ -315,44 +315,44 @@ Settings that bring in anything from outside the checkout are never installed, a
 
 **When it says that a person is needed,** an update was cut short, and over 30 minutes passed or going back failed. Nothing is changed any more.
 
-1. Read the end of /var/lib/atlas-updater/AtlasUpdater/log.txt with `sudo tail`, and `sudo docker compose ps`.
+1. Read `sudo tail` of /var/lib/atlas-updater/AtlasUpdater/log.txt, and `sudo docker compose ps`.
 2. If Atlas works, delete under-way.json in that folder, and updates go on.
 3. If not, `updater --go-back`. It puts back the version and the database from before the update, sign-ins included. What was recorded since is set aside in a failed-update file.
 
-**Going back later,** because of a fault you find yourself: switch the updates off first, then [section 6](#6-installed-on-the-server).
+**Going back later:** switch updates off, then [section 6](#6-installed-on-the-server).
 
 ## 14. Read the AI allowance by itself
 
 install/allowance_reader.py (timer atlas-server-allowance, every 20 minutes) asks Claude Code, signed in by you on the server, what is left of the week and of the five hours. No model is asked, so it uses none of the allowance, and it never opens a sign-in file. It refuses to answer for a paid key.
 
 1. `claude auth login` as your own user on the server.
-2. `python3 install/allowance_reader.py --provider claude --print` sends nothing. Compare it with the account's usage page. "Not found" means that the command-line program is not installed for this user.
+2. Compare `python3 install/allowance_reader.py --provider claude --print`, which sends nothing, with the usage page. "Not found" means that the command-line program is not installed for this user.
 3. Make its sign-in and name it as the reader, by [SERVER.md](setup/SERVER.md#their-sign-ins). Until it is named, Atlas refuses its readings.
 
-After an hour without a reading the fuel gauge, if on, holds agents back, and Services says that the reader is silent. Typing one in still works. For Codex leave out `--provider claude` and name the reader for it too.
+After an hour without a reading, Services says the reader is silent and the fuel gauge, if on, holds agents back. Typing one in still works. For Codex leave out `--provider claude` and name the reader for it too.
 
 ## 15. Let agents work with Claude
 
-**Not set up on the server, and no way has been tried there.** install/connect_agents.py was made for Windows. It also needs Claude Code for the same user who runs it, and on the server the settings and Docker belong to other accounts. Prepare that as a change of its own first. The rules for agents are in [ACTIVATION.md](ACTIVATION.md).
+**Not set up or tried on the server.** install/connect_agents.py was made for Windows. It needs Claude Code for the user who runs it, and on the server the settings and Docker belong to other accounts. Prepare that as a change of its own first. The rules for agents are in [ACTIVATION.md](ACTIVATION.md).
 
 What it does, and what stays the same on any computer:
 
 1. It builds the sandbox and the loop's container, which needs 4 GB for Docker, and makes the network `atlas-gate-out`.
 2. The owner signs Claude in twice. The first sign-in can only ask Claude and stays in a volume that nothing else mounts. The second lets Atlas see how much of the week is left. Nobody else types the codes.
-3. The owner checks that extra paid usage is off, and types `yes`. Nothing real starts before that.
+3. Nothing real starts until the owner has checked that extra paid usage is off and typed `yes`.
 
 `--look` says how things stand, `--sign-in` makes a new sign-in, and `--off` takes everything back. **Stop all work** in Atlas ends what runs at once. After a restore run it again. To end the sign-in at Claude, remove it in the account's settings on claude.ai.
 
-Each result waits for the owner in Atlas. The Software Architect and the Test Engineer are added by hand on the Agents page, with the texts in install/agents as their first version. An agent works without its instructions until **Use** was pressed at a version.
+Results wait for the owner in Atlas. The Software Architect and the Test Engineer are added by hand on the Agents page, with the texts in install/agents as their first version. An agent works without its instructions until **Use** was pressed at a version.
 
 ## 16. Let accepted work become a pull request
 
-After your yes, a result that you accept in Atlas becomes a pull request at GitHub within about two minutes. A small program without AI opens it, in a container with no data of Atlas. It never merges.
+After your yes, a small program without AI, in a container with no data of Atlas, turns each result you accept into a GitHub pull request within about two minutes. It never merges.
 
     cd /srv/atlas && sudo python3 -B install/connect_github.py
 
-1. It asks for the file of your private words, one a line. Atlas searches everything for them before it leaves, and sends nothing without the list.
-2. It shows a page of GitHub and what to choose there: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Make the key and paste it into the window. It stays hidden, and nobody else should see it.
+1. It asks for the file of your private words, one a line. Nothing leaves without being searched for them.
+2. It shows a page of GitHub and what to choose there: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Make the key and paste it into the window, where it stays hidden.
 3. Type `yes`. What you accepted before is not sent, unless you press **Send it to GitHub** at that job under **Development**.
 
 `--look` says how things stand, `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore run it again. Where the page says Connect-GitHub.cmd, use this line.
