@@ -40,11 +40,11 @@ Finance and Job Search take about a second or more to open ([issue 236](https://
 
 - `atlas/app.py` starts the service. MODULES names every module with tables or routes, and LOOPS those that run by themselves.
 - `atlas/core.py` holds identities, sign-in checks, tasks, the overview and `mutate`, through which changes are written once.
-- `atlas/storage.py` opens the one SQLite file and brings its tables up to date.
+- `atlas/storage.py` opens the one SQLite file, one write at a time.
 - `atlas/page_parts.py` joins `atlas/index.html` with the parts in atlas/page, and `atlas/sections.py` says which sections a sign-in is offered.
 - `atlas/recovery.py` makes a restored copy without sign-ins and says which tables are reset or kept.
-- `atlas/follow.py` shows how the updater beside Atlas stands, and `atlas/whatsnew.py` what changed since the owner last looked.
-- `atlas/app_notes.py` holds the statements agents inside Atlas are given about each app.
+- `atlas/follow.py` tells the updater whether it may update, and `atlas/whatsnew.py` what changed since the owner last looked.
+- `atlas/app_notes.py` shows these pages in Atlas and hands them to its agents.
 - `atlas/loop.py` keeps the agents working, one step at a time.
 - `atlas/test_core.py` tests the core, and `atlas/test_modules.py` fails when a module is missing from `atlas/app.py`.
 
@@ -56,6 +56,7 @@ Finance and Job Search take about a second or more to open ([issue 236](https://
 - Text that looks like it carries a credential is refused in shared notes.
 - A restored copy comes back with sign-ins removed, and each new table is listed as reset or kept.
 - The installed page shows only real things: practice parts are left out when ATLAS_PRACTICE is off.
+- What each service uses (SERV-06) is read without rights and shown to the owner only. A name loses its part after @, history takes 200 names a day, five-minutely for two days, hourly for 31 and daily for 400, and stays in backups. Containers' names and disk use need the owner's yes to a program run as administrator.
 - A merge to main is a deployment. A change the owner can see adds a note in atlas/whats-new.
 - The repository is public: no host data, credentials, personal exports or facts about the owner.
 
