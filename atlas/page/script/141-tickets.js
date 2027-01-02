@@ -37,7 +37,7 @@ function ticketsView(d){
  })
  const done=[...(d.done?.length?[foldUp('tickets done','Closed as done, last 14 days · '+d.done.length,ticketList(d.done))]:[]),...(d.done_since?[el('p','Closed tickets older than '+ago(d.done_since)+' may be missing here.')]:[])]
  const all=el('a','All issues at GitHub'),more=el('p','');all.href=d.url;all.className='service-open';all.target='_blank';all.rel='noopener noreferrer';more.append(all)
- return [...head,...(d.state==='current'&&!d.tickets.length?[el('p',d.more?'No ticket is among those that were read.':'No ticket is open.')]:[]),...groups,...done,
+ return [...head,...(d.missing||[]).map(t=>el('p',t)),...(d.state==='current'&&!d.tickets.length?[el('p',d.more?'No ticket is among those that were read.':'No ticket is open.')]:[]),...groups,...done,
   ...(d.more?[el('p','There are more than could be read here.')]:[]),
   ...(d.others?[el('p',many(d.others,'open issue from another account is not a ticket.','open issues from other accounts are not tickets.'))]:[]),more]
 }

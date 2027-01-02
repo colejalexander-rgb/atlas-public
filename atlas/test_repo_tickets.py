@@ -18,7 +18,11 @@ class Case(ApiCase):
         def made_up(**how):
             def answer(request):
                 self.every.append(request)
-                if request.url.params.get("state")=="closed": return httpx.Response(200,json=self.pulls if request.url.path.endswith("/pulls") else self.closed)
+                if request.url.params.get("state")=="closed":
+                    size,page = int(request.url.params["per_page"]),int(request.url.params["page"])
+                    some = self.pulls if request.url.path.endswith("/pulls") else self.closed
+                    if callable(some): return some(request)
+                    return httpx.Response(200,json=some[(page-1)*size:page*size],headers={"etag":f'"{len(some)}"'})
                 self.asked.append(request)
                 given = self.answers.pop(0) if len(self.answers)>1 else self.answers[0]
                 if isinstance(given,Exception): raise given
@@ -77,18 +81,60 @@ class States(Case):
         repo_tickets.reset(); found,d = self.states(None)
         self.assertEqual(("merged","merged"),(found[5],found[7])); self.assertIn("not known",d["tickets"][4]["note"])
     def test_what_older_changes_did_is_unknown_when_they_were_not_read(self):
-        self.answers = [[issue(1)]]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(100)]
+        self.answers = [[issue(1)]]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(300)]
         self.assertEqual("unknown",self.states()[0][1])
     def test_a_closed_ticket_whose_change_was_not_read_is_unknown(self):
         now = repo_tickets.datetime.fromtimestamp(self.clock,repo_tickets.datetime.now().astimezone().tzinfo).isoformat()
-        self.answers = [[]]; self.closed = [done(7,now)]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(100)]
+        self.answers = [[]]; self.closed = [done(7,now)]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(300)]
         found,d = self.states(); self.assertEqual("unknown",found[7]); self.assertIsNone(d["done_since"])
-        repo_tickets.reset(); self.closed = [done(n,now) for n in range(1,101)]
+        repo_tickets.reset(); self.closed = [done(n,now,updated_at=now) for n in range(1,301)]
         self.assertIsNotNone(self.states()[1]["done_since"])
 
     def test_a_change_names_its_tickets_in_set_places(self):
         body = "Mentions #1.\n\n## User outcome and scope\n\nIssue 2 and #3\n\n## Evidence\n\n#4, closes #5"
         self.assertEqual([2,3,5,6],repo_tickets.named_in("Do it (issue 6)",body))
+
+class ClosedLists(Case):
+    """TICK-2: a closed list that is slow or fails never hides the open tickets, and is read in parts that are kept."""
+    def pulls_asked(self): return [r for r in self.every if r.url.path.endswith("/pulls")]
+    def many(self,count):
+        return [pull(1000-n,"Nothing","2027-01-01T00:00:00Z",updated_at=f"2027-01-01T{(count-n)//60:02}:{(count-n)%60:02}:00Z") for n in range(count)]
+    def test_a_failing_closed_list_leaves_the_open_tickets(self):
+        def fails(request): raise httpx.ReadTimeout("slow")
+        self.answers = [[issue(1)]]
+        for name in ("pulls","closed"):
+            for given in (fails,lambda r:httpx.Response(500),lambda r:httpx.Response(200,content=b"{"),lambda r:httpx.Response(200,json=[{"number":2}])):
+                repo_tickets.reset(); self.pulls,self.closed = [],[]; setattr(self,name,given)
+                d = self.list()
+                self.assertEqual(("current",None,[1]),(d["state"],d["trouble"],[t["number"] for t in d["tickets"]]))
+                self.assertEqual(1,len(d["missing"])); self.assertIn("erged" if name=="pulls" else "closed",d["missing"][0])
+                self.assertEqual("unknown" if name=="pulls" else "asked",d["tickets"][0]["state"])
+    def test_a_slow_closed_list_is_read_on_the_next_time_from_where_it_stopped(self):
+        every = self.many(60); slow = [True]
+        def pages(request):
+            page = int(request.url.params["page"])
+            if page==2 and slow[0]: self.clock += repo_tickets.WHOLE+1
+            return httpx.Response(200,json=every[(page-1)*25:page*25])
+        self.answers = [[issue(1,created_at="2026-01-01T00:00:00Z")]]; self.pulls = pages
+        d = self.list(); self.assertEqual(("current","unknown"),(d["state"],d["tickets"][0]["state"])); self.assertTrue(d["missing"])
+        self.assertEqual(["1","2"],[r.url.params["page"] for r in self.pulls_asked()])
+        slow[0] = False; self.every.clear(); self.clock += repo_tickets.AGAIN
+        d = self.list(); self.assertEqual(([],"asked"),(d["missing"],d["tickets"][0]["state"]))
+        self.assertEqual(["2","3"],[r.url.params["page"] for r in self.pulls_asked()])      # not from the start
+    def test_what_was_read_is_not_downloaded_again(self):
+        self.answers = [[issue(1,created_at="2026-01-01T00:00:00Z")]]; self.pulls = self.many(60)
+        self.list(); self.assertEqual(3,len(self.pulls_asked()))
+        def same(request):
+            self.assertEqual('"60"',request.headers.get("if-none-match")); return httpx.Response(304)
+        self.pulls = same; self.every.clear(); self.clock += repo_tickets.FRESH
+        d = self.list(); self.assertEqual(([],1),(d["missing"],len(self.pulls_asked())))
+        merged = pull(2000,"Issue 1","2027-01-02T00:00:00Z",updated_at="2027-01-02T00:00:00Z")
+        self.pulls = [merged,*self.many(60)]; self.every.clear(); self.clock += repo_tickets.FRESH
+        d = self.list(); self.assertEqual((1,[2000]),(len(self.pulls_asked()),[c["number"] for c in d["tickets"][0]["changes"]]))
+    def test_the_page_limit_ends_a_long_list_for_good(self):
+        self.answers = [[issue(1,created_at="2026-01-01T00:00:00Z")]]; self.pulls = self.many(300)
+        d = self.list(); self.assertEqual(repo_tickets.DEEPEST,len(self.pulls_asked())); self.assertEqual(("unknown",[]),(d["tickets"][0]["state"],d["missing"]))
+        self.every.clear(); self.clock += repo_tickets.FRESH; self.list(); self.assertEqual(1,len(self.pulls_asked()))
 
 class Honest(Case):
     def test_a_failed_read_is_unknown_and_keeps_the_last_list(self):
