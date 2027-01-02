@@ -62,10 +62,35 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 
 ## What bothers you
 
+- It takes about a second or more to open ([issue 236](https://github.com/colejalexander-rgb/atlas-public/issues/236)).
 - "the ui and functionality overall is just lacking" (30 Dec). After a round of changes: "looks improved, but not there yet" (31 Dec).
 
 ## Open questions
 
 - What would still have to change before you call it "there"?
+
+## For whoever builds it
+
+**Which file does what**
+
+- `atlas/job_store.py` holds the job tables and says which copy of a posting counts and whether it is still open.
+- `atlas/job_list.py` gives each posting its status, shown rating, pay and reasons. It only reads.
+- `atlas/job_search.py` answers what the page reads, with sorting, filtering and settings.
+- `atlas/job_decisions.py` stores what the owner changes, and undo. `atlas/job_day.py` works out today's work.
+- `atlas/job_fetch.py` runs a fetch and rates what it keeps, without AI. It asks `atlas/job_sources.py`, `atlas/job_sites.py`, `atlas/job_careers.py`, `atlas/job_service.py` and `atlas/word_search.py`.
+- `atlas/job_apply.py` gathers what applying needs, `atlas/job_drafts.py` writes drafts and `atlas/claims.py` marks unsupported words.
+- `atlas/job_copy.py` and `atlas/job_search_import.py` move the older app's records.
+- `atlas/page/script/200-jobsearch.js` draws the screen, and the other files from 201 to 212 with job in the name add its parts. `atlas/job_record.py` keeps the master record and resume versions.
+- `atlas/test_job_search.py` holds the main tests. Most job modules have their own test file.
+
+**What must stay true**
+
+- Only the owner's sign-in reads or writes job records. A worker gets only the text of what it was asked for: a draft, or what the switched-off Product Owner and weekly look are sent, as `atlas/packs.py` lists it.
+- What the owner changed in Atlas wins over an import. The older app's version is kept beside it.
+- Atlas never applies or sends anything to an employer.
+- Fetching is off unless switched on. Source hosts are fixed or named by the owner, and a refusal is respected. Redirects are followed only for PeopleSoft and for LinkedIn's second address of a posting, on the same host.
+- The owner starts every draft. The contact details the owner lists are taken out of what goes to an AI, and an answer is stored whole or not at all.
+- What a posting says was written by a stranger and goes onto the page as text only.
+- Employers and searches are the owner's own list, kept in the database, never in the repository.
 
 For the technical side, see [the postings and ratings](../../ai/apps/jobs.md) and [the page and records](../../ai/apps/jobs-screen.md).

@@ -13,6 +13,7 @@ The rules come first, in [AGENTS.md](../../AGENTS.md).
 | What was agreed | [SPEC.md](SPEC.md), [specs](specs), ticket plans in [designs](designs) |
 | What is built and waiting | `python tools/status.py` |
 | The computer Atlas runs on | [HOST.md](HOST.md), [SERVER.md](setup/SERVER.md), [switches](SWITCHES.md), real AI in [ACTIVATION.md](ACTIVATION.md) |
+| A Product Owner or helper's job | [roles](roles/README.md) |
 | One app | [Its area page](../human/areas/README.md), then [apps](apps) |
 | Setup of one part | [setup](setup) |
 | Open-source choices | [reuse.md](reuse.md) |

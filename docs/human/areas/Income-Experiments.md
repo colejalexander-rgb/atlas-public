@@ -58,4 +58,25 @@ The strategy lab runs. It uses no real money.
 - What do you know well enough to spot a wrong answer quickly? The less crowded ideas probably start there.
 - If the 20-item test goes ahead, are its limits right for you? They are 5 good items, $10 left on each and $25 an hour. Change them before the first item, not after.
 
+## For whoever builds it
+
+**Which file does what**
+
+- `atlas/income.py` keeps the experiments, their limits, records and verdict.
+- `apps/experiments/shared.py` holds what every experiment shares: limits, a mark of its rules, records and one verdict.
+- `atlas/resale.py` is the retail arbitrage test, and `apps/experiments/lab.py` works out each item.
+- `atlas/auctions.py` reads public surplus auctions and makes a shortlist by plain rules.
+- `atlas/strategy_lab.py` tests rules for weather contracts on paper, with scoring in `atlas/lab_engine.py`.
+- `atlas/page/script/195-income.js` is the app page, `atlas/page/script/190-resale.js` the resale test and `atlas/page/script/196-strategylab.js` the lab.
+- `atlas/test_income.py` holds the main tests, with `atlas/test_resale.py`, `atlas/test_auctions.py` and `atlas/test_strategy_lab.py`.
+
+**What must stay true**
+
+- Nothing here spends, buys, bids, orders, posts or contacts anyone.
+- Only the owner's sign-in reads or writes these records.
+- Changing a rule that has records needs the owner's word for a new round. A stopped experiment cannot be changed.
+- No marketplace is asked about resale items. The owner looks each sold price up.
+- The auction reader is off without the owner's key, which stays in a file beside the database. Listing text is text only.
+- The strategy lab only reads public daily files. It never signs in, orders or pays.
+
 For the technical side, see [the rules of every experiment](../../ai/apps/experiments.md).
