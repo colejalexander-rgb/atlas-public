@@ -27,7 +27,7 @@ class Checks(unittest.TestCase):
                 self.assertEqual(['smoke_new.py'],[command[-1] for _,command in verify.browser_gates()])
 
     def test_every_check_belongs_to_exactly_one_gate(self):
-        gates = [g for g in verify.gates if len(g)==2]+verify.browser_gates()   # Atlas's own tests run a second time with a host name.
+        gates = verify.gates+verify.browser_gates()
         for folder,pattern in (('atlas','smoke_*.py'),('atlas','test_*.py'),('atlas','test_*.*js'),('linux','test_*.py'),('apps/finance','test_*.js')):
             words = [w for f,command in gates if f==folder for w in command]
             files = [p.name for p in (ROOT/folder).glob(pattern) if p.name!=verify.SAFARI]
@@ -70,7 +70,7 @@ class Guide(unittest.TestCase):
     def test_the_built_pages_stay_out_of_git(self):
         ignored = (ROOT/'.gitignore').read_text('utf8').splitlines()
         for name in ('/docs/human/Complete-Guide.html','/docs/ai/STATUS.md'): self.assertIn(name,ignored)
-        self.assertTrue(verify.said('atlas',['python','x.py'],[],b'Skipped, so unverified: x','',0)[0].endswith('\n    Skipped, so unverified: x'))
+        self.assertTrue(verify.said('atlas',['python','x.py'],b'Skipped, so unverified: x','',0)[0].endswith('\n    Skipped, so unverified: x'))
 
     def test_whatever_is_not_built_again_is_noticed(self):
         self.assertEqual([],self.late())
