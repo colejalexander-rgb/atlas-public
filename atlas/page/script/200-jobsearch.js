@@ -1,6 +1,6 @@
 // Job Search on the owner's own records, kept in Atlas (JOB-05). The postings are a copy. What the owner decides about them is changed here (JOB-06).
 // Whatever a posting says goes in as text.
-const huntBox=el('div',''),hunt={data:null,shown:false,lost:'',asked:0,size:25,more:false,spot:null,parts:null,open:'',view:0,busy:false,told:{},forms:new Map(),body:null,past:false}
+const huntBox=el('div',''),hunt={data:null,shown:false,stale:true,lost:'',asked:0,size:25,more:false,spot:null,parts:null,open:'',view:0,busy:false,told:{},forms:new Map(),body:null,past:false}
 huntBox.id='hunt'
 const STAGES={none:'No decision yet',shortlisted:'Saved',ready_to_apply:'Ready to apply',applied:'Applied',recruiter_screen:'Recruiter screen',interview:'Interview',offer:'Offer',rejected:'Rejected',withdrawn:'Withdrawn',closed:'Closed',passed:'Not interested',hidden:'Hidden employer'}
 const REFUSED={experience:"Needs experience I don't have",too_senior:'Too senior for me',work:'Not the kind of work I want',pay:'Pay too low',schedule:'Hours, travel or on-call',location:'Location or commute',company:'Not this company',closed:'Posting is closed or filled',other:'Something else'}
@@ -24,7 +24,10 @@ function original(where){
 // While Atlas fetches, the newest come first, as a fetched posting has no rating yet. A pick of the owner's stays until signing out.
 const huntQuery=q=>hunt.saved?{words:'',status:'preparing',weak:true}:{words:(q?.words.value||'').trim(),status:q?.status.value||'',weak:!!hunt.weak,role:+(q?.role.value||0),industry:+(q?.industry.value||0)}
 const huntOrder=()=>hunt.picked||(seek.data?.on?'newest':'best')
-async function loadHunt(focus,quiet){
+// The list is read only while All jobs is on the screen, or when the caller needs it (issue 236). Until then the reading waits, and drawJobs() does it.
+async function loadHunt(focus,quiet,needed){
+ hunt.stale=jobs.view!=='all'&&!needed
+ if(hunt.stale)return
  const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder(),mode=!!hunt.saved,criteria=huntQuery(q)
  if(q){if(!quiet)q.count.textContent='Looking…';q.order.value=order}
  try{
@@ -371,4 +374,4 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){forgetFetch();forgetJobs();forgetOwner();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,size:25,more:false,spot:null,read:'',shown:false,lost:'',parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false,saved:null,listY:0,dataMode:false})}
+function forgetHunt(){forgetFetch();forgetJobs();forgetOwner();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{stale:true,data:null,size:25,more:false,spot:null,read:'',shown:false,lost:'',parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false,saved:null,listY:0,dataMode:false})}

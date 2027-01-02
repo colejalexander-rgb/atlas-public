@@ -30,6 +30,8 @@ async function main(){
   for(const v of [...(strips?.children[0]?.children||[])]){v.onclick();walk(apps(),seen)}
   // These two stand under the settings of Job Search. A browser draws the others, in smoke_jobset.py.
   const day=apps().children.flatMap(n=>[n,...(n.children||[])]).find(n=>n.id==='jobday')
+  // The list of every job is read once its view is opened.
+  if(day){vm.runInContext("jobs.view='all';drawJobs()",ctx);await new Promise(r=>setTimeout(r,40));walk(apps(),seen);vm.runInContext("jobs.view='today';drawJobs()",ctx)}
   if(day)for(const part of ['owner','fetching']){vm.runInContext('openJobSettings',ctx)(part);await new Promise(r=>setTimeout(r,20));walk(day,seen)}
  }
  press('Status')
