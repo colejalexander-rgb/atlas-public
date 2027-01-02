@@ -4,6 +4,7 @@ Atlas reads the data that Burble's public board page loads for itself and draws 
 interface, so anything unexpected is said on the card and never shown as an empty board. A board is read only when a page
 showing it asks, at most once a minute, one request at a time. What was read is held in memory only. Names of people go
 after a minute, and nothing of a board is stored or logged.
+The switch is a file that names the last recovery of the database, so a restored Atlas starts with it off.
 """
 import base64, json, logging, re, threading
 from pathlib import Path
@@ -21,37 +22,49 @@ BOARD,DATA = "https://dzm.burblesoft.com","https://us-displays.burblesoft.com"  
 CLIENT = "board-reader/1.0"
 LARGEST,LONGEST,HOPS = 1<<20,20,5      # bytes of one answer, seconds for one reading, addresses of one page
 EVERY,AFTER = 60,(120,300,600)         # seconds between readings of a board, and after one, two, and more failures
+SESSION = 3600                         # seconds after which the board's page, with its settings, is read again
 NAMES,KEPT = 60,1800                   # seconds that names are held, and that a reading is still shown
 TRANSPORT = None                       # tests put a pretend Burble here
 for name in ("httpx","httpcore"): logging.getLogger(name).setLevel(logging.WARNING)
 
 _one = threading.Lock()                # one request to Burble at a time
 _guard = threading.Lock()              # for what follows
-_boards,_refused = {},[False]
+_boards,_refused,_turn = {},[False],[0]      # _turn counts the times the switch went off
 
 class Board:
-    def __init__(self): self.cookies,self.config,self.loads,self.at,self.state,self.tried,self.due,self.fails = None,None,None,0,"waiting",0,0,0
+    def __init__(self): self.cookies,self.config,self.loads,self.at,self.state,self.tried,self.due,self.fails,self.made = None,None,None,0,"waiting",0,0,0,0
 
 class Failed(Exception): state = "failed"
 class Refused(Failed): state = "refused"
 class NoBoard(Failed): state = "none"
 class Unreadable(Failed): state = "unreadable"
+class Stopped(Exception): """Switched off while it was being read."""
 
 # ─── The switch ──────────────────────────────────────────────────────────────
-def file(): return Path(database()).with_name("burble-loads.on")      # there means on, so a restored Atlas starts off
-def on(): return file().exists()
+def file(): return Path(database()).with_name("burble-loads.on")
+def recovered():
+    """When the database was last brought back from a copy, or nothing."""
+    with store(False) as c: row = c.execute("SELECT at FROM audit WHERE action='recover' ORDER BY rowid DESC LIMIT 1").fetchone()
+    return row[0] if row else ""
+def on():
+    try: return file().read_text("utf-8")==recovered()
+    except (OSError,ValueError): return False
 def forget():
-    with _guard: _boards.clear(); _refused[0] = False
+    """What was read goes. The minute, the longer waits and a refusal stay."""
+    with _guard:
+        _turn[0] += 1
+        for b in _boards.values(): b.cookies,b.config,b.loads,b.state = None,None,None,"waiting"
 
 # ─── Asking Burble ───────────────────────────────────────────────────────────
 def allowed(url):
     """Only the two hosts, by the same scheme. Burble writes the usual port into one of its own redirects."""
     u = urlsplit(url); place = (u.scheme,u.netloc.removesuffix(":443") if u.scheme=="https" else u.netloc)
     return place in (urlsplit(BOARD)[:2],urlsplit(DATA)[:2])
-async def send(http,method,url,**more):
+async def send(go,http,method,url,**more):
     """The bytes of one answer. A redirect is followed only to one of the two hosts."""
     for _ in range(HOPS):
         if not allowed(url): raise Unreadable("it sent Atlas to another address")
+        go()
         async with http.stream(method,url,**more) as r:
             if r.status_code in (403,429): raise Refused("it refused")
             if r.is_redirect:
@@ -79,7 +92,7 @@ def page_config(page,dz):
     if not re.search(rf"\bdz_id\s*:\s*{dz}\b",s): raise NoBoard("no board on the page")
     m = re.search(r'\bconfig\s*:\s*"([A-Za-z0-9+/=]+)"',s)
     try: config = json.loads(base64.b64decode(m[1]))
-    except (TypeError,ValueError): raise Unreadable("the board's settings cannot be read")
+    except (TypeError,ValueError,RecursionError): raise Unreadable("the board's settings cannot be read")
     if not isinstance(config,dict): raise Unreadable("the board's settings cannot be read")
     return {k:config.get(k) for k in ("jm_max_columns","jm_display_building_time","dzm_jm_condense_teams")}
 
@@ -105,35 +118,35 @@ def read_loads(answer,config):
         if d["success"] is not True or not isinstance(d["loads"],list): raise Unreadable("no list of loads")
         out = []
         for load in d["loads"][:30]:
-            if not load: continue
-            if not load.get("id"): continue      # an empty column
+            if load==[] or load=={}: continue      # an empty column, and nothing else is passed over
+            if not load["id"]: raise Unreadable("a load without a number")
             name,status = text(load["name"]),text(load["status"],30)
             if not name or not status: raise Unreadable("a load without a name or a status")
             minutes = number(load.get("time_left"))
             if not load.get("expected_take_off") or status in ("Departed","Back at Gate") or status=="Building" and str(config.get("jm_display_building_time"))=="0": minutes = None
             full,taken,held = number(load.get("max_slots")),number((load.get("slots") or {}).get("public_slots")),number(load.get("reserve_slots"))
-            out.append(dict(name=name,status=status,minutes=minutes,open=None if None in (full,taken,held) else full-taken-held,people=people(load.get("groups") or [],config)))
+            out.append(dict(name=name,status=status,minutes=minutes,open=None if None in (full,taken,held) else max(0,full-taken-held),people=people(load.get("groups") or [],config)))
     except (LookupError,TypeError,AttributeError): raise Unreadable("a load in another shape")
     return out
 
-async def ask(dz,b):
+async def ask(go,dz,b):
     """One reading: the loads, with a session made first when there is none or Burble has forgotten it."""
     async with httpx.AsyncClient(headers={"User-Agent":CLIENT,"Accept-Encoding":"identity"},trust_env=False,follow_redirects=False,timeout=LONGEST,transport=TRANSPORT) as http:
         for again in (False,True):
-            made = b.cookies is None
+            made = b.cookies is None or core.now()-b.made>=SESSION
             if made:
-                b.config = page_config(await send(http,"GET",f"{BOARD}/jmp?dz_id={dz}"),dz); b.cookies = httpx.Cookies(http.cookies)
+                http.cookies = httpx.Cookies()
+                b.config = page_config(await send(go,http,"GET",f"{BOARD}/jmp?dz_id={dz}"),dz); b.cookies,b.made = httpx.Cookies(http.cookies),core.now()
             else: http.cookies = b.cookies
             columns = number(b.config.get("jm_max_columns")) or 6
             form = dict(action="getLoads",dz_id=str(dz),columns=str(min(max(columns,1),20)),aircraft="0",display_tandem="1",display_student="1",display_sport="1")
             try:
-                loads = read_loads(await send(http,"POST",f"{DATA}/ajax_dzm2_frontend_jumpermanifestpublic",data=form),b.config)
+                loads = read_loads(await send(go,http,"POST",f"{DATA}/ajax_dzm2_frontend_jumpermanifestpublic",data=form),b.config)
                 b.cookies = httpx.Cookies(http.cookies)
                 return loads
             except NoBoard:
                 b.cookies = None
                 if made or again: raise
-                http.cookies = httpx.Cookies()
 
 # ─── What is held ────────────────────────────────────────────────────────────
 def unname(b,at):
@@ -143,33 +156,43 @@ def unname(b,at):
 
 def read(dz):
     """The card of one board, read now when it is due and Burble has not refused."""
-    with _guard: b = _boards.setdefault(dz,Board())
+    with _guard: b,turn = _boards.setdefault(dz,Board()),_turn[0]
     if not _refused[0] and core.now()>=b.due and _one.acquire(timeout=LONGEST+5):
         try:
-            now = core.now()
-            if not _refused[0] and now>=b.due: fetch(dz,b,now)      # another page may have read it while this one waited
+            now = core.now()      # another page may have read it while this one waited, or the switch may be off by now
+            if not _refused[0] and now>=b.due and turn==_turn[0] and on(): fetch(dz,b,now,turn)
         finally: _one.release()
     return card(b)
-def fetch(dz,b,now):
+def fetch(dz,b,now,turn):
+    def go():
+        if turn!=_turn[0]: raise Stopped()
     b.tried,b.due = now,now+EVERY
-    try: loads = outside.wait(ask(dz,b),LONGEST)
-    except (TimeoutError,httpx.HTTPError,OSError,Failed) as error:
-        b.state = getattr(error,"state","failed"); b.fails += 1; b.due = now+AFTER[min(b.fails,len(AFTER))-1]
-        if b.state=="refused": _refused[0] = True
-        if b.state!="failed": b.cookies = None
-        if b.state in ("none","unreadable"): b.loads = None
-    else:
-        with _guard: b.loads,b.at,b.state,b.fails = loads,now,"ok",0
-        timer = threading.Timer(NAMES,unname,(b,now)); timer.daemon = True; timer.start()
+    try: loads,error = outside.wait(ask(go,dz,b),LONGEST),None
+    except Stopped: return
+    except (TimeoutError,httpx.HTTPError,httpx.InvalidURL,OSError,ValueError,RecursionError,Failed) as raised: loads,error = None,raised
+    with _guard:
+        if error:
+            b.state = "unreadable" if isinstance(error,(ValueError,RecursionError)) else getattr(error,"state","failed")
+            b.fails += 1; b.due = now+AFTER[min(b.fails,len(AFTER))-1]
+            if b.state=="refused": _refused[0] = True      # also when the switch went off in between
+            if b.state!="failed": b.cookies = None
+            if b.state in ("none","unreadable"): b.loads = None
+        else: b.state,b.fails = "ok",0
+        if turn!=_turn[0]: b.cookies,b.config,b.loads,b.state = None,None,None,"waiting"; return
+        if error: return
+        b.loads,b.at = loads,now
+    timer = threading.Timer(NAMES,unname,(b,now)); timer.daemon = True; timer.start()
 
 def card(b):
     """state, age of the reading in seconds, its loads while it is worth showing, and the seconds until Atlas may read again."""
     now = core.now()
     if b.loads is not None and now-b.at>=NAMES: unname(b,b.at)
-    if b.loads is not None and now-b.at>=KEPT: b.loads = None
     with _guard:
+        if b.loads is not None and now-b.at>=KEPT: b.loads = None
         loads = None if b.loads is None else [dict(load,people=list(load["people"])) for load in b.loads]
-    return dict(state="refused" if _refused[0] else b.state,age=None if loads is None else max(0,int(now-b.at)),loads=loads,wait=max(0,int(b.due-now+.999)))
+        age = None if loads is None else max(0,int(now-b.at))
+    wait = max(0,int(b.due-now+.999))
+    return dict(state="refused" if _refused[0] else b.state,age=age,loads=loads,wait=max(wait,EVERY) if _refused[0] else wait)
 
 # ─── Routes ──────────────────────────────────────────────────────────────────
 class Switch(Request): on:bool
@@ -178,7 +201,7 @@ class Wanted(Request): dz:Annotated[int,Field(strict=True,ge=1,le=2**53-1)]
 @router.post("/switch")
 def switch(req:Switch,authorization:str|None=Header(None)):
     def op(c,actor):
-        if req.on: file().touch()
+        if req.on: file().write_text(recovered(),"utf-8")
         else: file().unlink(missing_ok=True); forget()
         return dict(on=req.on)
     return mutate(authorization,"owner","burble:loads",req,op)

@@ -53,11 +53,21 @@ with browser() as b, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as 
             expect(not sideways(page),f"LOADS-7 {width} {theme} scrolls sideways"); expect(not page.evaluate(SMALL),f"LOADS-7 {width}: too small {page.evaluate(SMALL)}"); picture(page,f"burble-loads-{width}-{theme}")
         page.set_viewport_size(dict(width=390,height=844)); tab("Drop zones"); page.locator("#bur .dz").get_by_text("Next load: Otter 4 · On Call · 14 min").wait_for()
         # Time passes on the page only: the reading goes old and then is not shown.
-        tab("Load boards"); n = len(Burble.seen); age = lambda seconds:page.evaluate("s=>{for(const c of bur.loads.values()){c.age=s;c.got=performance.now();c.next=performance.now()+1e7}drawBur()}",seconds)
+        tab("Load boards"); n = len(Burble.seen); age = lambda seconds:page.evaluate("s=>{for(const c of bur.loads.values()){c.age=s;c.got=Date.now();c.next=Date.now()+1e7}drawBur()}",seconds)
         age(400); expect("Old: read 6 minutes ago" in card.inner_text() and "14 min" not in card.inner_text() and "Made Up" not in card.inner_text(),"LOADS-6 old: "+card.inner_text())
         age(1900); expect("Burble is not answering" in card.inner_text() and "Otter" not in card.inner_text(),"LOADS-6 too old: "+card.inner_text())
         expect(len(Burble.seen)==n,"LOADS-3 asked again within the minute")
-        page.evaluate("bur.loads.clear()"); page.get_by_role("button",name="Stop showing boards inside Atlas").click(); page.get_by_role("button",name="Show boards inside Atlas").wait_for(); n = len(Burble.seen); page.wait_for_timeout(5500)
+        # Leaving Burble or putting the page away drops the names, and an empty reading that is old says so.
+        names = lambda:page.evaluate("[...bur.loads.values()].flatMap(c=>c.loads||[]).flatMap(l=>l.people).length")
+        again = lambda:page.evaluate("for(const c of bur.loads.values())c.next=0;burReadBoards()")
+        again(); comes(lambda:names()>0,True); expect(names()>0,"LOADS-5 names are there to drop"); section(page,"Apps","Finance"); expect(comes(names,0)==0,f"LOADS-5 names kept after leaving Burble: {names()}")
+        section(page,"Apps","Burble"); comes(lambda:names()>0,True); hide = "v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'))}"
+        page.evaluate(hide,True); expect(names()==0 and "Made Up" not in page.evaluate("document.querySelector('#bur').textContent"),"LOADS-5 names kept while hidden"); page.evaluate(hide,False); tab("Drop zones")
+        page.evaluate("for(const c of bur.loads.values()){Object.assign(c,{state:'failed',loads:[],age:1680,got:Date.now(),next:Date.now()+1e7})}drawBur()")
+        said = page.locator("#bur .dz summary").first.inner_text(); expect("No loads on the board." in said and "Old: read 28 minutes ago" in said,"LOADS-6 an old empty row: "+said)
+        page.evaluate("for(const c of bur.loads.values())Object.assign(c,{state:'ok',age:0,got:Date.now(),loads:[{name:'Otter 1',status:'Departed',minutes:null,open:0,people:[]}]});drawBur()")
+        said = page.locator("#bur .dz summary").first.inner_text(); expect("All loads have left." in said and "Next load" not in said,"LOADS-4 all loads have left: "+said); tab("Load boards")
+        page.get_by_role("button",name="Stop showing boards inside Atlas").click(); page.get_by_role("button",name="Show boards inside Atlas").wait_for(); n = len(Burble.seen); page.wait_for_timeout(5500)
         expect(len(Burble.seen)==n and not page.locator("#bur .load").count() and "outside Atlas" in bur.inner_text(),"LOADS-1 off again")
         expect(not errors,f"errors: {errors}")
     finally: p.terminate(); p.wait(timeout=10)

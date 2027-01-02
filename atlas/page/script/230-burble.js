@@ -90,7 +90,7 @@ function burRow(r,told){
  const small=el('small',far+(r.board?' · always listed':'')+(r.state?' · '+flat(r.state):''));sum.append(name,word,small,...why.map(t=>{const p=el('span',t);p.className='why';return p}));box.append(sum)
  // A kept drop zone also says its next load, while boards show inside Atlas.
  const next=r.board&&bur.data?.load_boards&&bur.loads.get(r.dzId)
- if(next){const s=burShown(next),l=burNext(s.loads),p=el('span',l?'Next load: '+l.name+' · '+burWhen(l)+(s.note?' · '+s.note:''):s.empty?'No loads on the board.':s.note);p.className='why';sum.append(p)}
+ if(next){const s=burShown(next),l=burNext(s.loads),p=el('span',[l?'Next load: '+l.name+' · '+burWhen(l):s.empty?'No loads on the board.':s.loads.length?'All loads have left.':'',s.note].filter(Boolean).join(' · '));p.className='why';sum.append(p)}
  if(told)box.append(el('p',told))
  if(r.ceilFt!=null){
   const close=r.metarStationDistMi!=null&&r.metarStationDistMi<=40
@@ -116,7 +116,7 @@ function burBoards(){
  return {box,draw(d){
   find.draw(d)
   const on=!!d.load_boards,word=on?'Stop showing boards inside Atlas':'Show boards inside Atlas';if(flip.textContent!==word)flip.textContent=word
-  const say=on?'Atlas reads each board from Burble while it is on your screen, at most once a minute, and draws it here. Names show in an opened load and are not kept.':'Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'
+  const say=on?'Atlas reads each board from Burble while it is on your screen, at most once a minute, and draws it here. Burble sees your internet address and which boards. Names show in an opened load and are not kept.':'Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'
   if(about.textContent!==say)about.textContent=say
   more.hidden=on;more.textContent='Switched on, Atlas reads the boards from Burble itself and shows them here.'
   const refused=on&&[...bur.loads.values()].some(c=>c.state==='refused');again.hidden=!refused
@@ -130,7 +130,8 @@ function burBoards(){
 }
 // A board as Atlas read it (BURBLE-06). Everything from Burble is only text.
 const LOADS_OLD=300,LOADS_GONE=1800,LOADS_NAMES=90
-const burSeconds=c=>c.age==null?null:c.age+Math.max(0,(performance.now()-c.got)/1000)
+// The clock of the day, because the other one stands still while a phone sleeps.
+const burSeconds=c=>c.age==null?null:c.age+Math.max(0,(Date.now()-c.got)/1000)
 // What one card says now: a sentence when something is wrong, the age of the reading and the loads with their minutes counted down.
 function burShown(c){
  if(!c||c.state==='waiting'&&!c.loads)return {note:c?.missed||'Reading the board…',loads:[]}
@@ -146,16 +147,17 @@ function burShown(c){
  return {note,age:old||failed?'':m?many(m,'minute')+' old':'Just read',empty:!loads.length,loads}
 }
 const burWhen=l=>[l.status,l.minutes==null?'':l.minutes>0?l.minutes+' min':'now'].filter(Boolean).join(' · ')
-const burNext=loads=>loads.find(l=>l.status!=='Departed'&&l.status!=='Back at Gate')||loads[0]
+const burNext=loads=>loads.find(l=>l.status!=='Departed'&&l.status!=='Back at Gate')
 function burCard(id,name,on){
  const row=el('div','');row.className='host board';row.dz=id
  const away=burBoard(id,name);away.dataset.spot='away'
  if(!on){row.append(el('strong',name),away);return row}
  away.textContent='Open on Burble'
- const s=burShown(bur.loads.get(id)),first=burNext(s.loads),list=el('div',''),loads=first?[first,...s.loads.slice(s.loads.indexOf(first)+1)]:[]
+ const s=burShown(bur.loads.get(id)),first=burNext(s.loads),list=el('div',''),loads=first?[first,...s.loads.slice(s.loads.indexOf(first)+1)]:s.loads
  row.append(el('strong',name),away)
  if(s.note){const p=el('p',s.note);p.className='note';row.append(p)}
  if(s.empty)row.append(el('p','No loads on the board.'))
+ else if(s.loads.length&&!first)row.append(el('p','All loads have left.'))
  list.className='lb'+(bur.more.has(id)?' open':'')
  for(const l of loads){
   const box=el('details',''),sum=el('summary',''),key=id+' '+l.name,who=el('ul','')
@@ -182,12 +184,12 @@ async function burReadBoards(){
   for(const {dzId} of bur.data.settings.boards){
    if(current!==session||!burSeen())return
    const c=bur.loads.get(dzId)
-   if(c&&performance.now()<c.next)continue
+   if(c&&Date.now()<c.next)continue
    let got
-   try{const r=await api('burble/loads',{dz:dzId},true,60);got={...r,got:performance.now(),next:performance.now()+Math.max(5,r.wait)*1000,missed:''}}
-   catch(e){if(current!==session)return;if(e.status===409){await loadBur(true);return}got={...(c||{state:'waiting',age:null,loads:null}),next:performance.now()+60000,missed:e.message}}
-   if(current!==session)return
-   bur.loads.set(dzId,got);drawBur()
+   try{const r=await api('burble/loads',{dz:dzId},true,60);got={...r,got:Date.now(),next:Date.now()+Math.max(5,r.wait)*1000,missed:''}}
+   catch(e){if(current!==session)return;if(e.status===409){await loadBur(true);return}got={...(c||{state:'waiting',age:null,loads:null}),next:Date.now()+60000,missed:e.message}}
+   if(current!==session||!bur.data.load_boards)return
+   bur.loads.set(dzId,got);if(!burSeen())burUnname(got);drawBur()
   }
  }finally{if(current===session)bur.reading=false}
 }
@@ -395,6 +397,12 @@ function burOne(){
 function forgetBur(){bur.asked++;burBox.replaceChildren();Object.assign(bur,{shown:false,data:null,weather:null,lost:'',missed:'',asking:false,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set(),loads:new Map(),more:new Set(),reading:false})}
 // Weather gets old while the page is open. This only looks at the clock again and asks nobody.
 function burLook(){if(!document.hidden&&bur.shown&&bur.data?.places.length&&tab==='Apps')drawBur()}
-// Names are dropped as soon as the page is put away.
-function burAway(){if(document.hidden)for(const c of bur.loads.values())for(const l of c.loads||[])l.people=[];if(document.hidden&&bur.parts?.boards)drawBur();burLook();burReadBoards()}
-setInterval(burLook,15000);setInterval(burReadBoards,5000);document.addEventListener('visibilitychange',burAway)
+// Names are dropped when the page is put away or Burble is left, and after 90 seconds wherever the owner is. Looking again asks again.
+function burUnname(c){let had=false;for(const l of c.loads||[])if(l.people.length){l.people=[];had=true}if(had)c.next=0;return had}
+function burForget(){
+ const away=!burSeen();let had=false
+ for(const c of bur.loads.values())if(away||burSeconds(c)>=LOADS_NAMES-5)had=burUnname(c)||had
+ if(had&&bur.data&&bur.parts)drawBur()
+}
+function burAway(){burForget();if(!document.hidden)for(const c of bur.loads.values())c.next=0;burLook();burReadBoards()}
+setInterval(burLook,15000);setInterval(()=>{burForget();burReadBoards()},5000);document.addEventListener('visibilitychange',burAway)

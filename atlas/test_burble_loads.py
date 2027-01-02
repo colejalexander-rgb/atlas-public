@@ -1,9 +1,9 @@
 """BURBLE-06: load boards are read only while switched on and asked for, at most once a minute, and nothing of them is kept. Every drop zone and person is made up and no network is used."""
-import base64, json, threading, unittest
+import base64, json, os, threading, unittest
 from unittest.mock import patch
 import httpx
 from api_case import ApiCase
-import burble_loads as b, core
+import burble_loads as b, core, recovery
 
 DZ,OTHER = 900001,900002
 CONFIG = dict(jm_max_columns="6",jm_display_building_time="0",dzm_jm_condense_teams=0,secret="not kept")
@@ -19,7 +19,7 @@ def answer(code=200,data=b"",headers=()): return httpx.Response(code,headers=lis
 
 class Loads(ApiCase):
     def setUp(self):
-        super().setUp(); b.forget(); b.file().unlink(missing_ok=True); self.asked,self.clock = [],1_800_000_000.0
+        super().setUp(); self.asked,self.clock = [],1_800_000_000.0
         self.page,self.data = lambda dz:answer(data=page(dz),headers=[("set-cookie",f"burblesoft=s{dz}; path=/")]),lambda r:answer(data=loads(load()))
         def reply(r):
             self.asked.append(r)
@@ -27,7 +27,8 @@ class Loads(ApiCase):
             if r.url.host=="dzm.burblesoft.com": return answer(302,headers=[("location",f"https://us-displays.burblesoft.com:443/jmp?dz_id={r.url.params['dz_id']}")])
             return self.page(int(r.url.params["dz_id"]))
         for p in (patch.object(b,"TRANSPORT",httpx.MockTransport(reply)),patch.object(core,"now",lambda:self.clock)): p.start(); self.addCleanup(p.stop)
-        self.addCleanup(b.forget); self.addCleanup(b.file().unlink,True)
+        def clean(): b._boards.clear(); b._refused[0] = False; b.file().unlink(missing_ok=True)
+        clean(); self.addCleanup(clean)
         s = self.get("owner","burble"); self.ok("owner","burble/settings",revision=s["revision"],settings=json.dumps(dict(s["settings"],boards=[dict(dzId=DZ,name="Example Calm"),dict(dzId=OTHER,name="Example Rain")])))
     def switch(self,on=True): return self.ok("owner","burble/loads/switch",on=on)
     def read(self,dz=DZ,code=200):
@@ -66,7 +67,7 @@ class Loads(ApiCase):
         self.data = lambda r:answer(data=loads(load())); self.assertEqual(("ok",60),(lambda g:(g["state"],g["wait"]))(self.read()))
     def test_a_refusal_stops_every_board_until_a_press(self):
         for code in (403,429):
-            b.forget(); self.switch(); self.data = lambda r:answer(code); self.assertEqual("refused",self.read()["state"])
+            b._boards.clear(); b._refused[0] = False; self.switch(); self.data = lambda r:answer(code); self.assertEqual("refused",self.read()["state"])
             n = len(self.asked); self.later(3600); self.assertEqual("refused",self.read()["state"]); self.assertEqual("refused",self.read(OTHER)["state"]); self.assertEqual(n,len(self.asked))
             self.ok("owner","burble/loads/again"); self.data = lambda r:answer(data=loads(load())); self.assertEqual("ok",self.read()["state"])
     def test_a_press_after_a_refusal_keeps_the_minute(self):
@@ -81,15 +82,15 @@ class Loads(ApiCase):
     def test_what_atlas_no_longer_understands_is_said(self):
         self.switch()
         for n,bad in enumerate((b"<html>",b"[]",b"{}",b'{"success":true,"loads":{}}',loads(dict(id="1")),loads(load(name=5)),loads(load(groups=[["x"]])),b"x"*(b.LARGEST+1))):
-            b.forget(); self.data = lambda r,bad=bad:answer(data=bad); got = self.read(); self.assertEqual(("unreadable",None),(got["state"],got["loads"]),n)
+            b._boards.clear(); b._refused[0] = False; self.data = lambda r,bad=bad:answer(data=bad); got = self.read(); self.assertEqual(("unreadable",None),(got["state"],got["loads"]),n)
     def test_only_the_two_hosts(self):
         self.switch()
         for n,where in enumerate(("https://example.org/jmp","http://us-displays.burblesoft.com/jmp","https://us-displays.burblesoft.com.example.org/","https://us-displays.burblesoft.com:8443/","https://x@example.org/")):
-            b.forget(); self.asked.clear(); self.page = lambda dz,w=where:answer(302,headers=[("location",w)]); self.assertEqual("unreadable",self.read()["state"],where); self.assertEqual(2,len(self.asked),where)
+            b._boards.clear(); b._refused[0] = False; self.asked.clear(); self.page = lambda dz,w=where:answer(302,headers=[("location",w)]); self.assertEqual("unreadable",self.read()["state"],where); self.assertEqual(2,len(self.asked),where)
     def test_cannot_reach_it_and_too_slow(self):
         self.switch()
         def cut(r): raise httpx.ConnectError("no")
-        self.data = cut; self.assertEqual("failed",self.read()["state"]); b.forget()
+        self.data = cut; self.assertEqual("failed",self.read()["state"]); b._boards.clear()
         async def never(*a): await __import__("asyncio").sleep(60)
         with patch.object(b,"ask",never),patch.object(b,"LONGEST",.05): self.assertEqual("failed",self.read()["state"])
     def test_how_the_board_shows_things_is_followed(self):
@@ -97,8 +98,28 @@ class Loads(ApiCase):
         self.switch(); self.page = lambda dz:answer(data=page(dz,dzm_jm_condense_teams=1))
         self.data = lambda r:answer(data=loads(load(status="Building",groups=[[dict(team,name="One"),dict(team,name="Two")]]),load(id="2",status="Departed",max_slots=None),{},load(id="3",expected_take_off=None,time_left=5)))
         one,two,three = self.read()["loads"]; self.assertEqual((None,[["Made Up Team",""]]),(one["minutes"],one["people"])); self.assertEqual((None,None),(two["minutes"],two["open"])); self.assertIsNone(three["minutes"])
-    def test_switching_off_forgets_and_a_restart_keeps_the_switch(self):
-        self.switch(); self.read(); self.assertTrue(b.on()); self.switch(False); self.assertEqual({},b._boards); self.read(code=409)
+    def test_switching_off_forgets_but_keeps_the_waits(self):
+        self.switch(); self.read(); self.assertTrue(b.on()); self.switch(False); self.assertEqual((None,None),(b._boards[DZ].loads,b._boards[DZ].cookies)); self.read(code=409)
+        self.switch(); n = len(self.asked); got = self.read(); self.assertEqual((n,"waiting",None,60),(len(self.asked),got["state"],got["loads"],got["wait"]))
+        self.later(); self.data = lambda r:answer(403); self.read(); self.switch(False); self.switch(); self.later(3600); n = len(self.asked); self.assertEqual("refused",self.read()["state"]); self.assertEqual(n,len(self.asked))
+    def test_a_restored_atlas_starts_with_it_off(self):
+        self.switch(); self.sql("INSERT INTO audit(at,actor,action,result) VALUES('2027-01-02T00:00:00','recovery','recover','{}')")
+        self.assertFalse(b.on()); self.read(code=409); self.switch(); self.assertTrue(b.on())
+        copy = self.path+".restored"; recovery.check(self.path,copy); os.replace(copy,self.path); self.assertTrue(b.file().exists()); self.assertFalse(b.on())
+    def test_switched_off_during_a_reading_it_asks_no_more_and_keeps_nothing(self):
+        self.switch(); inside,go,got = threading.Event(),threading.Event(),[]
+        def slow(dz): inside.set(); go.wait(10); return answer(data=page(dz))
+        self.page = slow; first = threading.Thread(target=lambda:got.append(b.read(DZ))); first.start(); self.addCleanup(go.set); self.assertTrue(inside.wait(10))
+        second = threading.Thread(target=lambda:got.append(b.read(OTHER))); second.start(); self.switch(False); n = len(self.asked); go.set(); first.join(10); second.join(10)
+        self.assertEqual((n,[],[None,None]),(len(self.asked),self.posts(),[x["loads"] for x in got]))
+    def test_an_unfamiliar_load_is_not_an_empty_board(self):
+        self.switch()
+        for bad in ([0],[None],[dict(name="Otter",status="Call")],[{"new":1}]):
+            b._boards.clear(); self.data = lambda r,bad=bad:answer(data=loads(*bad)); self.assertEqual("unreadable",self.read()["state"],bad)
+        for n,page_ in enumerate((lambda dz:answer(302,headers=[("location","https://[bad")]),lambda dz:answer(data=f'dz_id : {dz}, config : "{base64.b64encode(b"["*100_000).decode()}"'.encode()))):
+            b._boards.clear(); self.page = page_; self.assertEqual("unreadable",self.read()["state"],n)
+    def test_the_page_of_a_board_is_read_again_after_an_hour(self):
+        self.switch(); self.read(); self.later(3601); self.read(); self.assertEqual((4,2),(len(self.gets()),len(self.posts())))
     def test_the_database_is_free_and_pages_share_one_reading(self):
         self.switch(); inside,go = threading.Event(),threading.Event()
         def slow(r): inside.set(); go.wait(10); return answer(data=loads(load()))
