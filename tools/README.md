@@ -1,8 +1,8 @@
 # Tools
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-The checks on this repository and small helpers. [DEVELOPMENT.md](../docs/ai/DEVELOPMENT.md) says when to use them.
+The checks on this repository and small helpers, such as `tokens.py` for [usage counts](tokens.py). [DEVELOPMENT.md](../docs/ai/DEVELOPMENT.md) says when to use them.
 
 | Folder | What it holds |
 |---|---|
