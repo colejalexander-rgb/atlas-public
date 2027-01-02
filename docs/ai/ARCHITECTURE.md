@@ -29,6 +29,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 | Allowance reader | install/allowance_reader.py, every 20 minutes | A short log | Reports for one named provider. Asks Claude Code and Codex, never opens a sign-in file | The fuel gauge holds agents back after an hour, where it is on |
 | NextDNS reader | install/nextdns_reporter.py, every hour | A log beside its key | Its NextDNS key could change that account | Unknown after three hours |
 | Check-in | install/desktop_checkin.py, every five minutes. linux/checkin.py on Linux | A short log | Its outside address is secret. Healthchecks.io | That service sends an email |
+| Model on the desktop | install/model_host.py starting llama.cpp's server, a Windows task | Its log, a key and a sign-in that can only report | Listens on the Tailscale address with a key. A firewall rule lets only the server in | The chat says the desktop is not reachable |
 | Linux reporters | linux/reporter.py (host), linux/dns_reporter.py (Pi-hole), linux/service_reporter.py (listed apps), on timers | Nothing | The Pi-hole password and the apps' addresses stay there | Unknown after a few minutes |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Read by the service reporter | Opens and errors read unknown |
 | Encrypted backup, Linux | linux/backup.py on two timers | restic copies and status.json | Runs as root. Needs restic, Docker and a disk or share | The last good date is flagged after 48 hours |
@@ -71,6 +72,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 | auctions.py | The government's surplus auctions | auctions.json |
 | push.py | Apple's push service | push.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
+| local_model.py, for chat.py | The model server on the owner's desktop, at a Tailscale address from the settings | a key in the settings |
 
 ## Packages without a service
 

@@ -23,6 +23,7 @@ LIVE = dict(
     dns_control=f"UPDATE dns_control SET paused_until={FAR}",
     approvals=f"INSERT INTO approvals VALUES('a','phone','restart','desktop',1,'approved',1,{FAR})",
     providers="UPDATE providers SET enabled=1 WHERE name='claude'",
+    local_model="UPDATE local_model SET enabled=1,state='ready',model='m',heard=4e9",
     crew="INSERT INTO crew VALUES('a',1,'A','x','staff','claude',NULL,10,1,NULL,NULL)",
     allowance_readers="UPDATE allowance_readers SET reader='phone' WHERE provider='claude'",
     planned=f"INSERT INTO planned VALUES('box',{FAR})",

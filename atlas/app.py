@@ -24,7 +24,7 @@ MODULES = tuple("""
     crew crewmap checks versions opinions
     passkeys
     gig
-    chat
+    chat local_model
     job_store job_search job_decisions job_copy job_day job_limits job_options job_looks job_score job_apply job_talks job_results job_fetch job_add job_places job_known
     ledger ledger_edit bank
     burble burble_directory

@@ -10,6 +10,8 @@ services:
       ATLAS_TS_HOST: ${ATLAS_TS_HOST:-${RELAY_TS_HOST:-}}
       ATLAS_PASSKEYS: ${ATLAS_PASSKEYS:-}   # "on" allows Face ID and Windows Hello at the private address, see HOST.md
       ATLAS_CHAT: ${ATLAS_CHAT:-}   # "on" lets the owner's chat reach ChatGPT, see docs/ai/specs/CHAT-01.md
+      ATLAS_MODEL_URL: ${ATLAS_MODEL_URL:-}   # the model on the desktop, a Tailscale address such as http://100.x.y.z:8877, see HOST.md
+      ATLAS_MODEL_KEY: ${ATLAS_MODEL_KEY:-}   # the key that model server asks for
       ATLAS_BURBLE_WEATHER: ${ATLAS_BURBLE_WEATHER:-}   # "on" lets Burble ask two weather services, see HOST.md
       ATLAS_JOB_FETCH: ${ATLAS_JOB_FETCH:-}   # "on" lets Atlas ask job boards for new postings, see HOST.md
       ATLAS_ADZUNA_ID: ${ATLAS_ADZUNA_ID:-}   # with the key below, lets that fetch ask Adzuna for the employers on Workday, see HOST.md

@@ -1,7 +1,8 @@
-"""One private conversation that can move between AIs. CHAT-01.
+"""One private conversation that can move between AIs. CHAT-01, and the model on the owner's desktop, LOCAL-01.
 
-Off unless ATLAS_CHAT is on. Only the owner reads or writes it. It has no tools and starts no work. Nothing is sent
-except for a message or a Try again from the owner, and never to another AI than the one chosen for it.
+Off unless ATLAS_CHAT is on or the desktop's model is set up. ChatGPT needs ATLAS_CHAT. Only the owner reads or writes
+it. It has no tools and starts no work. Nothing is sent except for a message or a Try again from the owner, and never to
+another AI than the one chosen for it. A chat that holds a message for the desktop stays there.
 """
 import asyncio, html, secrets, time
 from contextlib import aclosing
@@ -11,7 +12,7 @@ from fastapi import APIRouter, Header
 from fastapi import Request as Web
 from fastapi.responses import HTMLResponse
 from pydantic import AfterValidator, Field
-import chatgpt, controls, core, pauses, screen
+import chatgpt, controls, core, local_model, pauses, screen
 from core import Request, authenticate, fail, mutate, store
 from settings import setting
 
@@ -21,7 +22,9 @@ LONGEST_TURN = 900    # seconds
 WHOLE = 400_000       # characters of one conversation that may be sent
 # The names the providers' pauses use, so that a pause counts for the chat and for agents alike. The switch beside the
 # pause is for agents only.
-LABELS = {"codex":"ChatGPT","claude":"Claude"}
+LABELS = {"codex":"ChatGPT","claude":"Claude","local":"My PC"}
+NOT_ON = "The connection to ChatGPT is off (ATLAS_CHAT)"
+STAYS = "This chat holds messages for My PC only. Start a new chat to use another AI"
 NO_CLAUDE = "Waits for Anthropic to confirm that a private app for one person may use the Claude plan"
 ABOUT = ("You are talking with one person in Atlas, their private app. You have no tools and cannot open files, browse or act. "
          "Say so when asked to. Earlier answers in this conversation may come from another AI.")
@@ -33,7 +36,9 @@ def tables(c):
         text TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL, why TEXT, at REAL NOT NULL, ended REAL, tokens_in INTEGER, tokens_out INTEGER)""")
     c.execute("CREATE INDEX IF NOT EXISTS messages_of_chat ON chat_messages(chat)")      # without it the list of chats read every message once for each chat
 def on(): return setting("CHAT").lower()=="on"
-def enabled(): return on() or fail(404,"The chat is off")
+def shown(): return on() or local_model.configured()
+def enabled(): return shown() or fail(404,"The chat is off")
+def chatgpt_on(): return on() or fail(404,NOT_ON)
 def sweep():
     """At a start of Atlas nothing is being written any more."""
     with store() as c: c.execute("UPDATE chat_messages SET state='interrupted',why='Atlas restarted',ended=? WHERE state='writing'",(core.now(),))
@@ -45,7 +50,7 @@ def writable(text):
     return text
 Model = Annotated[str,Field(pattern=r'^[A-Za-z0-9_.:-]{1,100}$')]
 class Turn(Request):
-    provider:Literal["codex","claude"]
+    provider:Literal["codex","claude","local"]
     model:Model
     last:int=Field(ge=0)      # the newest message the page had seen
 class Send(Turn):
@@ -59,6 +64,10 @@ def may_send(c,provider):
     if provider=="claude": fail(409,"Claude is off. "+NO_CLAUDE)
     if controls.stopped(c): fail(409,controls.STOPPED)
     if c.execute("SELECT 1 FROM chat_messages WHERE state='writing'").fetchone(): fail(409,"An answer is still being written. Wait for it or stop it")
+    if provider=="local":
+        if (why := local_model.view(c)["why"]) or not local_model.configured(): fail(409,why or "The desktop's model is not set up")
+        return
+    if not on(): fail(409,NOT_ON)
     if (p := pauses.one(c,provider))["paused"]: fail(409,f"{LABELS[provider]} is paused: {p['detail']}")
     if not chatgpt.account(): fail(409,"Sign in with ChatGPT first")
 def rows(c,chat,after=0):
@@ -67,6 +76,9 @@ def rows(c,chat,after=0):
     return [dict(zip(names,r)) for r in c.execute(f"SELECT {','.join(names)} FROM chat_messages WHERE chat=? AND seq>? ORDER BY seq",(chat,after))]
 def seen(messages,last):
     if (messages[-1]["seq"] if messages else 0)!=last: fail(409,"This chat went on somewhere else. Refresh first")
+def stays(messages,provider):
+    """What was written for the desktop never goes to another AI, also not as part of a longer chat."""
+    if provider!="local" and any(m["provider"]=="local" for m in messages): fail(409,STAYS)
 def history(messages):
     """What an AI is sent, up to the owner's last message. An answer that was tried again counts once, in its newest form with text."""
     out = []
@@ -103,14 +115,18 @@ def listed(authorization:str|None=Header(None)):
         authenticate(c,authorization,"owner")
         paused,account,stopped = pauses.one(c,"codex"),chatgpt.account(),controls.stopped(c)
         state,why = ("paused",paused["detail"]) if paused["paused"] else ("ready",None) if account else ("signed out",None)
-        return dict(stopped=stopped,ways=[dict(name="codex",label="ChatGPT",state=state,why=why,revision=paused["revision"],account=account,allowance_left=None),
-                          dict(name="claude",label="Claude",state="off",why=NO_CLAUDE,revision=None,account=None,allowance_left=None)],
+        if not on(): state,why,account = "off",NOT_ON,None
+        ways = [dict(name="codex",label="ChatGPT",state=state,why=why,revision=paused["revision"],account=account,allowance_left=None),
+                dict(name="claude",label="Claude",state="off",why=NO_CLAUDE,revision=None,account=None,allowance_left=None)]
+        if local_model.configured():
+            m = local_model.view(c); ways.append(dict(name="local",label="My PC",state=m["state"],why=m["why"],model=m["model"],revision=None,account=None,allowance_left=None))
+        return dict(stopped=stopped,ways=ways,
             chats=[dict(id=i,title=t,updated=u,writing=bool(w)) for i,t,u,w in c.execute("""SELECT id,title,updated,
                 EXISTS(SELECT 1 FROM chat_messages WHERE chat=chats.id AND state='writing') FROM chats ORDER BY updated DESC,id""")])
 
 @router.get("/models")
 def models(authorization:str|None=Header(None)):
-    enabled()
+    chatgpt_on()
     with store(False) as c: authenticate(c,authorization,"owner")
     try: return {"models":chatgpt.models()}
     except chatgpt.Problem as e:
@@ -123,7 +139,7 @@ def send(req:Send,authorization:str|None=Header(None)):
     def prepare(c):
         if screen.secret(req.text): fail(422,screen.MESSAGE)
         chat,before = req.chat,rows(c,req.chat) if req.chat else []
-        seen(before,req.last); fits(before,req.text)
+        seen(before,req.last); stays(before,req.provider); fits(before,req.text)
         if not chat:
             chat,at = secrets.token_hex(8),core.now()
             c.execute("INSERT INTO chats VALUES(?,?,?,?)",(chat,screen.tidy(req.text)[:60] or "New chat",at,at))
@@ -136,7 +152,7 @@ def retry(id:str,req:Turn,authorization:str|None=Header(None)):
     def prepare(c):
         before = rows(c,id); seen(before,req.last)
         if not before or before[-1]["role"]!="assistant" or before[-1]["state"]=="done": fail(409,"There is nothing to try again")
-        fits(before)
+        stays(before,req.provider); fits(before)
         return id
     return turn(authorization,f"chat-retry:{id}",req,prepare)
 
@@ -158,7 +174,7 @@ def delete(id:str,req:Request,authorization:str|None=Header(None)):
 @router.post("/chatgpt/sign-in")
 def sign_in(req:SignIn,web:Web,authorization:str|None=Header(None)):
     # Not in the request record, as the address can name the account. A repeat only makes another address.
-    enabled()
+    chatgpt_on()
     with store() as c:
         authenticate(c,authorization,"owner"); core.note(c,"owner","chat sign-in begun",{"provider":"codex"})
     if req.other and chatgpt.account(): fail(409,"Sign out of ChatGPT first")
@@ -169,7 +185,7 @@ def sign_in(req:SignIn,web:Web,authorization:str|None=Header(None)):
 @router.get("/chatgpt/callback")
 def callback(web:Web):
     """The browser comes back from OpenAI without a key. The state it carries, made for the owner, is what lets it in."""
-    enabled()
+    chatgpt_on()
     said = {k:v for k,v in web.query_params.items() if k in ("state","code","scope","client_id","error")}
     if any(len(v)>8192 for v in said.values()): said = {}
     try: chatgpt.finish(**said); good,text = True,"ChatGPT is connected. Close this page and go back to Atlas."
@@ -228,6 +244,9 @@ def may_go(id):
     """Asked right before a message leaves: renewing a key can take a while, and the owner may have changed their mind."""
     with store(False,patient=True) as c:
         wanted(c,id)
+        if c.execute("SELECT provider FROM chat_messages WHERE id=?",(id,)).fetchone()[0]=="local":
+            if why := local_model.view(c)["why"]: raise chatgpt.Problem("again",why)
+            return
         if (p := pauses.one(c,"codex"))["paused"]: raise chatgpt.Problem("again",f"ChatGPT is paused: {p['detail']}")
     if not chatgpt.account(): raise chatgpt.Problem("sign-in",chatgpt.SIGN_IN)
 
@@ -256,12 +275,13 @@ async def watch(id):
 async def write(id,parts):
     """Collect the answer in parts. Returns how it ended."""
     with store(False,patient=True) as c:
-        chat,model,seq = c.execute("SELECT chat,model,seq FROM chat_messages WHERE id=?",(id,)).fetchone()
+        chat,provider,model,seq = c.execute("SELECT chat,provider,model,seq FROM chat_messages WHERE id=?",(id,)).fetchone()
         messages = history([m for m in rows(c,chat) if m["seq"]<seq])
     try:
-        async with aclosing(chatgpt.answer(model,ABOUT,messages,lambda:may_go(id))) as pieces:
+        way = local_model.answer if provider=="local" else chatgpt.answer
+        async with aclosing(way(model,ABOUT,messages,lambda:may_go(id))) as pieces:
             async for piece in pieces:
                 if isinstance(piece,str): parts.append(piece)
                 elif parts: return dict(state="done",used=piece)
-                else: return dict(state="failed",why="ChatGPT sent no text",used=piece)
+                else: return dict(state="failed",why=f"{LABELS[provider]} sent no text",used=piece)
     except chatgpt.Problem as e: return dict(state="failed",why=e.text,problem=e)

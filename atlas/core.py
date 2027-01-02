@@ -189,7 +189,7 @@ def match(c,id,revision):
 @router.get("/health")
 def health():
     import chat
-    return {"mode":"simulation","live_providers":chat.on(),"live_devices":False,"authorized_owner_configured":len(setting("OWNER_TOKEN"))>=32}
+    return {"mode":"simulation","live_providers":chat.shown(),"live_devices":False,"authorized_owner_configured":len(setting("OWNER_TOKEN"))>=32}
 @router.post("/identities")
 def issue(req:Identity,authorization:str|None=Header(None)):
     # Token deliberately not written in the request ledger, audit, or SQLite as plaintext.
