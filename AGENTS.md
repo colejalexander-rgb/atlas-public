@@ -41,6 +41,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 ## Pull requests
 
 - Start from a [ticket](.github/ISSUE_TEMPLATE/ticket.yml) opened by Cole's account: one per pull request, at most three open, no shared files.
+- Title one needing a yes "Waits for the owner: …".
 - A visible change adds a note in `atlas/whats-new/` ([how](docs/ai/ARCHITECTURE.md#a-note-for-each-visible-change)).
 - One change each, from current main, with the template. Stack one on another only when it truly depends on it, and name that one.
 - Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
@@ -58,16 +59,16 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 - Be concise, direct and candid. Lead with what changed for the person using it. Recommend clearly, and challenge an assumption when the evidence supports it.
 - Say which work is completed, verified, proposed or blocked. Leave technical detail out of routine updates.
-- Use short numbered steps or a small table. Explain the practical tradeoff before a foundational choice. Decide reversible details within scope yourself.
+- Use short numbered steps or a small table. Explain tradeoffs before foundational choices. Decide reversible details within scope yourself.
 
 ## Substantial work
 
 Cole gives every agent standing permission to start subagents where they would actually help or cut development time (30 December 2026). A subagent follows these rules and gets no extra permission.
 
-- For a substantial feature one coordinator leads, usually with two to five workers. It keeps the goal, the architecture and the roadmap in view, settles shared interfaces first, picks model and effort, starts independent work at the same time and dependent work in order, hands substantial building to workers, reads the actual diffs, integrates, verifies and tells Cole of real decisions and open risks.
+- For a substantial feature one coordinator leads, usually with two to five workers. It keeps goal, architecture and roadmap in view, settles shared interfaces first, picks model and effort, starts independent work at the same time and dependent work in order, hands substantial building to workers, reads the actual diffs, integrates, verifies and tells Cole of real decisions and open risks.
 - An assignment states the objective, context, scope and exclusions, the files it owns, dependencies, acceptance criteria, checks and the report expected back. Two workers never edit the same files. Use separate branches or worktrees.
-- Start a fresh thread when context is cluttered or stale, and hand over objective, state, commits, decisions, checks, open issues and next actions. Never rely only on the conversation. When Cole must start one, give a ready-to-use prompt.
-- When interrupted, resume from the recorded commit and the first unresolved check.
+- Start a fresh thread on cluttered or stale context, and hand over objective, state, commits, decisions, checks, open issues and next actions. Never rely only on the conversation. When Cole must start one, give a ready-to-use prompt.
+- When interrupted, resume from the recorded commit and first open check.
 
 | Work | Model | Effort |
 |---|---|---|
@@ -84,7 +85,7 @@ Use the latest suitable version, and adjust for ability, availability and usage 
 
 The implementer finishes and checks the work. A separate reader compares the actual diff with the spec and reaches their own conclusions. Confirmed findings are fixed and the affected checks run again. A second Claude is the default, and any frontier AI may do it. Record which model reviewed, and say when it was the author's own. For every change look, where they apply, at correctness, regressions, failures, security and permissions, data integrity and separation, repeated requests, restore, performance, maintainability, tests and the user's experience.
 
-Claude is the main development environment. ChatGPT and Codex complement it with second opinions, audits and hard debugging. When one would clearly help, give Cole a short handoff. Do not have two providers build the same thing without a clear benefit.
+Claude is the main environment. ChatGPT and Codex give second opinions, audits and hard debugging. When one would clearly help, give Cole a short handoff. Do not have two providers build the same thing without a clear benefit.
 
 ## Text from strangers
 
