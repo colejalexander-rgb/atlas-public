@@ -82,6 +82,54 @@ class Credits(unittest.TestCase):
         docs = seed['areas'].index('Documentation')
         self.assertEqual([sum(x)-x[docs] for x in seed['split']], [n for _, n in seed['trend']])
 
+    def test_work_counts_what_stays_and_what_is_replaced_soon(self):
+        day, monday = 86400, 1_798_416_000      # Monday 28 December 2026, UTC
+        add = lambda path, *lines: (path, f'@@ -0,0 +1,{len(lines)} @@\n'+'\n'.join('+'+x for x in lines))
+        data = loc.report([
+            ('#3','A','a',[add('a.py','1','2','3','4'), add('test_a.py','t')], monday, 0, '', ['A','B'], {'a.py':{1:'A',2:'A',3:'B',4:'B'}}),
+            # Six days later one of A's lines is edited, and eight days later one of B's.
+            ('#4','C','b',[('a.py','@@ -1 +1 @@\n-1\n+x')], monday+6*day),
+            ('#5','C','c',[('a.py','@@ -3 +3 @@\n-3\n+y')], monday+8*day),
+            ('f'*40,'A','d',[add('b.py','z')], monday+9*day)])
+        first, second = data['work']['week']
+        # Each model's pull requests, app lines added, still there, test lines there and app lines replaced soon.
+        self.assertEqual(first, ['2026-12-28', 2, [['A',1,2,1,1,1], ['B',1,2,1,0,0], ['C',1,1,1,0,0]]])
+        self.assertEqual(second, ['2027-01-04', 1, [['A',0,1,1,0,0], ['C',1,1,1,0,0]]])
+        self.assertEqual([m[:2] for m in data['work']['month']], [['2026-12-01',1], ['2027-01-01',2]])
+
+    def test_each_line_is_credited_to_the_commit_that_wrote_it(self):
+        import subprocess
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(*args):
+                return subprocess.check_output(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org', *args], cwd=tmp).decode()
+            def commit(name, text, model):
+                loc.Path(tmp, name).write_text(text)
+                run('add', '.')
+                run('commit', '-qm', 'change\n\nAI-Model: '+model)
+            run('init', '-q', '-b', 'main')
+            commit('seed.py', 'seed\n', 'Seed')
+            run('switch', '-qc', 'topic')
+            commit('both.py', 'one\ntwo\n', 'First')
+            commit('own.py', 'own\n', 'First')
+            # A name Git would otherwise write in quotes, worked on by two models.
+            commit('é.py', 'a\n', 'First')
+            commit('é.py', 'a\nb\n', 'Second')
+            commit('both.py', 'one\ntwo\nthree\n', 'Second')
+            run('switch', '-q', 'main')
+            commit('main.py', 'main\n', 'Third')
+            run('switch', '-q', 'topic')
+            run('merge', '-q', '--no-ff', 'main', '-m', 'Take in main\n\nAI-Model: Fourth')
+            run('switch', '-q', 'main')
+            run('merge', '-q', '--no-ff', 'topic', '-m', 'Merge pull request #3 from topic')
+            with patch.object(loc, 'GIT', ['git', '-C', tmp]), patch.object(loc, 'SEED', loc.Path(tmp, 'none')):
+                data = loc.count()
+            self.assertEqual({r[0]: r[3] for r in data['rows']}, {'First': 4, 'Second': 2, 'Seed': 1, 'Third': 1})
+            # The merge of main is no work of its own, and what main brought is not this pull request's.
+            self.assertEqual({m[0]: m[1] for m in data['work']['week'][0][2] if m[1]}, {'First': 1, 'Second': 1})
+            self.assertEqual(data['work']['week'][0][1], 1)
+
     def test_long_histories_stay_small(self):
         trend = [[n, n] for n in range(5000)]
         short = loc.thin(trend)
