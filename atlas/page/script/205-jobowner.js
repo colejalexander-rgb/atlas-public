@@ -3,7 +3,13 @@
 const ownerBox=el('details',''),owning={data:null,tickets:null,lost:'',asked:0,drawn:'',back:'',open:new Set(),forms:new Map(),runs:null,older:null,sent:new Map(),preview:null,parts:null,said:''}
 // The control used last, so that drawing again never leaves the keyboard nowhere, and never on one the owner has left.
 for(const kind of ['focusin','pointerdown'])document.addEventListener?.(kind,e=>{const n=ownerBox.contains?.(e.target)&&e.target.closest('button,summary,pre,.field');owning.back=n&&n.key||''})
-ownerBox.id='jobowner';ownerBox.className='host'
+ownerBox.id='jobowner';ownerBox.className='host';ownerBox.hidden=true
+const ownerHost=el('div','');ownerHost.append(ownerBox)      // the sections of the page are shown and hidden as a whole
+// Opens it on the Agents page, and one of its parts.
+function openOwner(part){
+ if(part)owning.open.add(part)
+ ownerBox.open=true;goTo('Agents',()=>owning.parts&&([...ownerBox.querySelectorAll('summary')].find(s=>s.key===(part?'part '+part:'owner'))));drawOwner(true);loadOwner()
+}
 const RUNWORDS={asking:'Reading',done:'Done',failed:'Failed',unclear:'Unclear'}
 const byWhom=r=>r.simulated?'the pretend AI':r.answered_by||'a real AI'
 const runLine=r=>(r.kind==='career'?'Look at your direction':r.kind==='week'?'Weekly look':'Daily look')+' on '+dayOf(r.day+'T12:00')+' by '+byWhom(r)
@@ -105,12 +111,12 @@ function ownerSettings(o){
   el('p','Its words are written on the Agents page, under '+o.name+'. It works by '+(o.version?'version '+o.version:'the fixed words')+' now. A new version is in use once it wrote a good note and you chose it there.')]
 }
 function drawOwner(fresh){
- const o=owning.data?.owner,p=owning.parts||=(()=>{const q={head:el('summary',''),body:el('div','')};q.head.key='owner';q.body.className='ownerbody';ownerBox.replaceChildren(q.head,q.body);ownerBox.ontoggle=()=>{if(ownerBox.open)loadOwner()};return q})()
- if(!owning.data&&!owning.lost){p.head.textContent='Product Owner';return}
+ const o=owning.data?.owner,p=owning.parts||=(()=>{const q={head:el('summary',''),body:el('div','')};q.head.key='owner';q.body.className='ownerbody';ownerBox.replaceChildren(q.head,q.body);ownerBox.hidden=false;ownerBox.ontoggle=()=>{if(ownerBox.open)loadOwner()};return q})()
+ if(!owning.data&&!owning.lost){p.head.textContent='Job Search Product Owner';return}
  drawJobs()
  const now=JSON.stringify([owning.data,owning.tickets,owning.lost,owning.runs,owning.older,owning.preview,[...owning.sent.keys()],(overview.crew||[]).map(a=>a.id)]);if(now===owning.drawn&&!fresh)return ownerFocus();owning.drawn=now
  const waits=o?.waiting,note=o?.note
- p.head.textContent='Product Owner'+(!o?owning.lost?': unavailable':': not set up':(o.enabled&&o.agreed_epoch?'':': off')+(note?' · note of '+dayOf(note.day+'T12:00'):'')+(waits?' · '+many(waits,'ticket waits','tickets wait')+' for you':''))
+ p.head.textContent='Job Search Product Owner'+(!o?owning.lost?': unavailable':': not set up':(o.enabled&&o.agreed_epoch?'':': off')+(note?' · note of '+dayOf(note.day+'T12:00'):'')+(waits?' · '+many(waits,'ticket waits','tickets wait')+' for you':''))
  const body=[],at=document.activeElement
  if(owning.lost)body.push(el('p',(owning.data?'Not updated. ':'The Product Owner is unavailable. ')+owning.lost))
  if(owning.data&&!o)body.push(el('p','It reads what changed in Job Search once a day, tells you what to look at first and proposes improvements as tickets. It cannot open a page, apply, send or change anything. It arrives switched off.'),ownerPress('Set up the Product Owner','add',()=>api('owners',{area:'job-search'})))
@@ -136,4 +142,4 @@ function ownerFocus(){
  (([...p.body.querySelectorAll('button,summary,pre,.field')].find(x=>x.key===key&&!x.disabled&&x.checkVisibility?.())||p.head)).focus({preventScroll:true})
 }
 // Signing out leaves nothing behind.
-function forgetOwner(){owning.asked++;Object.assign(owning,{data:null,tickets:null,lost:'',drawn:'',back:'',runs:null,older:null,preview:null,parts:null,settings:null});owning.open.clear();owning.forms.clear();owning.sent.clear();ownerBox.open=false;ownerBox.ontoggle=null;ownerBox.replaceChildren()}
+function forgetOwner(){owning.asked++;Object.assign(owning,{data:null,tickets:null,lost:'',drawn:'',back:'',runs:null,older:null,preview:null,parts:null,settings:null});owning.open.clear();owning.forms.clear();owning.sent.clear();ownerBox.open=false;ownerBox.hidden=true;ownerBox.ontoggle=null;ownerBox.replaceChildren()}

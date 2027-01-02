@@ -52,18 +52,18 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
 
     # SHOW-2. Each count opens the jobs behind it.
     def count(name):
-        box.locator(".jobviews button",has_text="Today").click()
+        box.locator(".jobviews button",has_text="Jobs").click()
         if not way.is_visible(): rules.click()
         box.locator(".jobway button",has_text=name).click()
     count("held"); expect(comes(lambda:page.evaluate("jobs.view+' '+hunt.weak"),"all true")=="all true","SHOW-2 held")
-    box.locator(".jobviews button",has_text="Today").click(); box.get_by_role("button",name="Saved").click(); comes(lambda:page.evaluate("!!hunt.saved"),True); count("held"); expect(comes(lambda:page.evaluate("!!hunt.saved"),False) is False,"SHOW-2 held after Saved")
+    box.locator(".jobviews button",has_text="Jobs").click(); box.get_by_role("button",name="Saved").click(); comes(lambda:page.evaluate("!!hunt.saved"),True); count("held"); expect(comes(lambda:page.evaluate("!!hunt.saved"),False) is False,"SHOW-2 held after Saved")
     count("worth a look"); aside = box.locator(".jobaside"); aside.wait_for(); expect(aside.bounding_box()["y"]<rows.first.bounding_box()["y"],"SHOW-2 the left-out jobs are under the endless list"); expect(aside.evaluate("n=>n.open") and "under your lowest pay" in aside.inner_text(),"SHOW-2 the left-out jobs: "+aside.inner_text())
     count("applied"); says("4 applications are open"); expect(box.locator(".jobapp").count()==4,"SHOW-2 applied")
     count("answered"); says("2 applications were answered"); box.get_by_role("button",name="Show all applications",exact=True).click(); says("4 applications are open")
     count("offer"); says("1 application had an offer")
 
     # SHOW-1. On the open job each fact says where it comes from.
-    box.locator(".jobviews button",has_text="Today").click(); rows.first.wait_for()
+    box.locator(".jobviews button",has_text="Jobs").click(); rows.first.wait_for()
     for title,pay in (("Greenhouse Coordinator","the job site’s own pay field"),("Seed Packer 2","the posting’s text")):
         box.locator(".jobline-pick",has_text=title).click(); compare = box.get_by_text("Compare requirements",exact=True); (compare.click() if not box.locator(".jobcompare").evaluate("n=>n.open") else None); says("Pay is from "+pay+"."); says("The drive is to Exampleton, from your list of towns."); says("The years were read from “")
         picture(page,f"show-sources-{title.split()[0].lower()}")
