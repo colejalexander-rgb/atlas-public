@@ -62,9 +62,9 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     sign_in(page,url)
     expect("Restart" not in body() and "Approve for 10 minutes" not in body(),"a pretend restart waits for approval: "+page.locator("#workspace").inner_text()[:300])
     # REAL-2: the sections, the search and the number keys agree.
-    want = ["Today","Apps","Development","Agents","Status","Settings"]
+    want = ["Today","Apps","Development","Agents","Status","Network","Settings"]
     expect(offered()==want,f"the owner's sections: {offered()}")
-    for gone in ("Work","Usage","Services","Home","Network","GigCheck"):
+    for gone in ("Work","Usage","Services","Home","GigCheck"):
         expect(not any(n==gone for n in found(gone)),f"search offers {gone}")
     for number,name in enumerate(want,1):
         page.locator("body").press(str(number)); expect(comes(lambda:page.evaluate("tab"),name)==name,f"key {number} opens {page.evaluate('tab')}, not {name}")
@@ -105,12 +105,12 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     expect(comes(header.inner_text,"Live data")=="Live data","a hidden sample is called out: "+header.inner_text())
     # A wide screen shows every section, and Settings moves along the row when Network joins before it.
     page.set_viewport_size(dict(width=1440,height=900)); go("Settings"); page.locator("#tabs button",has_text="Settings").focus()
-    call(url,"dns/report",resolver="pihole",simulated=False,answering=True,api_ok=True,blocking="enabled"); page.evaluate("checkStatus()")
-    expect(comes(offered,["Today","Apps","Development","Agents","Status","Network","Settings"])==["Today","Apps","Development","Agents","Status","Network","Settings"],f"the check does not add Network: {offered()}")
+    call(url,"radio/report",receiver="attic",simulated=False,decoder="ok",headers=[]); page.evaluate("checkStatus()")
+    expect(comes(offered,["Today","Apps","Development","Agents","Status","Home","Network","Settings"])==["Today","Apps","Development","Agents","Status","Home","Network","Settings"],f"the check does not add Home: {offered()}")
     expect(page.evaluate("document.activeElement.textContent")=="Settings","the focus moved to "+page.evaluate("document.activeElement.textContent")[:40])
     page.set_viewport_size(dict(width=390,height=844)); reread()
-    expect(bar()==["Today","Apps","Development","Agents","More"],f"the phone's bar with a resolver: {bar()}")
-    call(url,"services",id="web",name="Web app"); call(url,"radio/report",receiver="attic",simulated=False,decoder="ok",headers=[])
+    expect(bar()==["Today","Apps","Development","Agents","More"],f"the phone's bar: {bar()}")
+    call(url,"services",id="web",name="Web app"); call(url,"dns/report",resolver="pihole",simulated=False,answering=True,api_ok=True,blocking="enabled")
     reread()
     expect(offered()==["Today","Apps","Development","Agents","Status","Home","Network","Settings"],f"with a resolver and a receiver: {offered()}")
     for name,real in (("Home","Open Chrome Remote Desktop"),("Network","pihole")):
@@ -118,7 +118,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
         expect(not [w for w in MADE_UP if w in body()] and "simulated" not in page.locator("#ws-content").inner_text(),f"{name}: made-up parts")
         expect(comes(header.inner_text,"Live data")=="Live data",f"{name}: the header reads {header.inner_text()}")
     go("Network"); call(url,"dns/forget",resolver="pihole"); page.evaluate("checkStatus()")
-    expect(comes(lambda:page.evaluate("tab"),"Today")=="Today" and "Network" not in offered(),f"after the resolver is forgotten: {page.evaluate('tab')} {offered()}")
+    page.get_by_text("NextDNS counts: unknown",exact=False).wait_for(); expect("Network" in offered(),f"after the resolver is forgotten the owner loses Network: {offered()}")
     call(url,"dns/report",resolver="pihole",simulated=False,answering=True,api_ok=True,blocking="enabled"); reread()
     call(url,"services/sample"); reread(); go("Status"); page.get_by_text("Remove sample services").wait_for()
     expect(comes(header.inner_text,"Live data · some samples")=="Live data · some samples","samples on the page: "+header.inner_text())
