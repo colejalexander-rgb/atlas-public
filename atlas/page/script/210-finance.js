@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). apps/finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,ticks:{},folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:'',reading:null,rest:null}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,ticks:{},folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',whatif:null,reading:null,rest:null}
 finBox.id='fin'
 // Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
 const finTabs=el('div',''),finSet=el('div',''),finSetRows=el('div',''),bankLine=el('div','')
@@ -54,7 +54,7 @@ function finRead(d){
  try{f=read()}catch(e){if(!own)throw e;refused=e.message;own=null;f=read()}
  return fin.reading={records:d.records,settings:d.settings,day,at:Date.now(),files,given,own,now,f,refused}
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',income:'',ticks:{},reading:null,rest:null});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',whatif:null,ticks:{},reading:null,rest:null});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -120,7 +120,7 @@ function finCard(title,...nodes){const box=el('div','');box.className='host';box
 // Every control on the cards by its card and its name, so that a redraw can give the keyboard back to the same one. The number of doubts can change.
 function finSpots(){
  const seen={},spots=new Map()
- for(const n of finBox.querySelectorAll?.('.host button,.host summary,.host svg,.host .extra input')||[]){
+ for(const n of finBox.querySelectorAll?.('.host button,.host summary,.host svg,.host .extra input,.host .extra select')||[]){
   const name=n.closest('.host').querySelector('h3')?.textContent+'|'+n.tagName+'|'+(n.tagName==='SUMMARY'?n.textContent.replace(/\d+ things? could/,'could'):n.tagName==='svg'?'':n.ariaLabel||n.textContent)
   seen[name]=(seen[name]||0)+1;spots.set(n,name+'|'+seen[name])
  }
@@ -450,7 +450,7 @@ function finPlan(f,newest,work){
   cash.replaceChildren(head,note,...others,...rest)
  }
   cash.append(...asks.answered,...finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
- box.append(finPair(cash,due),
+ box.append(finPair(cash,due),finWhatIf(current(runway),work),
   finPair(spend,...(p.missed.value?.length?[ended?finPlanCard('Missed payments',current(p.missed),age):finPlanMissed(p.missed)]:[])))
  return box
 }
@@ -474,27 +474,7 @@ const finPlanSpan=s=>s.runsOutOn===null?'More than 24 months':s.daysLeft===0?'No
 function finPlanRunway(v){
  const s=v.scenarios
  return [finPlanBig(finPlanSpan(s.asIs)),facts([['As it is',finPlanSpan(s.asIs)],['After planned cancellations',finPlanSpan(s.afterCuts)],['Bills and loans only',finPlanSpan(s.essentials)]]),
-  el('p','Starts from '+dollars(v.freeCash)+' of cash less cards. Each month '+dollars(v.spending)+' goes out and '+dollars(v.monthlyIncome)+' comes in.'),finTryIncome(v)]
-}
-// What is typed here stays on the page, like the larger loan payment, and goes when the owner signs out (FIN-16).
-function finTryIncome(v){
- const box=el('div',''),l=el('label','If this came in each month, $'),n=el('input',''),out=el('div','');box.className='extra';n.type='text';n.className='field';n.inputMode='decimal';n.autocomplete='off';n.spellcheck=false;n.maxLength=14;n.value=fin.income;out.role='status'
- const change=(a,b)=>{
-  if(a.runsOutOn===b.runsOutOn)return 'no change'
-  if(!a.runsOutOn)return 'instead of '+dayText(b.runsOutOn)
-  if(!b.runsOutOn)return 'instead of more than 24 months'
-  const days=a.daysLeft-b.daysLeft;return many(Math.abs(days),'day')+(days>0?' longer':' shorter')
- }
- const show=()=>{
-  const typed=String(n.value??'').replace(/[$,\s]/g,'');fin.income=n.value
-  if(!typed)return out.replaceChildren(el('p','Type a monthly income to see how long the cash would last with it.'))
-  if(!/^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(typed))return out.replaceChildren(el('p','Enter an amount such as 2500.00, or 0.'))
-  const s=FinancePlan.parts.runwayWith(v,Number(typed)),line=(name,key)=>item(name,finPlanSpan(s[key]),change(s[key],v.scenarios[key]))
-  out.replaceChildren(el('p','With '+dollars(Number(typed))+' a month instead of '+dollars(v.monthlyIncome)+', from today on:'),line('As it is','asIs'),line('After planned cancellations','afterCuts'),line('Bills and loans only','essentials'))
- }
- const zero=jobButton('Try $0 income',()=>{n.value='0';show();n.focus()}),reset=jobButton('Reset',()=>{n.value='';show();n.focus()})
- n.oninput=show;l.append(n);box.append(el('h4','Another income'),l,jobRowOf(zero,reset),out,el('p','Only this page works it out. What you type is not kept or sent, and your saved income stays.'));show()
- return box
+  el('p','Starts from '+dollars(v.freeCash)+' of cash less cards. Each month '+dollars(v.spending)+' goes out and '+dollars(v.monthlyIncome)+' comes in.')]
 }
 function finPlanBills(v,day){
  const total=v.due.reduce((sum,b)=>sum+Math.round(b.amount*100),0)/100,rest=el('details','')
