@@ -110,8 +110,6 @@ From JOB-02 on, each spec is one file in docs/ai/specs, committed alone before i
 
 A first build stage installs Git from Debian's mirror into a copy of the pinned image that is thrown away. The chart never stops a build: without Git or a full history it shows the recorded figures and says so. A mirror that never answers holds a build for four minutes at most. The build is handed only the files .dockerignore names, so private files stay out of it.
 
-Check with process/test_loc.py, process/test_copies.py, atlas/test_ui.cjs, atlas/smoke_fuel.py and the image job at GitHub, which checks that the image holds a count of the commit it built.
-
 ## LOC-01 v3
 
 31 December 2026. Refines v2. Requested by the owner on 31 December 2026: the chart follows commits at GitHub and does not wait for an update of Atlas.
@@ -123,26 +121,14 @@ Check with process/test_loc.py, process/test_copies.py, atlas/test_ui.cjs, atlas
 - It sends numbers alone to POST /v1/usage/code with its sign-in that can only report. Atlas refuses them unless live readings are on, and checks their shape and size. Atlas still calls no outside service and holds no history.
 - Atlas keeps the last count in memory only. Of that and the built count, the one whose revision is newer is shown. After a restart the built count shows until the next run.
 - A fetch or count that fails leaves the pull request list as it is, adds its reason to the reader's log and leaves the last count with its time. After an hour without one the page says since when GitHub has not been checked.
-- The first fetch is about 15 MB, later ones only what is new. It counts again only when main moved, which takes a few seconds of processor time.
-
-Not included: a webhook, a token, a change to a workflow or to GitHub's settings, or a new scheduled task. To undo, revert the change. No data moves.
-
-Check with linux/test_changes_reader.py, atlas/test_usage.py and atlas/test_ui.cjs.
-
 
 ## LOC-01 v4
 
 31 December 2026. Adds to v3. Requested by the owner on 31 December 2026: see where the lines go, such as documentation, Atlas itself, each app and databases, and how that changed over time.
 
-**Outcome.** Under the chart, Development lists each area with its share, its lines now and a small line of how it grew.
-
 - The areas are Tests, Atlas core, Documentation, Job Search, Finance, Food, Income experiments, Burble, GigCheck, and Tools and setup. A file is placed by its path alone, by the rule in tools/loc.py. A test is Tests whatever it tests. A file the rule cannot place is shown as Not sorted yet, and process/test_loc.py fails while the repository holds one.
 - The total above the chart still counts code only, as v2 says, and every area except Documentation adds up to it. Documentation is the lines of Markdown, leaving out the joined guide, which repeats its chapters. Shares are of code and documentation together, and the page says so.
 - Settings and data files are not counted. The owner's records are not in the repository, so databases have no row of their own: the code that stores them counts with its area.
-- The split is shown over the same time as the chart. For the time before the public copy, process/loc-seed.json keeps the areas of each step, counted once from the files of the private archive, with folders that have since been renamed counted where they are now. Only numbers are kept.
-- A count without areas, such as the recorded figures or one from an older reader, shows the chart as before.
-
-Check with process/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux/test_changes_reader.py, and a look at the page at phone and desktop widths.
 
 ## LOC-01 v5
 
@@ -155,8 +141,6 @@ Check with process/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux
 3. The whole history is shown small under the chart, and a drag across it zooms.
 4. Markers: each 10,000 lines, the five biggest merges in view, and days. A point read names its merge.
 5. The count carries each model's lines and each merge's number and title. A count without them, from an older reader, still draws, and offers no model split.
-
-**Exclusions.** No new dependency, table or connection. No change to what is counted.
 
 ## LOC-01 v6
 
