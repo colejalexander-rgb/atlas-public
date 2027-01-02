@@ -168,15 +168,17 @@ The switch is `ATLAS_CHAT`. What it protects is in [CHAT-01](specs/CHAT-01.md). 
 4. Send one made-up message. Compare ChatGPT's usage page with your note.
 5. Open Chat on the phone and go on with the same conversation.
 
-To stop, press **Sign out of ChatGPT** under **ChatGPT account**. The conversations stay in Atlas and its backups.
+To stop, press **Sign out of ChatGPT** under **ChatGPT account**. Conversations stay.
 
 ### Weather for Burble
 
 The switch is `ATLAS_BURBLE_WEATHER`. While someone looks, Atlas asks Open-Meteo and aviationweather.gov. Both see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. **Get the directory** asks www.fourway.org when pressed. See [BURBLE-02](specs/BURBLE-02.md).
 
+Load boards inside Atlas are switched on the page ([BURBLE-06](specs/BURBLE-06.md)).
+
 ### New job postings
 
-The switch is `ATLAS_JOB_FETCH`. Atlas then asks job boards every 12 hours, and an employer on Workday about once a day. They see the home's internet address, the employers asked about and the search words. Which boards is in [JOB-07](specs/JOB-07.md) and [JOB-11](specs/JOB-11.md). Switched off, what was fetched stays.
+The switch is `ATLAS_JOB_FETCH`. Atlas then asks job boards every 12 hours, and an employer on Workday about once a day. They see the home's internet address, the employers asked about and the search words. Boards: [JOB-07](specs/JOB-07.md), [JOB-11](specs/JOB-11.md). Switched off, what was fetched stays.
 
 Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. Without `--url` they only check the file.
 
@@ -184,7 +186,7 @@ Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. 
 2. Save the lists: `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of apps/jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from it. Add `--replace-searches` to replace lists saved before.
 3. Switch it on.
 
-Once Atlas runs, you can change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. In no backup.
+Later, change employers and search words under **Settings** in Job Search (JOB-20), without a file. **Get the list** downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. In no backup.
 
 **Workday employers:** see [JOB-29](specs/JOB-29.md). [JOB-28](specs/JOB-28.md), a paid service, stays off.
 
@@ -192,10 +194,10 @@ In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for 
 
 **The list of local jobs** (JOB-22) needs a `local` part in the rules. You can make one in Job Search under **Settings**, **Local jobs** (JOB-26). To take the older app's own, `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml` writes it into FILE from the older app's config/profile.example.yaml and then the owner's profile.yaml. It only reads those two and needs PyYAML. Then save FILE as in step 1, with `--replace-settings`.
 
-**LinkedIn and Indeed** are a switch of their own, only for the owner to turn on. Both sites forbid automated reading in their terms, and may refuse this address for a while, also in the owner's own browser. They see the home's internet address and the search words, never a sign-in. Atlas asks about once a day and stops for a day at the first refusal ([JOB-10](specs/JOB-10.md)).
+**LinkedIn and Indeed** are a switch of their own, only for the owner to turn on. Their terms forbid automated reading, and they may refuse this address for a while, also in the owner's browser. They see the home's internet address and the search words, never a sign-in. Atlas asks about once a day and stops for a day at the first refusal ([JOB-10](specs/JOB-10.md)).
 
 1. Add the searches on the page, in Job Search under **Settings**, **Searches**. Or save lists that have a `jobspy` part, as in step 2 above. docs/ai/apps/jobs.md shows its shape. The older app's profile file has one already. Take any site but `linkedin` and `indeed` out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
-2. Name one more Compose file. In .env, add `;compose.words.yaml` to the end of the line `COMPOSE_FILE=` (on Linux `:compose.words.yaml`), with `ATLAS_JOB_FETCH=on` in the same file, and use the same `up` line. That starts the reading program in a container of its own called words, without network, data or sign-in of Atlas's. `docker compose ps` then shows two containers. The new one uses up to 384 MB while it reads.
+2. Name one more Compose file. In .env, add `;compose.words.yaml` to the end of the line `COMPOSE_FILE=` (on Linux `:compose.words.yaml`), with `ATLAS_JOB_FETCH=on` in the same file, and use the same `up` line. That starts the reading program in a container of its own called words, without network, data or sign-in of Atlas's. The new one uses up to 384 MB while it reads.
 
 To switch it off, take the file out of that line again and use the `up` line with `--remove-orphans` at the end. What was found stays.
 

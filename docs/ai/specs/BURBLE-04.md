@@ -1,8 +1,10 @@
 # Burble's load boards
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for a real board opened by the owner.*
+
+Since 1 January 2027 the provider's owner has given permission, and [BURBLE-06](BURBLE-06.md) can show boards inside Atlas. Links stay as described here while its switch is off.
 
 ## BURBLE-04 v1
 

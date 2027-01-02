@@ -26,6 +26,7 @@ auctions.*.new
 # The directory of load boards, which belongs to somebody else
 burble-directory.json
 burble-directory.new
+burble-loads.on
 # The keys and phones for alerts
 push.json
 push.*.new

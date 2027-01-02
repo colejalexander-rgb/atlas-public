@@ -1,6 +1,6 @@
 # Using Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 This page says how to open Atlas and what each part of it does. Pictures show made-up data.
 
@@ -76,7 +76,7 @@ A pending purchase can return as a new row once posted, without your changes.
 
 ## The other apps
 
-- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own page. To add one, press **Get the directory** under **Load boards** and type its name. It is weather arithmetic, not a safety decision.
+- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's page. **Show boards inside Atlas** does so. To add a board, press **Get the directory** under **Load boards**. Weather arithmetic, not a safety decision.
 - **Food** shows what you can cook from what you have, and what to buy where. Tap what you have, and again when it is gone. **Add a receipt** takes prices by Scan Text on your iPhone.
 - **Income experiments** tests ways of earning on paper. Each experiment ends with keep going, stop or promising. Your usual costs and the auctions to look for are under **Settings**. Atlas never buys or bids.
 - **GigCheck** is set aside for now. It shows once a shift is stored.
