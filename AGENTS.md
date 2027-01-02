@@ -50,7 +50,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 **A merge to main is a deployment.** The installed Atlas updates itself from main without asking Cole, so merge only what may run there now.
 
-**Ask Cole first** about security or permission changes, deploying by hand, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. Do not ask again for authorized work.
+**Ask Cole first** about security or permission changes, deploying by hand, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. Do not ask again for [authorized work](docs/ai/DECISIONS.md).
 
 **Keep the sandbox local.** No paid fallback, automatic provider calls, deployment or physical controls.
 
