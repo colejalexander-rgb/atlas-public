@@ -148,14 +148,20 @@ function drawFin(staged){
  finBox.replaceChildren(fin.note,finTold(),...rejected,finReview(newest,work),plan,sources,...pace.top)
  const rest=()=>{
   fin.rest=null
-  const transactions=finRows(f);transactions.id='finance-transactions'
-  finBox.append(...pace.month(),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),...finLoans(newest,work),finSubs(newest,work),finPair(finAccounts(f,data),finAttention(f)),transactions)
+  try{
+   const transactions=finRows(f);transactions.id='finance-transactions'
+   finBox.append(...pace.month(),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),...finLoans(newest,work),finSubs(newest,work),finPair(finAccounts(f,data),finAttention(f)),transactions)
+  }catch(e){finBox.append(el('p','The other cards could not be drawn. '+finPlain(e.message)));return}      // the top cards alone must not pass for the page
   if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
   if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
  }
  if(!staged||!globalThis.requestAnimationFrame)return rest()
  // The first time, the top cards are shown before the rest is worked out. What leads further down finishes it first.
- const later=fin.rest=()=>{rest();drawFinTabs();showTag()},run=()=>{if(fin.rest===later)later()}
+ const later=fin.rest=()=>{
+  const focused=finSet.contains?.(document.activeElement)&&document.activeElement.ariaLabel      // Settings is drawn again, and keeps the keyboard
+  rest();drawFinTabs();showTag()
+  if(focused)[...finSet.querySelectorAll('button')].find(b=>b.ariaLabel===focused)?.focus({preventScroll:true})
+ },run=()=>{if(fin.rest===later)later()}
  requestAnimationFrame(()=>setTimeout(run));setTimeout(run,200)      // a hidden tab gets no frame
 }
 // The summary reads the same calculations as the detailed cards.

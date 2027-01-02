@@ -10,7 +10,9 @@ import job_records, ledger_import, ledger_settings
 
 OWNER = Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"
 ENTRIES, YEARS, POSTINGS = 6000, 5, 8000
-LIMIT = 1.5*700        # milliseconds on the phone profile: half again the target of issue 236
+# Milliseconds on the phone profile. The target of issue 236 is 700. Shared computers under load took 1100, and the code
+# before SPEED-04 took over 2000, so this catches a way back without failing by chance.
+LIMIT = 1600
 # In thousands of bytes, packed as sent: the page itself and the large answers.
 SIZES = {"/":550,"/v1/ledger/screen":300,"/v1/job-search/day":150,"/v1/job-search/looks":150}
 # When each app's own content is there.
@@ -70,8 +72,9 @@ def finance_once(b,url):
     page = b.new_page(viewport=dict(width=390,height=844),bypass_csp=True); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
     sign_in(page,url,to=None); page.wait_for_function("()=>daily.money!==null",timeout=60000)
     reads = lambda:page.evaluate("FinanceFigures.parts.reads()")
-    # What is on the screen at the moment the first card appears.
-    page.evaluate("()=>{window.first=null;new MutationObserver(()=>{const h=[...document.querySelectorAll('#fin h3')].map(n=>n.textContent);if(!first&&h.includes('Daily review'))first=h}).observe(document.body,{childList:true,subtree:true})}")
+    # What is painted first: the headings in the frame that follows the first card.
+    page.evaluate("""()=>{window.first=null;let asked=false;const h=()=>[...document.querySelectorAll('#fin h3')].map(n=>n.textContent)
+      new MutationObserver(()=>{if(!asked&&h().includes('Daily review')){asked=true;requestAnimationFrame(()=>first=h())}}).observe(document.body,{childList:true,subtree:true})}""")
     before = reads(); section(page,"Apps"); open_app(page,"Finance")
     titles = lambda:page.evaluate("[...document.querySelectorAll('#fin h3')].map(n=>n.textContent)")
     comes(lambda:"Transactions" in titles(),True,60); first = page.evaluate("first")
