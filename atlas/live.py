@@ -1,15 +1,17 @@
 """LIVE-01. One stream for each open page: what this computer reads about itself several times a second, and word of which
-tables were written, so that the page reads that part again. It only reads, and it keeps nothing.
+tables were written, so that the page reads that part again. It only reads. The last hour of these readings is held in
+memory for the short graphs, MON-01 v3, and starts over with Atlas. Nothing of it is stored.
 
-Inside its container Atlas still sees the computer's processor, memory and uptime, and its temperature sensors, so no
-program on the computer is needed for these."""
+Inside its container Atlas still sees the computer's processor, memory and uptime, its temperature sensors and what its
+drives have read and written, so no program on the computer is needed for these."""
 import asyncio, json, signal, sqlite3, threading, time
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
-import storage
+import core, storage
 from core import authenticate, fail, store
 
 router = APIRouter(prefix="/v1/live")
@@ -22,7 +24,13 @@ STALE = 3           # seconds. A processor reading older than this is not compar
 SENSORS = ("coretemp","k10temp","zenpower","cpu_thermal","acpitz")
 ROOT = Path("/")
 _ticks = deque(maxlen=16)      # (when, all, idle)
+_disks = deque(maxlen=16)      # (when, what each whole drive has read and written)
 _last = None                   # the newest reading, shared by every stream
+EVERY = 5                      # seconds between two readings that are held for the short graphs
+# A short range's name, the seconds in one point of its graphs and how many points it has.
+RANGES = {"10m":(EVERY,120),"1h":(10,360)}
+FIGURES = ("cpu","memory","temp","read","write")
+_held = deque(maxlen=3600//EVERY)      # (when, the figures)
 _open = _others = 0
 _stopping = _watched = False
 
@@ -44,13 +52,11 @@ def attempt(read):
     try: return read()
     except (OSError,ValueError,IndexError,KeyError,ZeroDivisionError): return None
 def cpu(now):
-    n = [int(x) for x in (ROOT/"proc/stat").read_text().splitlines()[0].split()[1:9]]
-    total,idle = sum(n),n[3]+n[4]
+    total,idle = ticks()
     while _ticks and now-_ticks[0][0]>STALE: _ticks.popleft()      # or the first figure would be the average of a long rest
     old = next((x for x in reversed(_ticks) if now-x[0]>=WINDOW),_ticks[0] if _ticks else None)
     _ticks.append((now,total,idle))
-    if old is None or total<=old[1]: return None
-    return round(min(100,max(0,100*(1-(idle-old[2])/(total-old[1])))),1)
+    return share(old and old[1:],total,idle)
 def memory():
     m = {k:int(v.split()[0]) for k,v in (line.split(":") for line in (ROOT/"proc/meminfo").read_text().splitlines())}
     return round(100*(1-m["MemAvailable"]/m["MemTotal"]),1)
@@ -58,12 +64,77 @@ def temperature():
     found = [attempt(lambda:int(t.read_text())/1000) for h in (ROOT/"sys/class/hwmon").iterdir()
              if attempt(lambda:(h/"name").read_text().strip()) in SENSORS for t in h.glob("temp*_input")]
     return max((x for x in found if x is not None),default=None)
+def counters():
+    """The bytes each whole drive has read and written since the start. Partitions, volumes and mirrors would count them twice,
+    and memory disks not at all: only a drive that stands for a device is taken. A sector here is always 512 bytes."""
+    found = {}
+    for line in (ROOT/"proc/diskstats").read_text().splitlines():
+        f = line.split()
+        if (ROOT/"sys/block"/f[2]/"device").exists(): found[f[2]] = (512*int(f[5]),512*int(f[9]))
+    return found or None
+def speeds(old,new,seconds):
+    """Bytes a second, read and written, over drives that were there both times."""
+    both = [n for n in new if n in old and new[n][0]>=old[n][0] and new[n][1]>=old[n][1]]
+    if not both or seconds<=0: return None,None
+    return tuple(round(sum(new[n][i]-old[n][i] for n in both)/seconds) for i in (0,1))
+def drives(now):
+    new = attempt(counters)
+    while _disks and now-_disks[0][0]>STALE: _disks.popleft()
+    old = next((x for x in reversed(_disks) if now-x[0]>=WINDOW),_disks[0] if _disks else None)
+    if new is None: return None,None
+    _disks.append((now,new))
+    return speeds(old[1],new,now-old[0]) if old else (None,None)
+def ticks():
+    n = [int(x) for x in (ROOT/"proc/stat").read_text().splitlines()[0].split()[1:9]]
+    return sum(n),n[3]+n[4]
+def share(old,total,idle):
+    if old is None or total<=old[0]: return None
+    return round(min(100,max(0,100*(1-(idle-old[1])/(total-old[0])))),1)
+
+def hold(before):
+    """Keep one reading for the short graphs: the processor and the drives as their average since the one before,
+    which is what this gives back for the next. A pause in between, as after sleep, is not averaged over."""
+    now = time.monotonic()
+    here = now,attempt(ticks),attempt(counters)
+    old = before if before and now-before[0]<2*EVERY else None
+    if old:
+        read,write = speeds(old[2],here[2],now-old[0]) if old[2] and here[2] else (None,None)
+        processor = share(old[1],*here[1]) if here[1] else None
+        _held.append((core.now(),(processor,attempt(memory),attempt(temperature),read,write)))
+    return here
+async def forever():
+    before = None
+    while True:
+        before = await asyncio.to_thread(hold,before)
+        await asyncio.sleep(EVERY)
+
+def recent(name):
+    """The graphs of the last minutes: a point for each step, where a step nothing was read in has no figures."""
+    step,count = RANGES[name]
+    last = int(core.now()//step)
+    steps = {}
+    for at,figures in list(_held): steps.setdefault(int(at//step),[]).append(figures)
+    points = []
+    for n in range(last-count+1,last+1):
+        point = dict(at=datetime.fromtimestamp(n*step,timezone.utc).isoformat())
+        for i,key in enumerate(FIGURES):
+            seen = [f[i] for f in steps.get(n,()) if f[i] is not None]
+            point[key] = round(sum(seen)/len(seen),1) if seen else None
+            point[key+"_max"] = max(seen,default=None)
+        points.append(point)
+    return dict(range=name,step=step,points=points)
+
+def booted():
+    """When the computer started, as Atlas sees it. Unknown where that cannot be read."""
+    return attempt(lambda:core.now()-float((ROOT/"proc/uptime").read_text().split()[0]))
+
 def sample():
     """One reading for all pages, taken again only when the last is a tick old."""
     global _last
     now = time.monotonic()
     if _last is None or now-_last[0]>=TICK*.8:
-        _last = now,dict(cpu=attempt(lambda:cpu(now)),memory=attempt(memory),temp=attempt(temperature))
+        read,write = drives(now)
+        _last = now,dict(cpu=attempt(lambda:cpu(now)),memory=attempt(memory),temp=attempt(temperature),read=read,write=write)
     return _last[1]
 
 def who(authorization):

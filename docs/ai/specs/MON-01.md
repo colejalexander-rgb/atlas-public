@@ -37,3 +37,14 @@
 2. MON-8. The owner can choose 12 hours, made of the five-minute tallies already kept. Nothing more is stored. Test: atlas/test_metrics.py and atlas/smoke_monitor.py.
 
 **Rollback target.** Revert the implementation commits. No data or table is added.
+
+## MON-01 v3
+
+2 January 2027. Requested by the owner: views of 1 hour and 10 minutes, and disk reads and writes (issue 210, parts two and three, without network). Follows v2, whose requirements stay.
+
+1. MON-9. The owner can choose 10 minutes and 1 hour. They are made of what Atlas reads inside its own container every five seconds and holds in memory for one hour. Nothing is stored, and the hour starts over with Atlas. A time without a reading is a gap. Only the computer Atlas runs on has these views, told by its reporter and Atlas agreeing on when it started. Another computer says it has none. Test: atlas/test_live.py and atlas/smoke_monitor.py.
+2. MON-10. Disk reads and writes are bytes a second over whole drives, so partitions and volumes are not counted again. They are shown live and in those two views, in place of how full the disk is. A figure that cannot be read is unknown and never zero. Longer views do not have them. Test: atlas/test_live.py and atlas/smoke_monitor.py.
+
+**Not yet checked.** Nothing has run on the server, so its drives have not been read from inside the container.
+
+**Rollback target.** Revert the implementation commits. No data or table is added.

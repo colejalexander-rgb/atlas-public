@@ -21,6 +21,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     figures = box.locator(".tile",has_text="Memory").locator(".plot-side small").all_inner_texts()
     expect(len(figures)==3 and all(f.endswith("%") for f in figures) and figures[2]=="0%",f"live scale: {figures}")
     expect(box.locator(".tile",has_text="Memory").locator(".plot-axis small").all_inner_texts()==["1 min ago","now"],"no times under a live graph")
+    # Disk reads and writes, where there is a drive to read.
+    if page.evaluate("liveParts[3].seen.some(v=>v!=null)"):
+        expect(box.locator(".tile",has_text="Disk writes").locator("strong").inner_text().endswith("B/s"),"no disk figure")
     # Nothing is written while nothing happens, so nothing is read again.
     asked.clear(); page.wait_for_timeout(4000)
     expect(asked.count("overview")<=1,f"an idle page reads again and again: {asked}")

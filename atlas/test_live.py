@@ -41,7 +41,30 @@ class Figures(unittest.TestCase):
             self.assertEqual((live.memory(),live.temperature()),(75,52))
     def test_unread_is_unknown(self):
         with tempfile.TemporaryDirectory() as d, patch.object(live,"ROOT",Path(d)), patch.object(live,"_last",None):
-            self.assertEqual(live.sample(),dict(cpu=None,memory=None,temp=None))
+            self.assertEqual(live.sample(),dict(cpu=None,memory=None,temp=None,read=None,write=None))
+
+class Held(unittest.TestCase):
+    def test_whole_drives_only_and_the_last_hour_in_memory(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(live,"ROOT",Path(d)), patch.object(live,"_held",type(live._held)(maxlen=live._held.maxlen)):
+            root = Path(d); (root/"proc").mkdir()
+            (root/"sys/block/sda/device").mkdir(parents=True); (root/"sys/block/dm-0").mkdir()
+            def disks(read,written):
+                (root/"proc/diskstats").write_text("".join(f"8 0 {n} 1 0 {read} 0 1 0 {written} 0 0 0 0\n" for n in ("sda","sda1","dm-0","loop0")))
+            (root/"proc/meminfo").write_text("MemTotal: 1000 kB\nMemAvailable: 250 kB\n")
+            disks(0,0); (root/"proc/stat").write_text("cpu 100 0 0 100 0 0 0 0\n")
+            with patch.object(live.time,"monotonic",return_value=100): before = live.hold(None)
+            self.assertEqual(len(live._held),0)      # the first has nothing to be an average since
+            disks(1000,2000); (root/"proc/stat").write_text("cpu 175 0 0 125 0 0 0 0\n")
+            with patch.object(live.time,"monotonic",return_value=105), patch.object(live.core,"now",return_value=1_000_000): before = live.hold(before)
+            self.assertEqual(live._held[0][1],(75,75,None,102400,204800))
+            with patch.object(live.time,"monotonic",return_value=900): live.hold(before)      # after a sleep
+            self.assertEqual(len(live._held),1)
+            with patch.object(live.core,"now",return_value=1_000_060): h = live.recent("10m")
+            self.assertEqual((len(h["points"]),h["step"]),(120,5))
+            seen = [p for p in h["points"] if p["cpu"] is not None]
+            self.assertEqual([(p["cpu"],p["read"],p["write_max"]) for p in seen],[(75,102400,204800)])      # every other step is a gap, not zero
+            with patch.object(live.core,"now",return_value=1_000_060): self.assertEqual(len(live.recent("1h")["points"]),360)
+            self.assertEqual(live._held.maxlen*live.EVERY,3600)
 
 class Stream(unittest.TestCase):
     def test_served_to_a_signed_in_page_only_and_freed_when_it_closes(self):
@@ -57,7 +80,7 @@ class Stream(unittest.TestCase):
                         self.assertEqual(r.headers["content-type"].split(";")[0],"text/event-stream")
                         self.assertIsNone(r.headers["content-encoding"])
                         self.assertEqual(r.readline(),b"event: now\n")
-                        self.assertEqual(set(json.loads(r.readline()[6:])),{"cpu","memory","temp"})
+                        self.assertEqual(set(json.loads(r.readline()[6:])),{"cpu","memory","temp","read","write"})
             finally: p.terminate(); p.wait(timeout=10)
     def test_a_stop_does_not_wait_for_open_pages(self):
         with tempfile.TemporaryDirectory() as d, socket.socket() as free:

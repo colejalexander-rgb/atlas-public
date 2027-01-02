@@ -2,7 +2,7 @@
 // records changed, so that they are read again at once and not at the next check half a minute on.
 const liveBox=el('div',''),liveHead=el('div',''),liveState=el('small',''),liveTiles=el('div',''),LIVE_SPAN=240
 liveBox.id='live';liveBox.hidden=true;liveHead.className='row';liveTiles.className='tiles';liveHead.append(el('h2','This computer, now'),liveState);liveBox.append(liveHead,liveTiles)
-const liveParts=[['cpu','CPU','%'],['memory','Memory','%'],['temp','Temperature',' °C']].map(([key,name,unit])=>{
+const liveParts=[['cpu','CPU','%'],['memory','Memory','%'],['temp','Temperature',' °C'],['read','Disk reads','B/s'],['write','Disk writes','B/s']].map(([key,name,unit])=>{
  const box=el('div',''),big=el('strong','unknown'),line=drawing('polyline',{class:'plot-line'}),svg=drawing('svg',{viewBox:'0 0 200 64',preserveAspectRatio:'none','aria-hidden':'true'}),plot=el('div','')
  const rule=ruled(svg);rule.times(['1 min ago','now'])
  box.className='tile';plot.className='plot';svg.append(line);plot.append(rule.frame,rule.axis);box.append(el('small',name),big,plot);liveTiles.append(box)
@@ -13,13 +13,14 @@ function drawLive(r){
  for(const p of liveParts){
   const v=r[p.key]
   p.seen.push(v);if(p.seen.length>LIVE_SPAN)p.seen.shift()
-  const words=v==null?'unknown':Math.round(v)+p.unit
+  const words=v==null?'unknown':figure(v,p.unit)
   if(p.big.textContent!==words)p.big.textContent=words
   const known=p.seen.filter(v=>v!=null),[from,to]=known.length?plotScale(known,p.unit):[null,null]
   p.rule.figures(from,to,p.unit)
   p.line.setAttribute('points',p.seen.map((v,i)=>v==null?null:((LIVE_SPAN-p.seen.length+i)/(LIVE_SPAN-1)*200).toFixed(1)+','+plotY(v,from,to).toFixed(1)).filter(Boolean).join(' '))
  }
- liveParts[2].box.hidden=liveParts[2].seen.every(v=>v==null)
+ // A computer without a sensor or a drive to read has no empty tile for it.
+ for(const p of liveParts.slice(2))p.box.hidden=p.seen.every(v=>v==null)
 }
 // With the section, so that its place is never held on another one.
 function liveNow(name){liveBox.hidden=name!=='Status'||!credential}
