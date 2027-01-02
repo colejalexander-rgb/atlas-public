@@ -21,7 +21,6 @@ SPECS = {
     'docs/ai/specs/MON-02.md': ('4875a4914cfd', 'MON-02 v1', {'HEALTH-1','HEALTH-2','HEALTH-3','HEALTH-4','HEALTH-5','HEALTH-6'}),
     'docs/ai/specs/SERV-03.md': ('ebaecbf3a576', 'SERV-03 v1', {'SREAD-1','SREAD-2','SREAD-3','SREAD-4'}),
     'docs/ai/specs/SERV-04.md': ('ebaecbf3a576', 'SERV-04 v2', {'USE-1','USE-2','USE-3'}),
-    'docs/ai/specs/SERV-06.md': ('5ffe84c98d72', 'SERV-06 v1', {'UNITS-1','UNITS-2','UNITS-3','UNITS-4','UNITS-5'}),
     'docs/ai/specs/FUEL-01.md': ('ebaecbf3a576', 'FUEL-01 v3', {'FUEL-1','FUEL-2','FUEL-3','FUEL-4','FUEL-5','FUEL-6','FUEL-7'}),
     'docs/ai/specs/CREW-01.md': ('ebaecbf3a576', 'CREW-01 v2', {'CREW-1','CREW-2','CREW-3','CREW-4','CREW-5','CREW-6'}),
     'docs/ai/specs/MAP-01.md': ('ebaecbf3a576', 'MAP-01 v1', {'MAP-1','MAP-2','MAP-3','MAP-4','MAP-5'}),
@@ -45,6 +44,7 @@ SPECS = {
     'docs/ai/specs/ADVISE-01.md': ('5b8eb59acc9d', 'ADVISE-01 v1', {'ADV-1','ADV-2','ADV-3','ADV-4','ADV-5','ADV-6','ADV-7','ADV-8'}),
     'docs/ai/specs/PROOF-01.md': ('bfe986671719', 'PROOF-01 v2', {'PROOF-1','PROOF-2','PROOF-3','PROOF-4'}),
     'docs/ai/specs/OWNER-01.md': ('e45b2a793cbd', 'OWNER-01 v1', {'POWN-1','POWN-2','POWN-3','POWN-4','POWN-5','POWN-6','POWN-7','POWN-8','POWN-9','POWN-10'}),
+    'docs/ai/specs/NOTES-02.md': ('afcc827e850c', 'NOTES-02 v1', {'AREA-1','AREA-2','AREA-3','AREA-4','AREA-5'}),
     'docs/ai/specs/LINE-02.md': ('6ec9666b28a5', 'LINE-02 v1', {'DESIGN-1','DESIGN-2','DESIGN-3','DESIGN-4','DESIGN-5'}),
     'docs/ai/specs/LINE-03.md': ('294d78b14f02', 'LINE-03 v1', {'FIRST-1','FIRST-2','FIRST-3','FIRST-4','FIRST-5','FIRST-6'}),
     'docs/ai/specs/LINE-04.md': ('b891ad03c4c7', 'LINE-04 v1', {'PULL-1','PULL-2','PULL-3','PULL-4','PULL-5','PULL-6','PULL-7'}),
@@ -60,7 +60,6 @@ SPECS = {
     'docs/ai/specs/JOB-28.md': ('28ddb36e10d1', 'JOB-28 v1', {'SERVICE-1','SERVICE-2','SERVICE-3','SERVICE-4','SERVICE-5','SERVICE-6','SERVICE-7'}),
     'docs/ai/specs/JOB-24.md': ('580521aaab79', 'JOB-24 v2', {'DRAFT-1','DRAFT-2','DRAFT-3','DRAFT-4','DRAFT-5','DRAFT-6','DRAFT-7','DRAFT-8','DRAFT-9','DRAFT-10','DRAFT-11'}),
     'docs/ai/specs/JOB-25.md': ('efeab71ec9df', 'JOB-25 v1', {'CAREER-1','CAREER-2','CAREER-3','CAREER-4','CAREER-5','CAREER-6','CAREER-7','CAREER-8'}),
-    'docs/ai/specs/SPEED-06.md': ('13820b2dde23', 'SPEED-06 v1', {'OPEN-1','OPEN-2','OPEN-3'}),
     'docs/ai/specs/SPEED-03.md': ('b22721308f4b', 'SPEED-03 v1', {'YEARS-1','YEARS-2','YEARS-3','YEARS-4','YEARS-5'}),
     'docs/ai/specs/JOB-33.md': ('ede112eba42e', 'JOB-33 v1', {'ROLE-1','ROLE-2','ROLE-3','ROLE-4','ROLE-5','ROLE-6','ROLE-7','ROLE-8'}),
 }

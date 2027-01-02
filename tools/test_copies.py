@@ -11,7 +11,10 @@ os.environ.update(ATLAS_DB=sys.argv[1]+'/t.db',ATLAS_OWNER_TOKEN='image-layout-o
 from fastapi.testclient import TestClient
 import app
 c=TestClient(app.app,base_url='http://localhost',headers={'Authorization':'Bearer '+os.environ['ATLAS_OWNER_TOKEN']})
-print(json.dumps([(p,c.get(p).status_code) for p in ('/','/v1/overview','/v1/apps','/v1/samples')]))
+got=[(p,c.get(p).status_code) for p in ('/','/v1/overview','/v1/apps','/v1/samples')]
+import app_notes
+got+=[('no page for '+a,0) for a in app_notes.APPS if not c.get('/v1/app-notes/'+a).json()['text']]
+print(json.dumps(got))
 """
 
 

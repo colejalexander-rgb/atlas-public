@@ -19,6 +19,8 @@ COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
 COPY atlas/page ./page
 COPY atlas/whats-new ./whats-new
+# The page of each area, which Atlas shows and hands to its agents (NOTES-02).
+COPY docs/human/areas/*.md /srv/docs/human/areas/
 COPY apps/bridge/bridge.py apps/bridge/sample-GigCheck-shifts.csv /srv/apps/bridge/
 COPY apps/finance/finance.py apps/finance/bills.py apps/finance/figures.js apps/finance/plan.js apps/finance/pace.js apps/finance/loans.js apps/finance/subscriptions.js apps/finance/endday.js /srv/apps/finance/
 COPY apps/gigcheck/core.js /srv/apps/gigcheck/

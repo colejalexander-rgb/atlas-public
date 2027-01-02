@@ -66,6 +66,13 @@ class Switches(Case):
     def test_taking_the_yes_back_needs_no_fresh_look(self): self.ready(); self.ok("owner",f"owners/{A}/agree",revision=1,agree=False,mark="0"*16,zone="UTC"); self.assertIsNone(self.see()["agreed_epoch"])
     def test_a_text_that_never_left_costs_nothing(self): self.ready(); self.give(self.start(),"x",outcome="unsent",model=None); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.assertEqual(A,self.next()["agent"]); self.run_once(); self.assertEqual("done",self.last()["state"])
 
+class Page(Case):
+    """AREA-4: its area's page is part of what it is sent."""
+    def test_the_page_is_sent_and_an_older_yes_ends(self):
+        self.ready(); text = self.get("owner",f"owners/{A}/preview")["text"]
+        self.assertIn(f"=== {packs.PAGE[0]} ===\n| # Job Search\n",text); self.assertIn("| **What must stay true**",text)
+        with patch.object(packs,"PAGE",("Another page",["something else"])): self.assertIsNone(self.see()["agreed_epoch"]); self.assertIsNone(self.next()["agent"])
+
 class Waking(Case):
     """POWN-2."""
     def test_one_run_a_day_and_only_after_a_change(self):

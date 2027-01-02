@@ -24,7 +24,7 @@ Open http://127.0.0.1:8876. `down` keeps the data. `down -v` deletes it. Without
 
 To sign in, set `ATLAS_OWNER_TOKEN` to a private random value of 32 characters or more before the start, entered under Workspace. Give each program or phone a limited sign-in of its own, under Settings.
 
-The practice screen's AI names and its failing test are scripted, and **Reset demo** keeps the audit.
+**Reset demo** keeps the audit.
 
 ## Passkeys
 
@@ -73,7 +73,7 @@ The first attempt fails on purpose. Each attempt stays on its own branch. `--pro
 
 **Asked work.** The loop also brings advisors' questions (ADVISE-01) and runs the Product Owner of Job Search (OWNER-01). While a question is out, up to 14 minutes, that loop does nothing else. A ticket becomes a job only when the owner approves it. The weekly look at the job hunt (JOB-25) has a yes of its own. A draft of an application (JOB-24) goes before a Product Owner's look, and `claims.py` marks what the owner's own lines do not say.
 
-**App notes.** For each app Atlas keeps short statements that only the owner writes and reads, at most 8,000 characters in use per app. Builders of a ticket's job are given them, marked as notes that the code overrules. A statement about a file reads unchecked once that file differs. A private word or secret is refused, without a list of private words nothing is handed on, and no log holds the words.
+**Area pages.** Product Owners and ticket builders get the app's [page](../human/areas/README.md), builders also older owner statements if a private word list exists (NOTES-02).
 
 ## Several workers at once
 
@@ -115,7 +115,7 @@ Linux rehearsals with fake programs: `python agents.py`, `smoke_worker.py`, `smo
 
 ## The page
 
-[index.html](../../atlas/index.html) is the frame, and [page/script](../../atlas/page/script) and [page/style](../../atlas/page/style) hold one part per area. [page_parts.py](../../atlas/page_parts.py) joins them by name, and app.py allows only that script, by its hash.
+[index.html](../../atlas/index.html) is the frame, and [page/script](../../atlas/page/script) and [page/style](../../atlas/page/style) hold one part per area. [page_parts.py](../../atlas/page_parts.py) joins them by name, and app.py allows only that script, by its hash. The browser keeps the record-free page but asks at each load (SPEED-06).
 
 - A name at the top of one part is known in all of them and may exist only once.
 - A new area is a file with a free number.
@@ -127,6 +127,7 @@ Linux rehearsals with fake programs: `python agents.py`, `smoke_worker.py`, `smo
 
 [DESIGN.md](DESIGN.md) governs the page. Its tokens are at the top of [010-base.css](../../atlas/page/style/010-base.css). Beyond it:
 
+- **The kept page.** The browser keeps only the page and asks about it at each load. Back never shows it without asking, leaving signs out a page kept whole, and answers with records are never kept.
 - **Fonts** are the device's own, so that none is downloaded or shipped.
 - **Light theme:** smoke_layout.py checks the contrast of both.
 - **Widths:** below 700px four sections and More sit at the bottom. From 700px they stand at the left, as symbols below 1100px.

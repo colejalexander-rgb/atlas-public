@@ -36,7 +36,7 @@ class Upgrade(unittest.TestCase):
         self.assertEqual(data["accepted"],1)
         after = self.rows()
         for table,count in before.items():
-            # SQLite's own counter gains a row when the apps' first statements are written (NOTES-01).
+            # SQLite's own counter, which is no record.
             if table!="sqlite_sequence": self.assertEqual(after[table],count,table)
 
     def test_new_features_work_on_old_records(self):
