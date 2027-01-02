@@ -59,7 +59,10 @@ function tile(name,now,history,key,unit){
  // Figures of another range than the chosen one are never drawn under its name.
  const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':right?'No history yet':'Loading…'
  const box=el('div',''),points=right&&history.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
- const note=el('small',peaks.length?'peak '+Math.round(Math.max(...peaks))+unit:' '),big=el('strong',orUnknown(now,unit))
+ // The scale follows the line, which is averages, or one busy moment would flatten the rest. A single reading above it is said so.
+ const drawn=points.map(p=>p[key]).filter(v=>v!=null),peak=peaks.length?Math.max(...peaks):null
+ const over=peak!=null&&drawn.length&&peak>plotScale(drawn,unit)[1]
+ const note=el('small',peak!=null?'peak '+Math.round(peak)+unit+(over?', off scale':''):' '),big=el('strong',orUnknown(now,unit))
  box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,unit,note,of,missing))
  return box
 }

@@ -44,6 +44,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     under = lambda:card.locator(".tile").first.locator(".plot-axis small").all_text_contents()
     expect([side(n) for n in range(4)]==[["15%","7.5%","0%"],["60%","30%","0%"],["55°","50°","45°"],["25%","12.5%","0%"]],f"scales: {[side(n) for n in range(4)]}")
     expect(len(under())==3 and under()[2]=="now" and ":" in under()[0],f"times of a day: {under()}")
+    # Level, negative, very high and full figures, and a single reading above the line.
+    got = page.evaluate("[[[0],'%'],[[100],'%'],[[50],' °C'],[[52],' °C'],[[-40],' °C'],[[999.9],' °C']].map(a=>plotScale(...a))")
+    expect(got==[[0,10],[0,100],[45,55],[50,60],[-45,-35],[995,1005]],f"edge scales: {got}")
+    expect(tiles.nth(2).locator(".plot-note").inner_text().endswith("off scale"),"a reading above the top is not said")
     page.get_by_role("button",name="12 hours").click(); card.locator("svg[aria-label^='12 hours']").first.wait_for()
     expect(card.locator(".plot polyline").count()>=4 and side(0)[0]=="15%","12 hours draws nothing")
     page.get_by_role("button",name="7 days").click(); card.locator("svg[aria-label^='7 days']").first.wait_for()

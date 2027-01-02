@@ -33,7 +33,7 @@
 
 1 January 2027. Requested by the owner: chart scales that are useful, and a view of 12 hours (issue 210, part one). Follows v1, whose requirements stay.
 
-1. MON-7. Every graph on Status, live ones included, has figures at its foot, middle and top, faint lines at them and times underneath. A share starts at zero and its top is fitted to the highest figure shown, at least 10%. A temperature's foot and top are fitted to what is shown, at least 10 degrees apart, so its foot is not zero. Test: atlas/smoke_monitor.py and atlas/smoke_live.py.
+1. MON-7. Every graph on Status, live ones included, has figures at its foot, middle and top, faint lines at them and times underneath. A graph is fitted to its line, which is averages. A single reading above the top is said in words over the graph. A share starts at zero and its top is at least 10%. A temperature's foot and top are fitted to what is shown, at least 10 degrees apart, so its foot is not zero. Test: atlas/smoke_monitor.py and atlas/smoke_live.py.
 2. MON-8. The owner can choose 12 hours, made of the five-minute tallies already kept. Nothing more is stored. Test: atlas/test_metrics.py and atlas/smoke_monitor.py.
 
 **Rollback target.** Revert the implementation commits. No data or table is added.
