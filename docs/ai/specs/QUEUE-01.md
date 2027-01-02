@@ -6,7 +6,7 @@
 
 ## QUEUE-01 v1
 
-2 January 2027. Batch K4 of issue 242, from issues 228 and 232.
+Batch K4 of issue 242.
 
 **Outcome.** On made-up records, one message becomes ordered draft tickets, and one at a time changes a repository.
 
@@ -18,7 +18,7 @@
 
 **Exclusions.** Not mounted in the running Atlas, so no table, endpoint or page there. No network, GitHub writing, real model, schedule or key. The test writes the board.
 
-**Affected files.** New: atlas/intake.py and atlas/test_intake.py. Changed: pages and the tools' lists.
+**Affected files.** New: atlas/intake.py and atlas/test_intake.py. Changed: lists, and test_recovery_tables.py skips unloaded trial tables.
 
 **Way back.** Revert.
 
