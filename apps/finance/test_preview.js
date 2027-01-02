@@ -76,6 +76,6 @@ test("WHATIF-3 and WHATIF-4 unknown loans are said, and a cancellation that pays
   const cash = { dueToday: 0, items: [runway.items[0], { amount: 90, everyMonths: 1, dueDay: 7, nextDate: "2027-01-07" }], loans: [{ payment: 90 }], leftOut: ["Bicycle loan"] };
   const out = preview(start(runway, cash), { months: 1, income: "saved", leaveOut: true });
   assert.deepEqual([out.left, out.monthly.total], [["gym"], 90]);
-  assert.match(out.notes.join(" "), /payment: it pays a loan/);
+  assert.match(out.notes.join(" "), /payment: it belongs to a loan/);
   assert.deepEqual([start(runway, cash).leftOut, start(runway, null, true).loansUnknown, start(runway, null).loansUnknown], [["Bicycle loan"], true, false]);
 });
