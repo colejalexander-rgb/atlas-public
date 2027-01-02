@@ -18,3 +18,10 @@
 #live{margin:8px 0}#live .row{justify-content:space-between;align-items:baseline}#live h2{margin:4px 0 8px}#live .tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#live .tile strong{font-variant-numeric:tabular-nums}
 /* On a phone the live figures are seven tiles. Each is kept low, so that the computer's card still starts on the first screen. */
 @media(max-width:599px){#live .tiles{gap:8px}#live .tile{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px;padding:8px 10px}#live .tile strong{font-size:18px;margin:0}#live .plot{width:100%}#live .plot-frame{margin-top:4px}#live .plot-side,#live .plot svg{height:40px}#live .plot-side small:nth-child(1){top:-3px}#live .plot-side small:nth-child(2){top:15px}#live .plot-side small:nth-child(3){top:31px}}
+/* SERV-06. */
+.use-head,.use-total,.use-row>summary{display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.use-head{border-top:0}.use-head button{min-width:0;padding:2px 4px;justify-self:end}.use-row>summary{list-style:none;cursor:pointer;min-height:44px}.use-row>summary::-webkit-details-marker{display:none}
+.use-head>span:first-child,.use-row>summary>span:first-child{overflow-wrap:anywhere}.use-total{font-weight:600}.use-total>span+span,.use-row>summary>span+span{text-align:right;font-variant-numeric:tabular-nums}
+.use-row .tiles{grid-template-columns:1fr 1fr;margin-bottom:8px}.use small{display:block;margin-top:6px}
+@media(max-width:599px){.use-head,.use-total,.use-row>summary{grid-template-columns:minmax(0,1fr) 72px 68px}.use-row .tiles{grid-template-columns:1fr}}
+.use-head button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--open)}
