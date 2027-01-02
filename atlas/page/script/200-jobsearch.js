@@ -77,7 +77,7 @@ function drawHunt(){
  const d=hunt.dataMode===!!hunt.saved?hunt.data:null
  if(!d){huntBox.replaceChildren(el('p',hunt.lost?'Your Job Search records could not be read. '+hunt.lost:'Loading your Job Search records…'),...(hunt.lost?[action('Try again',()=>loadHunt())]:[]));return}
  showTag()
- if(!d.held){hunt.parts=null;huntBox.replaceChildren(el('p',hunt.lost||'Atlas holds no Job Search records yet. Settings says where Atlas looks and fetches new postings. The older app’s records are brought over with atlas/job_search_import.py.'),jobRowOf(jobButton('Open Settings',()=>openJobSettings('fetching'),'to settings'),jobButton('Add a job',openAdd,'add')));return}
+ if(!d.held){hunt.parts=null;huntBox.replaceChildren(el('p',hunt.lost||'Atlas holds no Job Search records yet. Settings says where Atlas looks and fetches new postings.'),jobRowOf(jobButton('Open Settings',()=>openJobSettings('fetching'),'to settings'),jobButton('Add a job',openAdd,'add')));return}
  const q=hunt.parts||=huntParts()
  if(!q.sift.parentNode)huntBox.replaceChildren(q.lost,q.sift,q.tally,q.told,q.panes)
  q.note.replaceChildren(el('p',(d.as_of?'A copy of your records from '+dayOf(d.as_of)+'. '+(seek.data?.on&&!seek.data.problem?'Atlas also fetches new postings itself.':'It does not update by itself.'):'Atlas fetched these postings itself, or you added them.')+' The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'))
@@ -113,7 +113,7 @@ function closePosting(){
 function tidyHunt(){for(const [id,f] of hunt.forms)if(!f.mine().length)hunt.forms.delete(id)}
 // pass: open it at the reasons for not being interested.
 async function openPosting(id,pass){
- const current=session,mine=++hunt.view,q=hunt.parts,body=el('div',''),back=el('button',jobs.from?'Back to '+JOBVIEWS[jobTab(jobs.from)]:'Back to the list');back.type='button';back.onclick=closePosting
+ const current=session,mine=++hunt.view,q=hunt.parts,body=el('div',''),back=el('button',!jobs.from?'Back to the list':jobListOf(jobs.from)==='today'?'Back to your picks':'Back to '+JOBVIEWS[jobTab(jobs.from)]);back.type='button';back.onclick=closePosting
  tidyHunt();hunt.open=id;hunt.body=body;hunt.past=false;if(hunt.told.id!==id)tellHunt();if(huntBox.className!=='reading')hunt.spot={id,y:globalThis.scrollY};huntHold(id,()=>{huntBox.className='reading'});for(const {post:b} of q.list.children)b.ariaCurrent=String(b.posting===id)
  body.append(el('p','Loading the posting…'));q.posting.replaceChildren(back,body);q.posting.scrollTop=0;back.focus({preventScroll:true});back.scrollIntoView?.({block:'nearest'})
  try{const d=await api('job-search/postings/'+encodeURIComponent(id),undefined,false,10);if(current===session&&mine===hunt.view){drawPosting(body,d);if(pass)hunt.forms.get(id).pass()}}
@@ -145,7 +145,7 @@ function makeFetch(){
 function drawFetch(){
  const d=seek.data,u=seek.ui;if(!d||!u)return
  const put=(n,t)=>{if(n.textContent!==t)n.textContent=t;n.hidden=!t},wait=Date.parse(d.fetch_from)-Date.now(),last=d.last,given=last?.sources||[],all=given.filter(s=>s.asked!==false||s.before).map(s=>s.before?{...s.before,name:s.name}:s),bad=all.filter(s=>!s.ok),left=all.reduce((n,s)=>n+(s.waiting||0),0),odd=all.reduce((n,s)=>n+(s.skipped||0),0),part=all.filter(s=>s.ok&&s.why&&s.found!=null),later={};for(const s of given)if(s.asked===false)later[s.why]=(later[s.why]||0)+1
- put(u.now,!d.on?'Off. Atlas asks no job board anything. The owner can switch this on, and HOST.md says how.':d.running?'Fetching now. This can take some minutes.':d.problem?'Not ready. '+flat(d.problem)+'.':!last?'Not fetched yet.':'Last fetched '+bankWhen(last.at)+'. '+many(last.added,'new posting')+'.'+(bad.length?' '+many(bad.length,'source')+' failed and changed nothing:':''))
+ put(u.now,!d.on?'Off. Atlas asks no job board anything. The owner switches it on where Atlas runs.':d.running?'Fetching now. This can take some minutes.':d.problem?'Not ready. '+flat(d.problem)+'.':!last?'Not fetched yet.':'Last fetched '+bankWhen(last.at)+'. '+many(last.added,'new posting')+'.'+(bad.length?' '+many(bad.length,'source')+' failed and changed nothing:':''))
  u.failed.replaceChildren(...(d.on&&!d.running&&!d.problem?bad:[]).map(s=>el('li',flat(s.name)+': '+flat(s.why)+(s.at?', asked '+bankWhen(s.at):''))));u.failed.hidden=!u.failed.children.length
  const unread=Object.entries(d.lists?.unread||{}).map(([site,n])=>many(n,'employer')+' on '+site)
  put(u.about,!d.on||!d.lists?'':'Reads '+many(d.lists.employers,'employer')+' and '+many(d.lists.boards,'remote board')+'.'+(unread.length?' Not read by Atlas yet: '+unread.join(', ')+'.':'')+(part.length?' '+many(part.length,'source')+' only partly read: '+[...new Set(part.map(s=>flat(s.why)))].join(', ')+'.':'')+Object.entries(later).map(([why,n])=>' '+many(n,'Workday employer')+(why==='Workday checks for automated visitors, so Atlas leaves it alone'?' not read: ':' not asked this time: ')+flat(why)+'.').join('')+(left?' '+many(left,'posting')+' left for a later fetch.':'')+(odd?' '+many(odd,'posting')+' could not be read and '+(odd===1?'was':'were')+' left out.':''))
@@ -153,6 +153,7 @@ function drawFetch(){
  u.go.hidden=!d.on||!!d.problem;u.go.ariaDisabled=String(seek.busy||d.running||wait>0)
  put(u.note,d.on&&!d.running&&wait>0?'Fetch now can be used again at '+new Date(d.fetch_from).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'')
  put(u.said,seek.said)
+ setSums()
  clearTimeout(seek.later);if(wait>0&&wait<864e5)seek.later=setTimeout(drawFetch,wait+500)
 }
 function takeFetch(d){
@@ -173,7 +174,7 @@ async function loadFetch(){
  try{const d=await api('job-search/fetch',undefined,false,10);if(!old()){seek.said='';takeFetch(d)}}
  catch(e){
   if(old())return
-  if(!seek.data){fetchBox.replaceChildren(el('p','Whether Atlas fetches could not be read. '+e.message),jobButton('Try again',async()=>{await loadFetch();if(document.activeElement===document.body)jobFocus()}));fetchBox.hidden=false;return}
+  if(!seek.data){fetchBox.replaceChildren(el('p','Whether Atlas fetches could not be read. '+e.message),jobButton('Try again',async()=>{await loadFetch();if(document.activeElement===document.body)jobFocus()}));fetchBox.hidden=false;setSums();return}
   seek.said='This could not be read again. '+e.message;drawFetch();if(seek.data.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)}
 }
 // Compared with the older app (JOB-08). Only while fetching is on.

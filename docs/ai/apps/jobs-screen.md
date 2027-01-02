@@ -16,9 +16,9 @@ What binds a change to the page and the owner's records. Fetching and rating are
 
 ## Views and lists (JOB-12, JOB-23, JOB-27, JOB-32)
 
-Tabs: Today, Applied, All jobs, Resumes, Settings. From 900 pixels of the app's own width Today shows picks beside the open one, with its buttons on the first desktop screen. Settings works before any posting exists.
+Tabs: Jobs, Applied, Resumes, Settings. Jobs opens on Picked and switches to All jobs or Saved. From 900 pixels of the app's own width Picked shows picks beside the open one, buttons on the first desktop screen. Settings works with no postings.
 
-- Today and All jobs are each one list that loads 25 at a time, none twice or left out, and keeps its place after opening or deciding. No daily cap and no limit per employer.
+- Picked and All jobs are each one list that loads 25 at a time, none twice or left out, and keeps its place after opening or deciding. No daily cap and no limit per employer.
 - Worth a look means undecided, not a repeat, listed, rated other than long shot, and within the limits and earlier answers. Order: by chance, with long shots after the others, then local jobs, then dropped or unrated. A filter's omissions are never called missing.
 - A "Not interested" reason teaches the picks for 90 days, by rules the page names: pay at or below the refused pay, senior, same place, or a kind refused three times. Unknown pay is never a reason.
 - The limits stand above the jobs with every rule in words, how many each leaves out (a job counts under its first failed rule) and where to change it. The page never proposes or changes a limit by itself. Title, employer, place and address of a dropped posting are kept only if the title fits, until judged again.
@@ -38,7 +38,7 @@ Ten stages, any may follow any. The first time of applying stays. Notes are adde
 
 ## Resumes (JOB-31)
 
-The page opens on two cards: the **Source document** (the record: how much is checked, what is left as one list, and the name and contact details for the files) and the versions, each with its Word and PDF files. Today has a button to it. The record holds the owner's work, schooling, certificates and skills, each line checked or to check. Import adds lines to check, drops no text and overwrites nothing. A version is a choice of lines with no text of its own. Only checked lines reach a Word or PDF file, copied as written, and a character the PDF cannot show means no file. The files downloaded for a job are kept with the application and never change. Nothing of it uses AI or an outside request.
+The page opens on two cards: the **Source document** (the record: how much is checked, what is left as one list, and the name and contact details for the files) and the versions, each with its Word and PDF files. The record holds the owner's work, schooling, certificates and skills, each line checked or to check. Import adds lines to check, drops no text and overwrites nothing. A version is a choice of lines with no text of its own. Checked lines can be unticked. Only checked lines reach a Word or PDF file, copied as written, and a character the PDF cannot show means no file. The files downloaded for a job are kept with the application and never change. Nothing of it uses AI or an outside request.
 
 ## Results (JOB-19)
 
@@ -46,6 +46,7 @@ Read only, each application counted once. No claim from little: under 15 applica
 
 ## Settings (JOB-13, JOB-20, JOB-21, JOB-26)
 
+- Groups: What you want, Where to look, Applying. A group shows what each part holds, and one part's fields at a time. The Product Owner is on the Agents page.
 - Limits, towns (the owner types minutes, no map service), local jobs, hidden employers, employers and searches are changed here. A save changes only what is shown and leaves the rest to the letter. Contradictions and words matching any title are refused. Limits can be tried first, changing nothing. The last save can be undone.
 - Changed limits apply to the picks at once and to fetching from the next fetch. Weights, pattern rules, states to move to and agencies stay in the settings file. Switches stay on the server.
 - A showing of a hidden employer survives later imports. Pausing or removing an employer removes no posting or decision.

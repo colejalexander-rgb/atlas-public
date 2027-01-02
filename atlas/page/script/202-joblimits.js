@@ -36,12 +36,13 @@ async function loadLimits(){
   if(current!==session||mine!==lim.asked)return
   if(lim.data)limitSay('Not read again. '+e.message)
   else lim.box.replaceChildren(el('p','Your limits could not be read. '+e.message),jobButton('Try again',loadLimits))
+  setSums()
  }
 }
 function fillLimits(){
  clearTimeout(lim.timer);lim.tried=(lim.tried||0)+1
  const d=lim.data,held=lim.box.contains(document.activeElement)&&(document.activeElement.key||'title')
- if(!d.limits)lim.box.replaceChildren(el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save them the first time.'))
+ if(!d.limits)lim.box.replaceChildren(el('p',flat(d.problem)+'. They are saved once where Atlas runs, before this page can change them.'))
  else{
   lim.draft=limitDraft(d.limits);lim.fields={};lim.adds=[]
   const form=lim.form=el('div',''),said=lim.said=el('p',''),effect=lim.effect=el('p',''),bar=el('div',''),buttons=lim.buttons=el('div','')
@@ -61,6 +62,7 @@ function fillLimits(){
   lim.box.replaceChildren(el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
   limitEffect(d.effect);limitButtons()
  }
+ setSums()
  if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||jobTop())?.focus({preventScroll:true})
 }
 // A list of words, each of which one press takes away, and a field to add to it.
