@@ -21,6 +21,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 - Asks on that card which cards leave purchases out and which repeating charges are not bills. One press saves, Undo takes it back and Finance > Settings changes it.
 - Takes a balance you type for an account that no bank sends, and lets you try another monthly income.
 - Shows on **Today** the day the cash runs out, what moved it since about a week ago, and when not to count on the date.
+- Opens with the top cards first, and works your records out once for them, the rest and **Today**.
 - Lets you correct categories, bills, loans and limits, and undo it. Enter 0 for no monthly income. A saved zero stays visible when you reopen the form.
 
 **Worth knowing**
@@ -54,7 +55,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 
 ## What bothers you
 
-It takes about a second or more to open ([issue 236](https://github.com/colejalexander-rgb/atlas-public/issues/236)).
+It took about a second or more to open ([issue 236](https://github.com/colejalexander-rgb/atlas-public/issues/236)). The fix for that is in. Say if it still feels slow.
 
 ## Open questions
 

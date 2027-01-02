@@ -1,15 +1,14 @@
 // FIN-11. When each loan is paid off, what a larger payment changes, and how long the cash lasts when every loan stops
-// once it is paid. figures.js knows a loan's balance and its payments, plan.js the runway, and pace.js shares its reading
-// of the records. All three have to be loaded before this file. What each figure needs is in LOANS.md.
+// once it is paid. figures.js knows a loan's balance and its payments, and plan.js the runway. Both have to be loaded
+// before this file. What each figure needs is in LOANS.md.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./figures.js"), require("./plan.js"), require("./pace.js"));
-  else root.FinanceLoans = factory(root.FinanceFigures, root.FinancePlan, root.FinancePace);
-}(typeof globalThis === "object" ? globalThis : this, (figuresModule, planModule, paceModule) => {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./figures.js"), require("./plan.js"));
+  else root.FinanceLoans = factory(root.FinanceFigures, root.FinancePlan);
+}(typeof globalThis === "object" ? globalThis : this, (figuresModule, planModule) => {
   "use strict";
-  const { RECORDS_OLD_DAYS, figure, issue, isRealDay, isIsoDate, isAmount, isTooGeneral, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, shiftIsoDate, addMonthsIso, daysBetween,
+  const { RECORDS_OLD_DAYS, prepare, figure, issue, isRealDay, isIsoDate, isAmount, isTooGeneral, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, shiftIsoDate, addMonthsIso, daysBetween,
     sanitizeManualLoans, loanMatchTerms, applyPaymentsToLoan, loanDoubts } = figuresModule.parts;
   const { EARLY_DAYS, SAME_SHARE, SAME_AMOUNT, commitmentMatches, monthEnd, RUNWAY_HORIZON_DAYS, projectRunway } = planModule.parts;
-  const { prepared } = paceModule.parts;
 
   const MOST_PAYMENTS = 600;
   const LOAN_SHARE = 0.25;            // how far a commitment of the kind loan may be from the payment of the loan it names, with a doubt
@@ -195,7 +194,7 @@
    * Each figure has the same form as there, and so has each loan in loans.value.rows. Never show a value without its doubts.
    */
   function loans(records, owner, { now, plan } = {}) {
-    const base = prepared(records, owner, now), { data, older, settings, transactions, today, old, noLoanWords } = base;
+    const base = prepare(records, owner, { now }), { data, older, settings, transactions, today, old, noLoanWords } = base;
     const raw = data.manualLoans && typeof data.manualLoans === "object" ? data.manualLoans : {}, list = base.loans, count = Object.keys(raw).length;
     const none = !count ? ["No loans are here."] : !list.length ? [`${count} loan(s) could not be read.`] : [];
     const unknown = [...none, ...noLoanWords], ambiguous = [], read = new Map();
@@ -235,7 +234,7 @@
    * other     those that hold a text and are neither taken nor shared
    */
   function claimed(records, owner, { now, loan } = {}) {
-    const { older, settings, transactions, today, lacks, loans: list } = prepared(records, owner, now), [draft] = sanitizeManualLoans([loan]);
+    const { older, settings, transactions, today, lacks, loans: list } = prepare(records, owner, { now }), [draft] = sanitizeManualLoans([loan]);
     if (!draft || lacks.includes("words.cardNames") || lacks.includes("words.loanNames")) return null;
     const paid = transactions.filter((row) => row.status === "posted" && isIsoDate(row.date) && row.date <= today && toNumber(row.amount) > 0), ambiguous = [];
     const taken = older.matchTransactionsToLoans(paid, [...list.filter((entry) => entry.id !== draft.id), draft], ambiguous).get(draft.id);

@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). apps/finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,ticks:{},folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:''}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,ticks:{},folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:'',reading:null,rest:null}
 finBox.id='fin'
 // Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
 const finTabs=el('div',''),finSet=el('div',''),finSetRows=el('div',''),bankLine=el('div','')
@@ -12,7 +12,7 @@ function drawFinTabs(){
 }
 // Each form stays beside the figures it changes. Settings says what holds now and opens it there.
 function finOpen(key){
- goFin('Overview');const n=fin.openers.get(key);if(!n)return
+ fin.rest?.();goFin('Overview');const n=fin.openers.get(key);if(!n)return
  for(let p=n.parentNode;p&&p!==finBox;p=p.parentNode)if(p.tagName==='DETAILS')p.open=true
  if(n.ariaExpanded==='false')n.click();n.focus({preventScroll:true});n.scrollIntoView({block:'center'})
 }
@@ -42,9 +42,19 @@ async function loadFin(){
  if(fin.data&&fin.day===today()&&['records','settings','imported'].every(k=>fin.data[k]===d[k])&&JSON.stringify([fin.data.edit,fin.data.balances])===JSON.stringify([d.edit,d.balances])){if(fin.note)fin.note.textContent='';return}
  fin.data=d;daily.money=null   // Today works the day the cash runs out from the same records
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
- drawFin();drawFinTabs();showTag()
+ drawFin(!finBox.querySelector?.('.host'));drawFinTabs();showTag()
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',income:'',ticks:{}});fin.folds.clear();fin.openers.clear();forgetBank()}
+// One reading of the records for Finance and Today, so that they are worked out once (SPEED-04). Held while the records, the
+// settings and the day are the same, and for ten minutes, because how old the last update is counts by the hour.
+function finRead(d){
+ const k=fin.reading,day=today()
+ if(k&&k.records===d.records&&k.settings===d.settings&&k.day===day&&Date.now()-k.at<6e5)return k
+ const files=JSON.parse(d.records),given=d.settings?JSON.parse(d.settings):null,now=new Date();let own=given,f,refused=''
+ const read=()=>{FinanceFigures.parts.hold(files,own,{now});return FinanceFigures.figures(files,own,{now})}
+ try{f=read()}catch(e){if(!own)throw e;refused=e.message;own=null;f=read()}
+ return fin.reading={records:d.records,settings:d.settings,day,at:Date.now(),files,given,own,now,f,refused}
+}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',income:'',ticks:{},reading:null,rest:null});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -116,7 +126,8 @@ function finSpots(){
  }
  return spots
 }
-function drawFin(){
+function drawFin(staged){
+ fin.rest=null
  const d=fin.data;fin.day=today();fin.note=el('p','');fin.note.role='status'
  // After a sync the search keeps what was typed, the month and the keyboard.
  const was=fin.keep&&fin.fields,typed=was&&was.map(n=>n.value),held=was?was.indexOf(document.activeElement):-1,at=finSpots().get(document.activeElement)
@@ -124,9 +135,8 @@ function drawFin(){
  if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...(d.settings?[]:[el('p','Your private settings are not in Atlas either. This page cannot add them yet.')]));return}
  let f,refused='',work
  try{
-  const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date()
-  try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;refused=e.message;f=FinanceFigures.figures(files,null,{now})}
-  fin.files=files;fin.work=work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
+  const r=finRead(d);({f,refused}=r)
+  fin.files=r.files;fin.work=work={own:r.own,now:r.now}   // the same three for every part, so that what one has read serves the next
  }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+finPlain(e.message)));return}
  const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
@@ -134,12 +144,19 @@ function drawFin(){
  const rejected=refused?[el('p','Your private settings are not used, because one of them cannot be read. What needs them is not known.')]:[]
  try{work.end=FinanceEndDay.endDay(fin.files,work.own,{now:work.now})}
  catch{work.end={value:null,unknown:["The runway could not be worked out."]}}
- const plan=finPlan(f,newest,work),pace=finPace(f,newest,work),transactions=finRows(f)
- transactions.id='finance-transactions'
- const sources=finFold('Sources',top)
- finBox.replaceChildren(fin.note,finTold(),...rejected,finReview(newest,work),plan,sources,...pace,finHistory(f),finPair(finWorth(f),finSpending(f,newest)),...finLoans(newest,work),finSubs(newest),finPair(finAccounts(f,data),finAttention(f)),transactions)
- if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
- if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
+ const plan=finPlan(f,newest,work),pace=finPace(f,newest,work),sources=finFold('Sources',top)
+ finBox.replaceChildren(fin.note,finTold(),...rejected,finReview(newest,work),plan,sources,...pace.top)
+ const rest=()=>{
+  fin.rest=null
+  const transactions=finRows(f);transactions.id='finance-transactions'
+  finBox.append(...pace.month(),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),...finLoans(newest,work),finSubs(newest,work),finPair(finAccounts(f,data),finAttention(f)),transactions)
+  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
+  if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
+ }
+ if(!staged||!globalThis.requestAnimationFrame)return rest()
+ // The first time, the top cards are shown before the rest is worked out. What leads further down finishes it first.
+ const later=fin.rest=()=>{rest();drawFinTabs();showTag()},run=()=>{if(fin.rest===later)later()}
+ requestAnimationFrame(()=>setTimeout(run));setTimeout(run,200)      // a hidden tab gets no frame
 }
 // The summary reads the same calculations as the detailed cards.
 function finReview(newest,work){
@@ -166,6 +183,7 @@ function finReview(newest,work){
  return finCard('Daily review',cash,age,facts([['Today’s spending',spend+pending],['Run rate',period],['Budget',limit],['Next bill',firstBill]]),details)
 }
 function finJump(selector){
+ fin.rest?.()
  const section=finBox.querySelector(selector),title=section?.querySelector('h3')
  if(!title)return null
  title.tabIndex=-1;title.focus({preventScroll:true});section.scrollIntoView({block:'start'});return title

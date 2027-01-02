@@ -182,9 +182,8 @@ function cashReviewRows(end){
 // The figures take a moment to work out, so they are kept for ten minutes and for the day.
 async function readMoney(){
  const current=session,kept=daily.money;if(kept&&kept.day===today()&&Date.now()-kept.at<6e5)return kept.said
- const d=await api('ledger/screen',undefined,false,60);if(!d.records)return {held:false}
- const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date();let f
- try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;f=FinanceFigures.figures(files,null,{now})}
+ const d=await api('ledger/screen',undefined,false,60);if(!d.records||current!==session)return {held:false}
+ const {files,given:own,now,f}=finRead(d)
  // What a week ago looked like is an extra. Without it the day itself still stands.
  let week,end;try{const w=await api('ledger/edit/week?today='+today()+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,30);if(w.version===d.edit?.version)week=w.week}catch{}
  await new Promise(r=>setTimeout(r,0))

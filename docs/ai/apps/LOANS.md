@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-loans.js works out when each loan is paid off, what interest is still to come, what a larger payment changes, and how long the cash lasts when every loan stops once it is paid. The balance and its payments come from figures.js, the cash from the runway of plan.js, and pace.js shares its reading of the records. In a page load those three first, in that order. Run `node test_loans.js` for the checks. These rules are Atlas's own, not compared with the older app's forecast. The Finance page (atlas/page/script/216-loans.js) shows them, and the owner adds, changes and removes loans there ([RECORDS.md](RECORDS.md)). The amount typed for a larger payment is not kept or sent.
+loans.js works out when each loan is paid off, what interest is still to come, what a larger payment changes, and how long the cash lasts when every loan stops once it is paid. The balance and its payments come from figures.js, and the cash from the runway of plan.js. In a page load those two first, in that order. Run `node test_loans.js` for the checks. These rules are Atlas's own, not compared with the older app's forecast. The Finance page (atlas/page/script/216-loans.js) shows them, and the owner adds, changes and removes loans there ([RECORDS.md](RECORDS.md)). The amount typed for a larger payment is not kept or sent.
 
 `loans(records, owner, { now, plan })` takes the same three things as `figures`. `plan` is what `plan()` gave for the same three, if it is at hand, so that it is not worked out twice. It gives two figures and `count`, the number of loans in the records. Each figure has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 

@@ -1,10 +1,9 @@
 // The charges that come again and again, which went up and which are worth a look (SUBS-02). apps/finance/subscriptions.js works them out here, on the page (SUBS-01).
 const SUBS='Subscriptions and repeating charges',SUB_EVERY={week:'a week',two_weeks:'every 2 weeks',four_weeks:'every 4 weeks',month:'a month',two_months:'every 2 months',quarter:'a quarter',half_year:'every half year',year:'a year'}
 const SUB_MONTHS={month:1,two_months:2,quarter:3,half_year:6,year:12}
-function finSubs(newest){
+function finSubs(newest,{own,now}){
  try{
-  const own=fin.data.settings?JSON.parse(fin.data.settings):null,now=new Date();let s
-  try{s=FinanceSubscriptions.subscriptions(fin.files,own,{now})}catch(e){if(!own)throw e;s=FinanceSubscriptions.subscriptions(fin.files,null,{now})}
+  const s=FinanceSubscriptions.subscriptions(fin.files,own,{now})
   const age=newest?'From records up to '+dayText(newest)+' · '+(newest===s.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.'
   // As for the bills: on old records what has stopped since would still be counted.
   const ended=!newest?'No posted transaction is in these records.':daysOld(newest)>FinanceFigures.parts.RECORDS_OLD_DAYS?'The records end on '+dayText(newest)+'.':''
