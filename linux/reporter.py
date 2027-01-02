@@ -138,17 +138,19 @@ class Refused(SystemExit):
 class Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*a): return None
 
+# No proxy and no redirects, so the token reaches Atlas or nobody. Built once: each one loads every known certificate, and
+# a program that sends every second filled its memory with old ones before Python got round to freeing them.
+OPENER = urllib.request.build_opener(Stay,urllib.request.ProxyHandler({}))
+
 def send(base,token,body,path="/v1/status/report"):
     parts = urllib.parse.urlsplit(base)
     if parts.scheme!="https" and not (parts.scheme=="http" and parts.hostname in ("127.0.0.1","localhost")):
         sys.exit("Atlas's address must use https, or be this machine")
     request = urllib.request.Request(base.rstrip("/")+path,data=json.dumps(body).encode(),
         headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
-    # No proxy and no redirects, so the token reaches Atlas or nobody.
-    opener = urllib.request.build_opener(Stay,urllib.request.ProxyHandler({}))
     for last in (False,True):
         try:
-            opener.open(request,timeout=8).close(); return
+            OPENER.open(request,timeout=8).close(); return
         except urllib.error.HTTPError as e:
             if e.code!=503 or last: raise Refused(f"Atlas refused the reading: {e.code}")
         except (OSError,http.client.HTTPException):
