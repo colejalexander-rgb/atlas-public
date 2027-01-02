@@ -9,17 +9,17 @@ Small programs outside Atlas's container. Set up the copies and the Status readi
 | atlas-drive-copy, atlas-drive-drill | root | [SETUP.md](SETUP.md#hourly-copies-in-google-drive) |
 | atlas-reporter, atlas-drive-reader | no rights, and root | [SETUP.md](SETUP.md#13-show-the-servers-status-in-atlas) |
 | atlas-network-reader | no rights | [Below](#network-activity) |
-| atlas-light-sleep | root, held to one file | [Below](#light-sleep) |
+| atlas-light-sleep | root, one device | [Below](#light-sleep) |
 | atlas-server-updater | atlas-updater, with Docker | Here |
 | atlas-server-checkin, -changes and -allowance | you, without Docker | Here |
 
 Run the lines as your user in /srv/atlas. Make sign-ins after any restore, which ends them. **Never run one of these while another computer runs its twin.**
 
-**What stays so.** Only the updater gets Docker. The timer files start nothing by themselves and are refused while other accounts can open atlas/.env or change the updater's folder.
+**What stays so.** Only the updater gets Docker. The check-in and readers never run as root, the updater's account or with Docker. The timer files start nothing by themselves and are refused while other accounts can open atlas/.env or change the updater's folder.
 
 ## The updater's account
 
-Docker means full rights over the server, so the updater has its own account, which owns Atlas's folder.
+Docker means full rights over the server, so the updater has its own account, which nobody signs in to. It owns Atlas's folder, which you can only read.
 
     sudo useradd --system --create-home --home-dir /var/lib/atlas-updater --shell /usr/sbin/nologin atlas-updater
     sudo chown -R atlas-updater:atlas-updater /srv/atlas && sudo chmod -R go-w /srv/atlas && sudo chmod 755 /srv/atlas
@@ -44,7 +44,7 @@ Git in that folder now runs as the account: `sudo -u atlas-updater git -C /srv/a
     save pull-request-reader-server-1 ~/AtlasReader/token
     new updater-server-1 | sudo -u atlas-updater sh -c 'umask 077; f=/var/lib/atlas-updater/AtlasUpdater/token; cat > $f.new && [ -s $f.new ] && mv $f.new $f'
 
-A name works once: then use the next number and revoke the old one. The updater's name must start with `updater-`.
+A name works once: after a loss or restore use the next number and revoke the old one in Atlas. The updater's name must start with `updater-`.
 
 The check-in needs the secret address of a free [Healthchecks.io](https://healthchecks.io) check, with **Period** 5 minutes and **Grace Time** 20 minutes:
 
@@ -66,7 +66,7 @@ Try each once until `status=0/SUCCESS` shows, then switch its timer on.
     sudo systemctl start atlas-server-checkin; systemctl status atlas-server-checkin
     sudo systemctl enable --now atlas-server-checkin.timer
 
-The same two lines with `changes`, `updater` and `allowance`. Logs are `log.txt` in those folders. The updater installs nothing until you ask in Atlas.
+The same two lines with `changes`, `updater` and `allowance`. Logs are `log.txt` in each folder above and the updater's. The updater installs nothing until you ask in Atlas.
 
 To switch one off: `sudo systemctl disable --now atlas-server-NAME.timer`.
 
@@ -78,7 +78,8 @@ The updater renews /srv/atlas, not these copies:
 |---|---|
 | Anything the Drive copies use | Step 1's `rm` and `git archive` lines in [SETUP.md](SETUP.md#hourly-copies-in-google-drive) |
 | linux/reporter.py | Its `install` line. Status says when the copy is old |
-| linux/drive_reader.py, linux/network_reader.py, linux/atlas-light-sleep.service | Its `install` line, then restart the service |
+| linux/drive_reader.py, linux/network_reader.py | Its `install` line, then restart the service |
+| linux/atlas-light-sleep.service | The same, with `sudo systemctl daemon-reload` before the restart |
 
 Renew them after Atlas. Before going back to an older Atlas, put them back.
 
@@ -93,14 +94,17 @@ This uses the reporter's sign-in and file, so do [the reporter](SETUP.md#13-show
     sudo systemctl enable --now atlas-network-reader.service
     systemctl status atlas-network-reader.service
 
-It must say **active (running)**, and **Status** soon shows download and upload. If not, see `journalctl -u atlas-network-reader`, and that Docker's `userland-proxy` is still on. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.
+It must say **active (running)**, and **Status** soon shows download and upload. If not, see `journalctl -u atlas-network-reader`, and, if it cannot reach a running Atlas, that Docker's `userland-proxy` is on. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.
 
 ## Light sleep
 
-Only if `rx_missed` rises in `sudo ethtool -S CARD` ([SERV-07](../specs/SERV-07.md)).
+Only for a network card that loses data while the processor sleeps deeply: `rx_missed` then rises in `sudo ethtool -S` with its name ([SERV-07](../specs/SERV-07.md)).
 
     sudo install -m 644 linux/atlas-light-sleep.service /etc/systemd/system/
     sudo systemctl daemon-reload
     sudo systemctl enable --now atlas-light-sleep.service
+    sudo od -An -td4 -N4 /dev/cpu_dma_latency
+
+The last line must show 2.
 
 To undo it: `sudo systemctl disable --now atlas-light-sleep.service`.

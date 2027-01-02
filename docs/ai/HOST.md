@@ -298,7 +298,7 @@ Settings that bring in anything from outside the checkout are never installed, a
 
 **When you change Atlas:** a setting that decides what a start clears must be added to `NEEDED` in install/updater.py in the same pull request, or the trial gives a false answer. The trial lasts two seconds. It does not see values written over in place, or rows removed later. The updater has no GitHub key and no way in from GitHub. Atlas can only say "you may" or "please".
 
-**What it does not renew:** the copies of programs in /usr/local/lib ([SERVER.md](setup/SERVER.md#after-an-update)).
+**What it does not renew:** copies of programs in /usr/local/lib and the light sleep service ([SERVER.md](setup/SERVER.md#after-an-update)).
 
 **How things stand.** This changes nothing. `trouble` must be null:
 
