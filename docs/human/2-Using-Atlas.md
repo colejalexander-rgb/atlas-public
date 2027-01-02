@@ -97,6 +97,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 ## Status, Network and Settings
 
 - **Status** shows the computer Atlas runs on, its graphs, drive, copies and Atlas's own **services**. A reading needs its small program on the server, and shows unknown without it.
+- Atlas raises a notice when a reader goes quiet, memory stays high, the disk is filling fast or the updater stops reporting. A reader you switched off raises none.
 - For problems on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
 - **Network** shows NextDNS counts, once set up.
 - **Settings** has **What’s new**, colors, phone alerts, devices and limited sign-ins (**Revoke** cancels one), **Activity** and each app's settings.

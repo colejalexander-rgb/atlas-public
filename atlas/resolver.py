@@ -101,12 +101,18 @@ def alerting(c):
     """For the alert and status code: (source, feed, problems, unread). Source names cannot collide with hosts.
     `unread` names the problems this reading could not check, so an open one stays open."""
     out = []
+    # A reader whose sign-in was revoked is switched off (MON-02).
+    off = {n for n, in c.execute("SELECT r.name FROM resolvers r JOIN identities i ON i.name=r.actor AND i.revoked=1 WHERE r.kind='nextdns'")}
     for r in readings(c):
-        if r["kind"]=="nextdns": continue   # Lookups at home do not depend on its reader, so nothing rings
+        if r["name"] in off: continue
         source = "dns:"+r["name"]
-        def alert(key,text,level="problem"): return dict(source=source,key=key,level=level,text=text)
+        def alert(key,text,level="problem",**more): return dict(source=source,key=key,level=level,text=text,**more)
         found = []
-        if not r["fresh"]: found.append(alert("contact",f"No current DNS reading from {r['name']}","unknown"))
+        if r["kind"]=="nextdns":      # Lookups at home do not depend on its reader. Only the counts do, so nothing else of it rings
+            # It runs once an hour. A missed turn after a start, and one failed read, must pass before anything rings.
+            if not r["fresh"]: found.append(alert("contact",f"{r['name']}: the lookup counts are no longer being read","unknown",grace=75*60))
+            elif r["api"]=="error": found.append(alert("api",f"{r['name']}: the lookup counts cannot be read","unknown",grace=COUNTS_AGE))
+        elif not r["fresh"]: found.append(alert("contact",f"No current DNS reading from {r['name']}","unknown"))
         elif r["state"]=="not answering": found.append(alert("answer",f"DNS on {r['name']} is not answering. Devices using it cannot look up addresses"))
         else:
             if r["api"]=="error": found.append(alert("api",f"{r['name']}: Pi-hole's figures cannot be read","unknown"))
@@ -118,13 +124,15 @@ def alerting(c):
                 found.append(alert("blocking",f"{r['name']}: whether blocking is on is not known","unknown"))
         unread = set()
         if r["state"]=="not answering": unread |= {"api","blocking"}
-        if r["blocking"]=="unknown": unread.add("blocking")
+        if r["blocking"]=="unknown" and r["kind"]!="nextdns": unread.add("blocking")
         out.append((source,"healthy" if r["fresh"] else "stale",found,unread))
     return out
 def over(c,name,key):
     """How a problem that is fixed is told, like monitor.over."""
     # A pause with a timer ends the alert too, and blocking is not back yet then.
-    paused = c.execute("SELECT blocking FROM resolvers WHERE name=?",(name,)).fetchone()==("disabled",)
+    row = c.execute("SELECT blocking,kind FROM resolvers WHERE name=?",(name,)).fetchone()
+    if row and row[1]=="nextdns": return {"contact":f"{name}: the lookup counts are read again","api":f"{name}: the lookup counts can be read again"}.get(key)
+    paused = bool(row) and row[0]=="disabled"
     return {"contact":f"DNS on {name} is reporting again","answer":f"DNS on {name} is answering again","api":f"{name}: Pi-hole's figures can be read again",
             "blocking":f"{name}: blocking is paused and comes back by itself" if paused else f"{name}: blocking is on again"}.get(key)
 
