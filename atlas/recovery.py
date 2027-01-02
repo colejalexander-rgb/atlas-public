@@ -149,6 +149,7 @@ KEEP = dict(
     resale_items="The owner's looked-up items and their dates. They allow nothing",
     income_plans="The owner's own income experiments and their limits. They allow nothing",
     income_records="Dated results the owner typed in for those",
+    income_compare="What the owner wrote down to compare ways to earn. It allows nothing",
     income_lots="Public surplus auctions with their last bid seen. The key for the service is in no copy",
     income_lot_rules="The states, highest bid and skipped words the owner chose for those",
     income_lot_reads="How the last read of the auctions went, with its times",
@@ -178,7 +179,7 @@ APPS = {
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
-    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
+    "income":{"income_plans","income_records","income_compare","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
     "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split()),
     "shopping":set("shop_places shop_items shop_prices shop_food shop_undo".split())}
 

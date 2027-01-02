@@ -35,7 +35,7 @@ async function loadFin(){
  let d
  try{d=await api('ledger/screen',undefined,false,60)}
  catch(e){if(old())return;fin.lost=e.message;if(fin.data)fin.note.textContent='Atlas could not be read again. This was read at '+fin.read+'. '+e.message
-  else finBox.replaceChildren(el('p','Your finance records could not be read. '+e.message),action('Try again',loadFin));return}
+  else finBox.replaceChildren(el('p','Your finance records could not be read. '+e.message),...finWayBack(),action('Try again',loadFin));return}
  if(old())return
  fin.lost='';fin.read=new Date().toLocaleString()
  // The same records again leave the page alone, with what was typed in the search.
@@ -126,13 +126,15 @@ function finSpots(){
  }
  return spots
 }
+// Someone who came from a role or a comparison can go back, also where there is no what-if to show it (INCOME-08).
+const finWayBack=()=>journey.role||journey.earn?[journeyLinks()]:[]
 function drawFin(staged){
  fin.rest=null
  const d=fin.data;fin.day=today();fin.note=el('p','');fin.note.role='status'
  // After a sync the search keeps what was typed, the month and the keyboard.
  const was=fin.keep&&fin.fields,typed=was&&was.map(n=>n.value),held=was?was.indexOf(document.activeElement):-1,at=finSpots().get(document.activeElement)
  fin.keep=false;fin.fields=null;fin.shut=null;fin.openers.clear()
- if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...(d.settings?[]:[el('p','Your private settings are not in Atlas either. This page cannot add them yet.')]));return}
+ if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...finWayBack(),...(d.settings?[]:[el('p','Your private settings are not in Atlas either. This page cannot add them yet.')]));return}
  let f,refused='',work
  try{
   const r=finRead(d);({f,refused}=r)
