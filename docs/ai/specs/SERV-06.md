@@ -12,7 +12,7 @@
 
 **Left out.** Disk space, which needs a program run as administrator and the owner's yes.
 
-**How.** linux/reporter.py sends each unit's bytes on real drives (io.stat) and, of a container with its own network, its counters from /proc. Totals count real drives and cards. A service on the computer's network is unknown. Containers also count local traffic, so above the cards by 5% Everything else is unknown.
+**How.** linux/reporter.py sends each unit's bytes on real drives (io.stat) and, of a container with its own network, its counters from /proc. Totals count real drives and cards. A service on the computer's network is unknown. Containers also count local traffic, and readings are a moment apart, so where rows pass the total by 5% Everything else is unknown. Behind disk encryption a service's disk is unknown.
 
 **Affected.** reporter.py, atlas/hostuse.py, monitor.py, recovery.py and the page. One new table, no dependency.
 

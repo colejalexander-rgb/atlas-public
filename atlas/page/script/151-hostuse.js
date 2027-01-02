@@ -52,7 +52,7 @@ function drawHostUse(){
   const sorted=[...c.rows].sort((a,b)=>(b[useBy]??-1)-(a[useBy]??-1)||a.name.localeCompare(b.name))
   const total=el('div','');total.className='use-total';total.append(el('span','Whole computer'),...useWords(c.total).map(t=>el('span',t)))
   box.append(head,...sorted.map(r=>useRow(c.source,r)),useRow(c.source,c.rest),total,
-   el('small','Processor is the share since the reading before, about a minute. Memory leaves out the file cache. Disk and network count both directions. On the network only containers can be told apart, and they also count what stays on this computer: where that passes what the cards carried, Everything else is unknown. It also holds what a row shows as unknown. Job Search, Finance and the other apps run inside Atlas and cannot be told apart here. Containers running the same program share a row. A graph averages only the times something ran.'))
+   el('small','Processor is the share since the reading before, about a minute. Memory leaves out the file cache. Disk and network count both directions. On the network only containers can be told apart. They also count what stays on this computer, so Everything else there can read low, and is unknown where they pass what the cards carried. It also holds what a row shows as unknown. Job Search, Finance and the other apps run inside Atlas and cannot be told apart here. Containers running the same program share a row. A graph averages only the times something ran.'))
   out.push(box)
  }
  useBox.replaceChildren(...out)

@@ -146,8 +146,18 @@ class HostUse(ApiCase):
         self.send(self.flows(1060,0,60_000,box(600_000)))
         c = self.shown()
         self.assertEqual((10_000,1000,None,0),(self.row("atlas")["net"],c["total"]["net"],c["rest"]["net"],c["rest"]["disk"]))
-        self.send(self.flows(1120,0,660_000,box(1_220_000)))      # a little above, as readings a moment apart are
+        self.send(self.flows(1120,0,720_000,box(1_220_000+61_000)))      # a little above, as readings a moment apart are
         self.assertEqual(0,self.shown()["rest"]["net"])
+        self.send(self.flows(1180,0,780_000,box(1_281_000+120_000)))      # twice a quiet computer's
+        self.assertIsNone(self.shown()["rest"]["net"])
+
+    def test_disks_above_the_computer_and_a_unit_after_a_full_reading(self):
+        two = lambda n:(unit("a.service",0,1,disk=n),unit("b.service",0,1,disk=n))
+        self.send(self.flows(1000,0,0,*two(0)))
+        self.send(self.flows(1060,60_000,0,*two(60_000)))
+        self.assertIsNone(self.shown()["rest"]["disk"],"never a zero that does not add up")
+        with patch.object(hostuse,"MOST_SENT",2): self.send(self.flows(1120,120_000,0,*two(60_000),unit("back.service",9_000_000,1,disk=10**9)))
+        self.assertEqual((None,None),(self.row("back.service")["disk"],self.row("back.service")["cpu"]))
 
     def test_disk_and_network_history_is_bounded_and_goes_with_the_computer(self):
         self.send(self.flows(1000,0,0,unit("docker.service",0,1,disk=0)))

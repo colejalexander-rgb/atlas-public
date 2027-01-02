@@ -12,8 +12,10 @@ import core
 GAP = 5*60      # seconds. Two readings further apart than this say nothing about the time between
 KEEP = {300:2*288, 3600:31*24, 86400:400}     # the seconds in a step, and how many steps are kept
 FIGURES = ("cpu","memory","disk","net")
-# Containers also count what they send within the computer. Above the cards by more than this, what is left for the others is unknown.
-OVER = 1.05
+# Rows of disk or network can pass the computer's figure: readings are a moment apart, and containers also count what they send
+# within the computer. Above it by more than this, what is left for the others is unknown, never zero.
+OVER,SLACK = 1.05,100     # times the total, and bytes a second
+MOST_SENT = 150          # units in one reading. linux/reporter.py leaves out the smallest beyond this
 REST = "rest"   # Everything else
 MOST = 200      # names one computer's history takes in a day. Names that come and go cannot fill the database
 NAMES = {"docker.service":"Docker","tailscaled.service":"Tailscale","user.slice":"Signed-in users","init.scope":"systemd itself",
@@ -63,6 +65,8 @@ def rows(use,before,apart=None):
         # Bytes a second. A lower total means that something counted before is gone, so it says nothing.
         return (now-old)/passed if fresh and now is not None and old is not None and now>=old else None
     was,disk,net = since("cpu_us"),since("disk"),since("net")
+    # After a full reading, a unit that was not in it may only have been left out, so what it used is unknown.
+    new = None if fresh and len(before["units"])>=MOST_SENT else 0
     total = dict(cpu=share(use["busy_us"],before["busy_us"]) if fresh else None,memory=use["memory_used"],
         disk=rate(use.get("disk_total"),before.get("disk_total")) if fresh else None,
         net=rate(use.get("net_total"),before.get("net_total")) if fresh else None)
@@ -70,14 +74,14 @@ def rows(use,before,apart=None):
     for u in use["units"]:
         row,unit = found.setdefault(key(u,mine),dict(count=0,cpu=0.0,memory=0,disk=0.0,net=0.0)),(u["name"],u.get("run"))
         row["count"] += 1
-        moved = rate(u.get("disk"),disk.get(unit,0))
+        moved = rate(u.get("disk"),disk.get(unit,new))
         if moved is not None and total["disk"] is not None: moved = min(moved,total["disk"])
-        for name,value in (("cpu",share(u["cpu_us"],was.get(unit,0))),("memory",u["memory"]),("disk",moved),("net",rate(u.get("net"),net.get(unit,0)))):
+        for name,value in (("cpu",share(u["cpu_us"],was.get(unit,new))),("memory",u["memory"]),("disk",moved),("net",rate(u.get("net"),net.get(unit,new)))):
             row[name] = None if value is None or row[name] is None else row[name]+value
     rest = {}
     for k in FIGURES:
         parts = sum(r[k] or 0 for r in found.values())
-        over = k=="net" and total[k] is not None and parts>total[k]*OVER+1000
+        over = k in ("disk","net") and total[k] is not None and parts>total[k]*OVER+SLACK
         rest[k] = None if total[k] is None or over else max(0,total[k]-parts)
     return dict(units=found,rest=rest,total=total)
 

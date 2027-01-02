@@ -38,3 +38,5 @@ The memory is plain files in the owner's private GitHub repository. A chat reads
 - The phone apps, a restart, and use with the computer off.
 - A lost answer or lost connection while an app saves, and a restore made in an app.
 - A sign-in that was cancelled, and a second person.
+
+Not taken: an own memory server, each provider's own memory, Google Drive.

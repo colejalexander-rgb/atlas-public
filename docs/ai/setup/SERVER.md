@@ -81,7 +81,7 @@ The updater renews /srv/atlas. These copies, which run without its rights or as 
 
 Renew them after Atlas itself. When you go back to an older Atlas, put them back first.
 
-Disk per service reads unknown until the computer counts it. If `cat /sys/fs/cgroup/system.slice/docker.service/io.stat` finds no file, `sudo systemctl set-property docker.service IOAccounting=yes` turns counting on for that group and those beside it. `=no` undoes it.
+Disk per service reads unknown until the computer counts it. If `cat /sys/fs/cgroup/system.slice/docker.service/io.stat` finds no file, `sudo systemctl set-property docker.service IOAccounting=yes` turns counting on for that group and those beside it. `=no` takes the request back. Behind disk encryption it stays unknown.
 
 ## Network activity
 

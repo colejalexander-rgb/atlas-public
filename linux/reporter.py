@@ -118,18 +118,23 @@ def own_traffic(root,folder,real):
     for pid in (folder/"cgroup.procs").read_text().split():
         found = attempt(lambda:traffic((root/"proc"/pid/"net/dev").read_text()))
         if found is None: continue
-        if set(found)&(real|{"docker0","tailscale0"}): return None
+        # One that shares it sees every card of the computer, and Docker's own link.
+        if real<=set(found) or "docker0" in found: return None
         return sum(v for k,v in found.items() if k!="lo")
     return None
 def transferred(folder,drives):
     """What a group has read from and written to the real drives. Only where the computer counts it for that group."""
-    total = 0
-    for line in (folder/"io.stat").read_text().splitlines():
-        parts = line.split()
-        if parts and parts[0] in drives:
-            figures = dict(p.split("=",1) for p in parts[1:])
-            total += int(figures["rbytes"])+int(figures["wbytes"])
+    total,drive = 0,False
+    # Word by word. A drive can stand with no figures, and an older kernel then runs the next drive's name onto its line.
+    for word in (folder/"io.stat").read_text().split():
+        name,equals,value = word.partition("=")
+        if not equals: drive = name in drives
+        elif drive and name in ("rbytes","wbytes"): total += int(value)
     return total
+def encrypted(root):
+    """Whether a drive is encrypted by the computer. What is written then reaches the drive in nobody's name, so a service
+    that writes much would read as writing nothing."""
+    return any(p.read_text().startswith("CRYPT-") for p in (root/"sys/block").glob("*/dm/uuid"))
 def unit(root,folder,drives=None,real=None):
     """One unit's totals. Memory is without what the computer takes back when it needs room: the file cache and some of the
     kernel's own. Of a name like getty@tty1 the part after @ is left out, as it can name a device or an address."""
@@ -157,6 +162,8 @@ def usage(root):
     top = root/"sys/fs/cgroup"
     if not ((top/"cgroup.controllers").is_file() and (top/"system.slice").is_dir()): return None
     drives,real = attempt(lambda:whole_drives(root)),attempt(lambda:cards(root))
+    # Unknown per service where that cannot be told, or would be wrong.
+    if attempt(lambda:encrypted(root)) is not False: drives = None
     found = list(units(root,top/"system.slice",drives,real))
     # All who are signed in are one row, and so is systemd's own group.
     found += [unit(root,top/name,drives,real) for name in ("user.slice","init.scope") if (top/name).is_dir()]

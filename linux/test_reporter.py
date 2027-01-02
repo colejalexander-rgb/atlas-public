@@ -116,6 +116,16 @@ class Reporter(unittest.TestCase):
         self.assertEqual((150,None),found["docker.service"],"the layer over the drive is not counted again")
         self.assertEqual((0,340),found[box],"read and did nothing is zero")
         self.assertEqual([(None,None),(None,None),(None,None)],[found[n] for n in (host,broken,"user.slice")],"the computer's network, unread, not counted")
+        # A drive with no figures, and an older kernel's names run together.
+        for text,want in (("8:0 \n",0),("7:1 7:0 8:0 rbytes=100 wbytes=50\n",150),("8:0 253:0 rbytes=9 wbytes=9\n",0),("253:0 8:0 rbytes=3 wbytes=4 dbytes=9\n",7)):
+            self.put("sys/fs/cgroup/system.slice/docker.service/io.stat",text)
+            self.assertEqual(want,next(x for x in self.show()["payload"]["usage"]["units"] if x["name"]=="docker.service").get("disk"),text)
+        # Behind encryption the drive's writes are nobody's, so no service's disk is said. The computer's still is.
+        self.put("sys/block/dm-0/dm/uuid","CRYPT-LUKS2-made-up\n")
+        u = self.show()["payload"]["usage"]
+        self.assertFalse(any("disk" in x for x in u["units"])); self.assertIn("disk_total",u)
+        self.put("sys/block/dm-0/dm/uuid","LVM-made-up\n")
+        self.assertTrue(any("disk" in x for x in self.show()["payload"]["usage"]["units"]))
         # Without a list of drives or cards there is nothing to say, and the rest still goes.
         (self.root/"proc/diskstats").unlink(); (self.root/"sys/class/net/enp1/device").rmdir()
         u = self.show()["payload"]["usage"]

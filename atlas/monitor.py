@@ -53,7 +53,7 @@ class Usage(Strict):
     cores:int = Field(ge=1,le=4096)
     busy_us:Count|None=None
     memory_used:Count|None=None
-    units:list[Unit] = Field(max_length=150)
+    units:list[Unit] = Field(max_length=150)   # hostuse.MOST_SENT
     disk_total:Count|None=None   # the whole computer's, on its drives and through its network cards
     net_total:Count|None=None
 class Payload(Strict):
