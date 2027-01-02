@@ -236,7 +236,7 @@ Three programs, set up by [SETUP.md step 13](setup/SETUP.md#13-show-the-servers-
 |---|---|---|
 | linux/reporter.py, each minute | Processor, memory, disk, temperature, uptime, Docker, Tailscale and the dates of the copies | A user without rights |
 | linux/drive_reader.py, every five minutes | The drive's own health figures, through a file the reporter reads | The administrator, reads only |
-| linux/network_reader.py, each second. Off while a memory leak is fixed | What the network cards received and sent | A user without rights |
+| linux/network_reader.py, each second. Off until its memory fix is tried there | What the network cards received and sent | A user without rights |
 
 The server is called linux-host there. No file name, serial number or error text is sent. Without `--live` a reading is marked as sample data.
 

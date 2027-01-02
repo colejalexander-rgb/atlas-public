@@ -36,7 +36,7 @@ Built, and not yet seen working for real.
 
 | Area | To do |
 |---|---|
-| Server | See a real stop send an email. Rehearse bringing back one app. See a late backup on Status. The steps left in [HOME.md](HOME.md). The program for live network speeds is off while a fault in it is fixed |
+| Server | See a real stop send an email. Rehearse bringing back one app. See a late backup on Status. The steps left in [HOME.md](HOME.md). The program for live network speeds is off until its fixed version is tried there |
 | iPhone | Look at an open app, the redesigned screens, the screen fixes and the pull requests with real data. Try the keyboard, date pickers, notch and Home Screen |
 | Job Search | A week on your own records: limits, picks, applying, interviews and what gets answers. Say yes to the rating settings. Look at each job source, the first LinkedIn and Indeed run, Rippling, iCIMS and one added link. Fetch the public employer list |
 | Finance | Use the changes, loans, balances and subscriptions. Check the speed of a save and a real break at a bank. Say whether an old account is closed. A bank that stays stuck on old rows is not noticed yet |
