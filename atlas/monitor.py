@@ -208,13 +208,16 @@ def live(c):
         EXISTS(SELECT 1 FROM resolvers WHERE simulated=0) OR EXISTS(SELECT 1 FROM receivers WHERE simulated=0) OR
         EXISTS(SELECT 1 FROM services s JOIN service_latest l ON l.service=s.id WHERE s.simulated=0 AND s.retired IS NULL)""").fetchone()[0]==1
 
-SAME_BOOT = 180    # seconds two accounts of the last start may differ by and still be the same computer
+SAME_BOOT = 30     # seconds two accounts of the last start may differ by and still be the same computer
 def here(c,source):
-    """Whether a source is the computer Atlas runs on: its reporter and Atlas then agree on when that started."""
+    """Whether a source is the computer Atlas runs on: its reporter and Atlas then agree on when that started.
+    None when there is no current reading to tell by."""
     import live
     row = c.execute("SELECT attempted,envelope FROM readings WHERE source=?",(source,)).fetchone()
-    up,mine = row and json.loads(row[1])["payload"].get("uptime_s"),live.booted()
-    return up is not None and mine is not None and abs(row[0]-up-mine)<=SAME_BOOT
+    r,mine = row and json.loads(row[1]),live.booted()
+    up = r and classify(r)=="healthy" and r["payload"].get("uptime_s")
+    if mine is None or up is None or up is False: return None
+    return abs(row[0]-up-mine)<=SAME_BOOT
 
 @router.get("/history")
 def history(source:str,range:str="24h",authorization:str|None=Header(None)):
@@ -226,7 +229,8 @@ def history(source:str,range:str="24h",authorization:str|None=Header(None)):
         if not c.execute("SELECT 1 FROM metric_hours WHERE source=? LIMIT 1",(source,)).fetchone(): fail(404,"No history for this source")
         if range in metrics.RANGES: return metrics.history(c,source,range)
         # Only this computer is read finely enough for the last minutes. Another one's figures are never passed off as its own.
-        if not here(c,source): return dict(source=source,range=range,points=[],elsewhere=True)
+        same = here(c,source)
+        if not same: return dict(source=source,range=range,points=[],**({"unsure":True} if same is None else {"elsewhere":True}))
         return dict(live.recent(range),source=source,here=True)
 
 @router.post("/report")

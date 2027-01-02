@@ -1,5 +1,5 @@
 // One computer on Status: how it is now, its graphs, its uptime, its drive and its copies. MON-01.
-const TIMES=[['10m','10 minutes','10 m'],['1h','1 hour','1 h'],['12h','12 hours','12 h'],['24h','24 hours','24 h'],['7d','7 days','7 d'],['30d','30 days','30 d'],['1y','1 year','1 y']]
+const TIMES=[['10m','10 minutes','10 min'],['1h','1 hour','1 h'],['12h','12 hours','12 h'],['24h','24 hours','24 h'],['7d','7 days','7 d'],['30d','30 days','30 d'],['1y','1 year','1 y']]
 const FINE=['10m','1h']      // made from what Atlas holds of its own readings, and drawn again every few seconds
 const graphs=new Map(),graphAt=new Map()
 let span='24h',graphAsks=0,hostsDrawn=null
@@ -65,7 +65,7 @@ function graph(points,key,unit,note,of,missing){
 }
 function tile(name,now,history,key,unit){
  // Figures of another range than the chosen one are never drawn under its name.
- const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':!right?'Loading…':history.elsewhere?'Only for the computer Atlas runs on':FINE.includes(of)&&key==='disk'?'Changes too slowly. Pick 12 h or more':'No history yet'
+ const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':!right?'Loading…':history.elsewhere?'Only for the computer Atlas runs on':history.unsure?'Needs a current reading from this computer':FINE.includes(of)&&key==='disk'?'Changes too slowly. Pick 12 h or more':'No history yet'
  const box=el('div',''),points=right&&!(key==='disk'&&FINE.includes(of))&&history.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
  // The scale follows the line, which is averages, or one busy moment would flatten the rest. A single reading above it is said so.
  const drawn=points.map(p=>p[key]).filter(v=>v!=null),peak=peaks.length?Math.max(...peaks):null
@@ -99,7 +99,8 @@ function monitorCard(h){
  head.append(title,el('p',[condition==='up'?'running':condition,'up '+orUnknown(up),'last contact '+ago(h.last_contact)].join(' · ')))
  tiles.append(tile('CPU',h.cpu_pct,g.now,'cpu','%'),tile('Memory',h.memory_pct,g.now,'memory','%'),tile('Temperature',h.temp_c,g.now,'temp',' °C'))
  // The last minutes show what the drives are doing in place of how full they are, which hardly moves in that time.
- const newest=k=>g.now?.points?.findLast(p=>p[k]!=null)?.[k]
+ // Only a figure of the last few steps is one of now.
+ const newest=k=>g.now?.points?.slice(-3).findLast(p=>p[k]!=null)?.[k]
  if(FINE.includes(span)&&g.now?.range===span&&g.now.here)tiles.append(tile('Disk reads',newest('read'),g.now,'read','B/s'),tile('Disk writes',newest('write'),g.now,'write','B/s'))
  else tiles.append(tile('Disk',h.disk_pct,g.now,'disk','%'))
  const drive=el('div',''),bar=el('div',''),fill=el('i',''),copies=el('div','')
@@ -144,5 +145,6 @@ async function loadMonitor(){
  if(current===session&&mine===graphAsks)hostsDrawn.draw()
 }
 function forgetMonitor(){graphAsks++;graphs.clear();graphAt.clear();hostsDrawn=null;span='24h';for(const n of spanBar.children)n.ariaPressed=String(n.ariaLabel==='24 hours')}
-// Not while a graph is being pointed at with a mouse, which a redraw would end.
-setInterval(()=>{if(FINE.includes(span)&&credential&&!document.hidden&&!(matchMedia('(hover:hover)').matches&&document.querySelector('#hosts .plot svg:hover')))loadMonitor()},5000)
+// Not under a finger, a pointer on a graph or selected words, which a redraw would take away (LIVE-01).
+const monitorHeld=()=>Date.now()-usedAt<1500||!!globalThis.getSelection?.()?.toString()||!!document.querySelector('#hosts .plot svg:hover')
+setInterval(()=>{if(FINE.includes(span)&&credential&&!document.hidden&&!monitorHeld())loadMonitor()},5000)

@@ -4,7 +4,7 @@ memory for the short graphs, MON-01 v3, and starts over with Atlas. Nothing of i
 
 Inside its container Atlas still sees the computer's processor, memory and uptime, its temperature sensors and what its
 drives have read and written, so no program on the computer is needed for these."""
-import asyncio, json, signal, sqlite3, threading, time
+import asyncio, json, logging, signal, sqlite3, threading, time
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -105,8 +105,13 @@ def hold(before):
 async def forever():
     before = None
     while True:
-        before = await asyncio.to_thread(hold,before)
-        await asyncio.sleep(EVERY)
+        try: before = await asyncio.to_thread(hold,before)
+        except Exception: logging.exception("A reading for the short graphs failed"); before = None
+        await asyncio.sleep(pause(time.time()))
+def pause(now):
+    """Seconds until the middle of the next step of the graphs, so that the work of reading never pushes a step out."""
+    wait = EVERY-(now-EVERY/2)%EVERY
+    return wait if wait>1 else wait+EVERY
 
 def recent(name):
     """The graphs of the last minutes: a point for each step, where a step nothing was read in has no figures."""

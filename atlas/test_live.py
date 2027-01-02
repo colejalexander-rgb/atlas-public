@@ -65,6 +65,15 @@ class Held(unittest.TestCase):
             self.assertEqual([(p["cpu"],p["read"],p["write_max"]) for p in seen],[(75,102400,204800)])      # every other step is a gap, not zero
             with patch.object(live.core,"now",return_value=1_000_060): self.assertEqual(len(live.recent("1h")["points"]),360)
             self.assertEqual(live._held.maxlen*live.EVERY,3600)
+            # The live figures, over the last half second or more.
+            live._disks.clear(); disks(1000,2000)
+            self.assertEqual(live.drives(50),(None,None))
+            disks(2000,2000); self.assertEqual(live.drives(51),(512000,0))
+    def test_read_at_the_middle_of_each_step(self):
+        for now in (0,1,2.4,2.5,4.9,1_000_003.7):
+            wait = live.pause(now)
+            self.assertAlmostEqual((now+wait)%live.EVERY,live.EVERY/2,6)
+            self.assertTrue(1<wait<=live.EVERY+1,(now,wait))
 
 class Stream(unittest.TestCase):
     def test_served_to_a_signed_in_page_only_and_freed_when_it_closes(self):
