@@ -83,6 +83,7 @@ function heldChange(){
 // Back after a while: the list keeps its room, so the place on the page stays, but it cannot be read until the next answer.
 function hideChanges(){
  changeKept=heldChange();changeAsked++;changesOf.clear();linkTasks()
+ hideTickets()
  if(tab==='Development'&&changesBox.children.length)changesBox.className='asking'
 }
 async function loadChanges(){

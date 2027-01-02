@@ -42,7 +42,7 @@ A program's tests are in `test_` files beside it. Every program that reports to 
 | Jobs of agents | worker_api, worker, isolated, limits, results, reviews, checks, checker, opinions, workflow, work_list, briefs, projects_here, proof (did the tests run to their end), reading, agents_home (the loop's container), pool, modes, presence, schedules, controls (stop switch, approvals) |
 | Agents and providers | crew, crewmap, versions, agents, loop, ways, providers, box, gate, gatekeeper, gate_relay, pauses, fuel, allowance, costs, usage, compare, asking, advisors, owners, packs, tickets |
 | Status | monitor, metrics, alerts, push, services, upkeep, resolver, radio, power, voice, passkeys, follow (own version), live |
-| Development | features, feature_steps, rules, changes, projects, handoff |
+| Development | features, feature_steps, rules, changes, repo_tickets, projects, handoff |
 | Finance | ledger, ledger_shape, ledger_edit, ledger_settings, ledger_import, bank, bank_merge, bank_reads |
 | Job Search | See below |
 | Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, burble_loads, food, food_book, food_receipt, food_sums, income, resale, auctions, chat, chatgpt |
@@ -57,7 +57,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 - **Product Owner and advisors.** A Product Owner never reaches an AI from inside Atlas: a worker brings the text to the provider's program. packs.py holds the one list of fields that may be in it, and the owner's yes stands for exactly that list. The weekly career review has its own list and its own yes.
 - **Drafts of an application.** job_drafts.py writes the text for a worker, takes the owner's contact details out of it and stores the answer whole or not at all. The owner starts every draft, and nothing is sent to an employer.
 
-**What Atlas itself asks outside.** Each is off until switched on. A file named here is beside the database, in no backup, as it holds a sign-in or key.
+**What Atlas itself asks outside.** Each is off until switched on. A file here is beside the database, in no backup: it holds a sign-in or key.
 
 | Module | Asks | Kept in |
 |---|---|---|
@@ -68,6 +68,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 | auctions.py | The government's surplus auctions | auctions.json |
 | strategy_lab.py | The exchange's two public daily files | |
 | push.py | Apple's push service | push.json |
+| repo_tickets.py | GitHub's issues | |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
 
 ## Packages without a service
@@ -130,11 +131,11 @@ Each caller repeats its own request, and the server removes the repeats by reque
 
 ## Ranked findings
 
-The numbers stay, because tests name them. What keeps the finished ones done: **1, 2** tools/test_copies.py, **3** atlas/test_modules.py (the overview is still written by hand in atlas/core.py), **4** tools/status.py, **7** atlas/recovery.py and atlas/test_recovery_tables.py, which reset or keep every table in a restored copy, **8** atlas/page_parts.py. The browser still gets one script, which lets the page forbid any other.
+Tests name the numbers. What keeps the finished ones done: **1, 2** tools/test_copies.py, **3** atlas/test_modules.py (the overview is still written by hand in atlas/core.py), **4** tools/status.py, **7** atlas/recovery.py and atlas/test_recovery_tables.py, which reset or keep every table in a restored copy, **8** atlas/page_parts.py. The browser still gets one script, which lets the page forbid any other.
 
-Open, both of low impact:
+Both open, minor:
 
-- **5.** atlas/core.py imports most modules at its end, and they import it, so import order decides whether it starts. Deferred, because it is hard to undo and every test covers the order.
+- **5.** atlas/core.py imports most modules at its end, and they import it, so import order decides whether it starts. Deferred: hard to undo, and every test covers the order.
 - **6.** Starting a temporary Atlas is written out in several test files. Change them when they are next edited.
 
 ## Separations to keep

@@ -38,7 +38,7 @@ async function refresh(first){
  place('Agents')
  ws.append(...code,updateBox,sentBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
- ws.append(featuresBox,...projectsView())
+ ws.append(ticketsBox,featuresBox,...projectsView())
  place('Development')
  ws.append(...usagePage(data))
  place('Usage')

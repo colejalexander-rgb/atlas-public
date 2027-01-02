@@ -42,7 +42,7 @@ LISTS = """()=>[...document.querySelectorAll('select')].filter(n=>n.checkVisibil
 @contextmanager
 def server(folder,token=TOKEN,settings=None):
     """Atlas on a free port with its database in folder. Stopped on the way out. settings adds to its environment."""
-    p,port = serve(folder,{**os.environ,"ATLAS_DB":folder+"/test.db","ATLAS_OWNER_TOKEN":token,**(settings or {})},patient=True)
+    p,port = serve(folder,{**os.environ,"ATLAS_TICKETS":"off","ATLAS_DB":folder+"/test.db","ATLAS_OWNER_TOKEN":token,**(settings or {})},patient=True)
     try: yield f"http://127.0.0.1:{port}"
     finally: p.terminate(); p.wait(timeout=10)
 

@@ -20,7 +20,7 @@ import base64, hashlib, re
 MODULES = tuple("""
     worker_api briefs work_list pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
     appviews usage radio compare projects resolver
-    features feature_steps walkthrough voice services changes
+    features feature_steps walkthrough voice services changes repo_tickets
     crew crewmap checks versions opinions
     passkeys
     gig

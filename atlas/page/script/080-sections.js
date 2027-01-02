@@ -15,7 +15,7 @@ function layOut(d){
  if(!tabs.includes(tab))tab=tabs[0]
 }
 let tab='Today',appsLoaded=false
-const featuresBox=el('div',''),changesBox=el('div',''),changeFormBox=el('div',''),changesOf=new Map()
+const ticketsBox=el('div',''),featuresBox=el('div',''),changesBox=el('div',''),changeFormBox=el('div',''),changesOf=new Map()
 const appsBox=el('div',''),sampleBox=el('div',''),samples=el('div','')
 const servicesBox=el('div',''),serviceFormBox=el('div',''),histories=new Map()
 let formFor='',listed=0
@@ -42,6 +42,8 @@ function showTab(name){
  const back=name==='Today'&&name!==tab;if(back)daily.all=false
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
+ // Tickets are read only while Development shows, so what is left of an earlier visit is old.
+ if(name==='Development'&&name!==tab)forgetTickets()
  tab=name
  const more=withIcon(el('button','More'))
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
@@ -54,7 +56,7 @@ function showTab(name){
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
  been()
- return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():eat.shown?loadFood():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Status'?Promise.all([loadServices(),loadMonitor()]):tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():eat.shown?loadFood():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadTickets(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Status'?Promise.all([loadServices(),loadMonitor()]):tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
 }
 // Where the owner is. An open app has one bar above it and the rest of the window to itself (FRAME-01).
 // What the bar leaves out is one press away and lies over the app: Atlas's sections, the other apps, and the lines behind the state. One at a time.
