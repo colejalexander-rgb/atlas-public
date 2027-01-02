@@ -20,7 +20,7 @@ class Hardening(unittest.TestCase):
                 self.assertEqual(r.headers['cache-control'],'no-cache' if page else 'no-store')
                 self.assertIn("frame-ancestors 'none'",r.headers['content-security-policy'])
     def test_the_page_alone_may_be_kept_and_is_asked_about(self):
-        # SPEED-05. The tag comes from the page's bytes, so a changed page is sent again and an unchanged one is not.
+        # SPEED-06. The tag comes from the page's bytes, so a changed page is sent again and an unchanged one is not.
         first=self.c.get('/'); tag=first.headers['etag']
         self.assertEqual(tag,'"'+hashlib.sha256(first.content).hexdigest()[:32]+'"')
         for sent in (tag,'W/'+tag,'"old", '+tag):

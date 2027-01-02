@@ -1491,7 +1491,7 @@
     const rolling = unknownSpending.length ? null : older.analyzeTransactions(transactions, settings, now, estimates, expected);
     // Last month, by the same rules. The age of a balance says nothing about it, but an update before its end does.
     const lastEnd = new Date(now.getFullYear(), now.getMonth(), 0, 12), last = monthRange(lastEnd);
-    // Worked out when first asked for: the top cards need none of last month, the travel rule or the list, which each go through many rows (SPEED-05).
+    // Worked out when first asked for: the top cards need none of last month, the travel rule or the list, which each go through many rows (SPEED-06).
     const once = (work) => { let made; return () => made === undefined ? (made = work()) : made; };
     const previous = once(() => unknownSpending.length ? null : older.buildSpendingCheck(transactions, settings, { now: lastEnd, accounts, spendingAdjustments: estimates, expectedReimbursements: expected, loans }));
     const synced = new Date(data.lastSync || NaN), syncDay = Number.isFinite(synced.getTime()) ? localIsoDate(synced) : "";

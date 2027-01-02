@@ -1,6 +1,6 @@
-// The browser keeps the page (SPEED-05). Back, and a tab brought back, can show the kept copy without asking Atlas, which may
-// have a newer one. So they ask. A page that the browser freezes whole to come back to signs out first, and holds nothing.
-if(globalThis.performance?.getEntriesByType?.('navigation')[0]?.type==='back_forward')location.reload()
+// The browser keeps the page (SPEED-06). Back, and a tab brought back, can show the kept copy without asking Atlas, which may
+// have a newer one. So they ask, and show nothing until answered. A page that the browser freezes whole to come back to signs out first, and holds nothing.
+if(globalThis.performance?.getEntriesByType?.('navigation')[0]?.type==='back_forward'){document.documentElement.hidden=true;location.reload()}
 addEventListener('pagehide',e=>{if(e.persisted&&credential)leave('')})
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 // The system's setting decides until the button is pressed. That choice is kept in this browser.

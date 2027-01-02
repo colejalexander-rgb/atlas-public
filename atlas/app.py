@@ -143,7 +143,7 @@ app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # befo
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
-    # The page alone may be kept by the browser, which asks each time whether it changed (SPEED-05). It holds no records.
+    # The page alone may be kept by the browser, which asks each time whether it changed (SPEED-06). It holds no records.
     if request.method=="GET" and request.url.path=="/" and "etag" in response.headers: response.headers["Cache-Control"]="no-cache"
     if 200<=response.status_code<300:
         # A page that nobody has touched for a minute says so when it only reads (LIVE-01). A write always counts.

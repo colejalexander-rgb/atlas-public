@@ -105,7 +105,7 @@ def timed(b,url,app):
     return took
 
 def kept_page(url):
-    """SPEED-5. The browser keeps the page and asks whether it changed. Nothing of the owner's stays behind when it is left."""
+    """OPEN-1. The browser keeps the page and asks whether it changed. Nothing of the owner's stays behind when it is left."""
     for whole in (True,False):
         with browser(whole=whole) as b:
             page = b.new_page(bypass_csp=True); answers = []; errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
@@ -115,17 +115,17 @@ def kept_page(url):
             def opened():
                 sign_in(page,url); page.wait_for_function("()=>daily.money!==null",timeout=60000); section(page,"Apps"); open_app(page,"Finance")
                 comes(private,True,60)
-            opened(); answers.clear(); page.reload(); expect(len(answers)==1 and answers[0].startswith('"'),f"SPEED-5 a reload does not ask about the kept page: {answers}")
-            expect(not private() and page.is_visible("#signin"),"SPEED-5 the records are there after a reload")
+            opened(); answers.clear(); page.reload(); expect(len(answers)==1 and answers[0].startswith('"'),f"OPEN-1 a reload does not ask about the kept page: {answers}")
+            expect(not private() and page.is_visible("#signin"),"OPEN-1 the records are there after a reload")
             opened(); page.goto(url+"/manifest.webmanifest"); answers.clear(); page.go_back(wait_until="commit")
             # Back shows the kept page without asking Atlas, which may have a newer one. So the page loads itself again.
             try: page.wait_for_function("()=>document.readyState==='complete'&&performance.getEntriesByType('navigation')[0].type==='reload'",timeout=30000)
-            except TimeoutError: expect(False,f"SPEED-5 Back shows the kept page and does not ask, with the page kept whole: {whole}")
+            except TimeoutError: expect(False,f"OPEN-1 Back shows the kept page and does not ask, with the page kept whole: {whole}")
             page.wait_for_selector("#signin")
-            expect(not private(),f"SPEED-5 Back shows the records, with the page kept whole: {whole}")
+            expect(not private(),f"OPEN-1 Back shows the records, with the page kept whole: {whole}")
             if whole:      # what is frozen to come back to holds nothing
                 opened(); page.evaluate("()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
-                expect(not private() and page.evaluate("credential===''"),"SPEED-5 a page that is left whole keeps the records")
+                expect(not private() and page.evaluate("credential===''"),"OPEN-1 a page that is left whole keeps the records")
             expect(not errors,str(errors))
 
 with tempfile.TemporaryDirectory() as d, server(d) as url:
