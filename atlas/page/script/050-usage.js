@@ -140,7 +140,7 @@ const dnsWhy=r=>!r.fresh?'No reading in over 3 hours. Check the server\'s hourly
 function dnsCard(r){
  const box=el('div',''),head=el('h3',r.name+(r.simulated?' · sample data':'')),why=dnsWhy(r);box.className='panel'
  box.append(head,el('p',!r.fresh?'unknown (stale)':r.api==='ok'?'counts are current':'counts could not be read'))
- if(!r.days){box.append(el('p','Totals are shown only to the owner'),el('small','Last heard from '+new Date(r.heard_at).toLocaleString()));return box}
+ if(!r.days){box.append(el('p','Totals are shown only to the owner'),el('p','Last heard from '+new Date(r.heard_at).toLocaleString()));return box}
  if(why)box.append(el('p',why))
  const tiles=el('div','');tiles.className='tiles'
  for(const [title,value] of [['Lookups, 24 hours',count(r.queries_total)],['Blocked, 24 hours',count(r.queries_blocked)],['Share blocked',r.blocked_pct==null?'unknown':r.blocked_pct+'%'],['Lookups this month',count(r.queries_month)]]){
@@ -148,7 +148,7 @@ function dnsCard(r){
  }
  box.append(tiles,el('small','The month counts this profile alone. The free plan covers 300,000 lookups a month for the whole account, then stops blocking.'))
  if(r.days.some(d=>d.queries_total!=null))box.append(...dnsGraph(r))
- box.append(el('small','Last heard from '+new Date(r.heard_at).toLocaleString()))
+ box.append(el('p','Last heard from '+new Date(r.heard_at).toLocaleString()))
  return box
 }
 // One slot a day, oldest left. A day without counts is a dashed gap, never a bar of zero.
