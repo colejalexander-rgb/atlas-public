@@ -1,7 +1,7 @@
 # Install
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-Programs for the owner's Windows computer: the plan, backup and restore, the updater and the reporters. Windows starts some of them by their path, so their names and places stay.
+Programs around an installed Atlas: copies and restore, the updater, the readers and the setup of agents. They were first made for Windows and keep their names. On the server most of them run by timers, which server_timers.py and drive_copy.py write.
 
-The steps are in [HOST.md](../docs/ai/HOST.md). The folder host-readiness holds a read-only inventory of a computer.
+The steps are in [HOST.md](../docs/ai/HOST.md) and [SERVER.md](../docs/ai/setup/SERVER.md). Start-AtlasPlan.ps1, desktop_reporter.py, host-readiness and the .cmd files are for Windows alone, which is only [the way back](../docs/ai/setup/WAY-BACK.md).

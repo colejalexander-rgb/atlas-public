@@ -1,12 +1,12 @@
 # Roadmap
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-What comes next, in the order that matters. The state of each feature stands at the top of its page in the [specs folder](../ai/specs). This page repeats none of it.
+What comes next, in the order that matters. `python tools/status.py` lists the state of each feature.
 
 ## Milestones
 
-The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven milestones lead there. The owner approved them on 30 December 2026. A milestone is done only when the owner can see the result. 4, 5 and 6 do not depend on each other. No dates are set, because days of real use set the pace.
+The [goals](GOALS.md) say what Atlas is for and when it is finished. The owner approved these seven milestones on 30 December 2026. One is done only when the owner can see the result. 4, 5 and 6 do not depend on each other. There are no dates.
 
 | Milestone | Done when |
 |---|---|
@@ -15,35 +15,46 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | 3. Tells you when something breaks | Status shows the computer, the backup, the bank sync and job fetching, with history. Stopping one on purpose brings a phone alert within 15 minutes. A check from outside covers the computer going off, and stays quiet about a normal night |
 | 4. Older apps retired | Every older app is marked moved, replaced or dropped. Job Search goes through the whole change first, with a rehearsed way back. Burble's load boards and job scores are in Atlas, or the owner does not need them. Nothing in use runs from a disk that has not passed its health check |
 | 5. Agents do real work | One job by a real AI ends in a change the owner would accept. Then a week of daily jobs stays inside the share that was set, and the stop button is tested. Then the share grows until little of the week goes unused |
-| 6. Home and network | One lamp works from Atlas, and from its wall switch when the computer is off. Ad blocking runs on one device, then the rest, and the internet never depends on the desktop |
+| 6. Home and network | One lamp works from Atlas, and from its wall switch when the computer is off. Ad blocking runs on one device, then the rest, and the internet never depends on Atlas |
 | 7. Income experiment | The first income experiment, retail arbitrage on paper, ends in keep going or stop. Others come after it, on paper first. The budget stays at zero until the owner changes it |
 
 ## What is next
 
-**A week of normal use.** It decides milestone 2: Job Search and Finance with the owner's own records. Milestone 1 still needs one night with the computer off, and sleep and wake. New versions reach the desktop by themselves while nobody uses Atlas ([UPDATE-01](../ai/specs/UPDATE-01.md)). One that changes stored data, settings or a program there waits for the owner's press.
+**A week of normal use** on the server decides milestone 2: Job Search and Finance with the owner's own records. The older apps are already switched off.
 
 Then, each with the owner's yes:
 
-1. Drafts for applications ([JOB-24](../ai/specs/JOB-24.md)). The loop they need runs the real Claude since 31 December 2026 ([TEAM-03](../ai/specs/TEAM-03.md)). Its first small job passed its test and its check.
-2. The switches that are still off. The top of each one's [spec](../ai/specs) says what it waits for.
-3. Retiring the older apps one at a time, after step 7 of [HOME.md](HOME.md).
+1. A tried way to run the real Claude on the server.
+2. Drafts for applications ([JOB-24](../ai/specs/JOB-24.md)), which need it.
+3. The other switches that are still off.
 
 When two are equally ready, take the one that removes a recurring chore, protects income or prevents data loss.
 
-The open checks at home are steps 6, 7 and 9 of [HOME.md](HOME.md).
+## Open checks for the owner
+
+Built, and not yet seen working for real.
+
+| Area | To do |
+|---|---|
+| Server | Sign in at Google for the hourly copies. See automatic updates install one by themselves. See a real stop send an email. Rehearse bringing back one app. See a late backup on Status. Install the network program. The steps left in [HOME.md](HOME.md) |
+| iPhone | Look at an open app, the redesigned screens, the screen fixes and the pull requests with real data. Try the keyboard, date pickers, notch and Home Screen |
+| Job Search | A week on your own records: limits, picks, applying, interviews and what gets answers. Say yes to the rating settings. Look at each job source, the first LinkedIn and Indeed run, Rippling, iCIMS and one added link. Fetch the public employer list |
+| Finance | Use the changes, loans, balances and subscriptions. Check the speed of a save and a real break at a bank. Say whether an old account is closed. A bank that stays stuck on old rows is not noticed yet |
+| Other apps | Open a real load board, try Food with your kitchen, look up 20 real resale items and use the income experiments and What's new |
+| Agents and Development | More real jobs, and one sent back. Record a first real feature. Compare AI use with the providers' records |
+| Assistants | Try the shared memory in the phone apps |
 
 ## Later
 
-- **Development platform** ([DEV-01](../ai/specs/DEV-01.md)). Atlas's own checks for private projects need a limited GitHub key and the owner's yes. After them come agents on real projects, then releases with a way back.
-- **Home and media.** Lights, TV, voice, Jellyfin and radio work on made-up data only and wait for the devices. [HOME.md](HOME.md#devices-one-line-each) has a line for each.
-- **Home network.** Pi-hole waits for a computer that is always on ([docs/ai/setup/PIHOLE.md](../ai/setup/PIHOLE.md)).
-- **Page gaps** found on 29 December 2026: a section has no address to return to, histories without a trend line, dates in several styles, no undo for a cancelled task or a revoked sign-in, and no compact view or saved filters. The redesign of the screens decides which stay.
+- **Development platform** ([DEV-01](../ai/specs/DEV-01.md)): Atlas's own checks for private projects, agents on real projects, then releases with a way back.
+- **Home and media.** Lights, TV, voice, Jellyfin, radio and Pi-hole wait for devices ([HOME.md](HOME.md)).
+- **Page gaps:** section addresses, trend lines, one date style, undo for a cancelled task or revoked sign-in, compact view and saved filters.
 
 ## Still to build
 
 - **Advisors** ([ADVISE-01](../ai/specs/ADVISE-01.md)). No worker asks Fable yet, and the loop does not yet cause a question from a project's files.
 - **Product Owner** ([OWNER-01](../ai/specs/OWNER-01.md)). After the first real run, read its notes with the owner. Then a second area, Finance, with its own spec.
-- **Job Search settings** ([JOB-26](../ai/specs/JOB-26.md)). The weights and the rules that are patterns have no page.
+- **Job Search settings.** The weights and the rules that are patterns have no page.
 
 ## Waiting on a decision
 
@@ -61,5 +72,5 @@ Nothing here changes until Cole says. Each keeps its current behaviour.
 ## Never shown yet
 
 - A review by a different AI than the one that wrote the code. So far a second Claude session reads each large change.
-- The browser checks on Windows or a real phone. GitHub runs them on Linux, one of them in the engine of Safari.
+- The browser checks on a real phone.
 - The owner's acceptance of a feature, recorded in Atlas.

@@ -1,10 +1,10 @@
-# Show your real apps in Atlas
+# Show another app on Services
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
 `linux/service_reporter.py` asks each app's web address once a minute whether it answers and tells Atlas's Services list. Atlas itself never calls an app.
 
-**Linux only for now,** and never tried against a real app. Its schedule needs systemd, after step 13 of [SETUP.md](SETUP.md). On the Windows desktop nothing schedules it.
+Use it for a web app that runs beside Atlas on the server. Every older app is switched off, and Atlas lists its own jobs without it, so today nothing needs it. It was never tried against a real app. It comes after step 13 of [SETUP.md](SETUP.md). What the states and notices mean is in [monitoring.md](monitoring.md#services).
 
 | State | What it means |
 |---|---|
@@ -18,12 +18,10 @@ Anything but a good answer is asked for again ten seconds later. An answer shows
 ## Set it up
 
 1. In Atlas open **Services** and use **Add or change a service** for each app. Note its ID.
-2. From the `atlas` folder, make the reporter its own sign-in, which can only report:
+2. In /srv/atlas, make the reporter its own sign-in, which can only report:
 
-        set -a; . ./.env; set +a
         sudo install -d -m 700 /etc/atlas-services
-        curl -sSf -H @<(printf 'Authorization: Bearer %s' "$ATLAS_OWNER_TOKEN") -H 'Content-Type: application/json' -d '{"name":"host-services-1","request_id":"issue-host-services-1","scopes":["report"]}' http://127.0.0.1:8876/v1/identities | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' | sudo sh -c 'umask 077; cat > /etc/atlas-services/token'
-        unset ATLAS_OWNER_TOKEN
+        curl -sSf -H @<(sudo sed -n 's/^ATLAS_OWNER_TOKEN=/Authorization: Bearer /p' atlas/.env) -H 'Content-Type: application/json' -d '{"name":"host-services-1","request_id":"issue-host-services-1","scopes":["report"]}' http://127.0.0.1:8876/v1/identities | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' | sudo sh -c 'umask 077; cat > /etc/atlas-services/token'
 
 3. List the addresses, with the IDs from step 1. An address with a sign-in in it is refused:
 
@@ -39,8 +37,7 @@ Anything but a good answer is asked for again ten seconds later. An answer shows
         for f in reporter dns_reporter service_reporter; do sudo install -D -m 644 linux/$f.py /usr/local/lib/atlas/$f.py; done
         sudo python3 /usr/local/lib/atlas/service_reporter.py --print
 
-5. Allow real readings, unless you did so in step 13 of SETUP.md: add `ATLAS_LIVE_STATUS=on` to `.env` and run `sudo docker compose up -d --wait`. Without it Atlas refuses them.
-6. Schedule it:
+5. Schedule it:
 
         sudo python3 /usr/local/lib/atlas/service_reporter.py --live --units /etc/systemd/system
         sudo systemctl daemon-reload
@@ -89,5 +86,3 @@ An open is one page loaded in a browser, also a refresh. An app that changes scr
 A change to `services.json` counts from the next minute.
 
 **To stop it:** `sudo systemctl disable --now atlas-services.timer`. After five minutes Atlas shows the services as unknown and says once that they went silent. Retire a service in Atlas to end that.
-
-Before you rely on a service, ask what becomes unavailable when the desktop sleeps and how to restore it on another machine. [HOME](../../human/HOME.md) has the order of work.

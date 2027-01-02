@@ -1,8 +1,8 @@
 # Start a new project
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-One command makes a small project that already runs and passes its own checks ([DEV-03](../specs/DEV-03.md)). It needs Python 3.12 and Git, and sends nothing anywhere.
+One command makes a small project that already runs and passes its own checks. It needs Python 3.12 and Git, and sends nothing anywhere.
 
     python tools/template/new.py ../trip-log --name "Trip log" --outcome "See what each trip cost" --private
 
@@ -29,13 +29,13 @@ The project is only on the computer until step 2. Steps 1, 4 and 5 are the owner
 3. Open Actions at GitHub. The run named Checks must be green.
 4. Under Settings, Rules, Rulesets make a branch rule for the default branch and set it to Active. Restrict deletions, block force pushes, require a pull request with 0 approvals, and require the status check named `verify`.
 5. In the settings allow pull requests from collaborators only, and see that secret scanning and push protection are on.
-6. To see its pull requests in Atlas, add the project as in [HOST.md section 8](../HOST.md#8-show-your-real-pull-requests), last line of step 2.
+6. To see its pull requests in Atlas, add the project as in [HOST.md section 8](../HOST.md#8-show-your-real-pull-requests).
 
 ## Private project
 
 1. At [github.com/new](https://github.com/new) make an empty repository. Choose Private and add no files. This is the owner's step.
 2. Send the project with the two lines above.
-3. Atlas cannot show or check private projects yet. That is phase P3 of [DEV-01](../specs/DEV-01.md).
+3. Atlas cannot show or check private projects yet.
 
 **From private to public.** Old versions become readable too. Make a fresh project with `--public`, copy the files over that should be seen, and run its check. Leave the old repository private.
 

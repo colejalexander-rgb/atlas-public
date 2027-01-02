@@ -1,8 +1,8 @@
 # What Atlas is for
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-Atlas is one private web page for its owner's apps, home services and software work. The owner agreed these goals on 30 December 2026. This is the only list of them. What comes next is in the [roadmap](ROADMAP-STATUS.md#what-is-next).
+Atlas is one private web page for its owner's apps, home services and software work. The owner agreed these goals on 30 December 2026. This is the only list of them, updated for the move to a server on 1 January 2027. What comes next is in the [roadmap](ROADMAP-STATUS.md#what-is-next).
 
 ## Five goals
 
@@ -14,9 +14,9 @@ Atlas is one private web page for its owner's apps, home services and software w
 
 ## What holds for everything built
 
-- Atlas runs on the owner's Windows desktop, and a restore must bring it back on another Windows or Linux computer. No separate server is planned.
-- The desktop is sometimes off. Nothing essential at home depends on Atlas or on AI.
-- An older app and its data stay until its replacement is proven.
+- Atlas runs on the owner's Linux server at home, and a restore must bring it back on another Linux or Windows computer.
+- Nothing essential at home depends on Atlas or on AI.
+- The older apps are switched off. Their data stays until the owner agrees to delete it.
 - Desktop and phone come first, a private address only, and every sign-in can be cancelled.
 - Every agent can move to another AI provider.
 - Spending and real AI providers stay off without the owner's yes.
@@ -38,9 +38,9 @@ Everything after that is a new project that runs on Atlas, not more building of 
 ## Left out on purpose until then
 
 - Chat with ChatGPT inside Atlas. It is built and switched off.
-- Agent features beyond the agreed team. The owner moved that team ahead of version 1.0 on 30 December 2026: one development line, a product owner for each app or area, and two advisors that are seldom asked. [TEAM-01](../ai/specs/TEAM-01.md) is its first part.
-- Atlas's own checks for private projects, and releases. A template for new projects is built already ([DEV-03](../ai/specs/DEV-03.md)).
+- Agent features beyond the team the owner agreed on 30 December 2026: one development line, a product owner for each area and two seldom-asked advisors.
+- Atlas's own checks for private projects, and releases. A template for new projects is built already.
 - Reports on growth.
 - Reading gig offers from a phone, films on the TV, voice, a smart plug and a radio scanner.
 
-**GigCheck is set aside for now.** Its code stays and nothing is deleted. Apps that were archived or dropped stay that way.
+**GigCheck is set aside for now.** Nothing is deleted. Archived and dropped apps stay that way.

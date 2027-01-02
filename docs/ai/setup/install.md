@@ -1,22 +1,16 @@
 # Plan and rehearse the installation
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-The plan reads the Windows desktop and says what is ready. The rehearsal installs made-up data. The trial reader compares recordings of a game. None of the three changes a real computer. The other nine programs look after an installed Atlas:
+**Only for the way back or a second computer.** Atlas runs on [the home server](../HOST.md), and the desktop is [the way back](WAY-BACK.md).
 
-| Program | What it does | Steps |
-|---|---|---|
-| desktop_backup.py | Copies the database to another disk, tests a restore and puts a copy back | [HOST.md section 6](../HOST.md#6-installed-on-the-desktop) |
-| offsite_backup.py | Sends each finished copy to Google Drive, encrypted, and brings one back with the password alone | [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive) |
-| rebuild_check.py | Compares a second Atlas, rebuilt from a copy, with the running one | [HOST.md section 7](../HOST.md#try-the-rebuild-beside-the-running-atlas) |
-| restore_app.py | Puts one app's records back from a copy and keeps the rest | [Bring back one app](../../human/3-At-Home.md#bring-back-one-app) |
-| desktop_reporter.py | Sends the desktop's state and backup age to Status | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
-| desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
-| nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
-| updater.py | Installs a newer main after a backup and a trial, and goes back if it does not work. The only one that installs anything | [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) |
-| connect_agents.py, Connect-Agents.cmd | Connects the loop to the real Claude in one sitting, asks before anything is switched on, and takes it back | [HOST.md section 15](../HOST.md#15-let-agents-work-with-claude) |
-| connect_github.py, Connect-GitHub.cmd | Lets accepted work become a pull request, takes the owner's key hidden, and takes it back | [HOST.md section 16](../HOST.md#16-let-accepted-work-become-a-pull-request) |
-| allowance_reader.py | Sends what is left of the Claude and Codex allowance to the fuel gauge | [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself) |
+The plan reads a Windows computer and says what is ready. The rehearsal installs made-up data. The trial reader compares recordings of a game. None of the three changes a real computer. What must stay so:
+
+- The plan only reads, and is made to be shared: it holds no name, path, address or serial number. A private report is refused inside a Git checkout.
+- Unknown is never ready. A check that could not run says so.
+- The rehearsal works only in a new temporary folder, takes no path to real data and stops only what it started. No command that removes a volume may appear in install/.
+
+The other programs in install/ are in [HOST.md](../HOST.md). desktop_reporter.py runs only on Windows.
 
 ## Plan, on Windows
 
@@ -62,7 +56,7 @@ It needs atlas/requirements.txt, and restic for all but the first step. It works
 
     python install/game_trial.py C:\Private\trial
 
-It reads a private folder of [PresentMon](https://github.com/GameTechDev/PresentMon) recordings, for check D3 of [the plan](../specs/POOL-01.md). Its answer names no game or folder. Keep the recordings out of Git.
+It reads a private folder of [PresentMon](https://github.com/GameTechDev/PresentMon) recordings. Its answer names no game or folder. Keep the recordings out of Git.
 
 1. Record at least three rounds, named by condition and round: `A-1.csv`, `B-1.csv`, `C-1.csv`, then `A-2.csv`. Change the order in every round, and keep the scene, settings and length the same. Start when the game is in its final window, because a new window counts as mixed.
 2. **A** is without new Atlas services, **B** with the core idle, **C** with Gaming on and heavy jobs waiting. **D** and **E** are optional: the same work with one worker and with several.

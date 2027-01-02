@@ -1,12 +1,20 @@
 # Finance figures
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-figures.js works out what is owed, owned and spent from the records Atlas keeps. The arithmetic is the older finance app's own, so the answers are equal to the cent. A copy in Python would have to repeat how JavaScript rounds halves and orders equal rows. It works in Node and in a page. Run `node test_figures.js` for the checks.
+figures.js works out what is owed, owned and spent from the records Atlas keeps. The arithmetic is the older finance app's own, so the answers are equal to the cent. A copy in Python would have to repeat how JavaScript rounds halves and orders equal rows. It works in Node and in a page. Run `node test_figures.js` for the checks. Where the records come from and how they change is in [RECORDS.md](RECORDS.md).
 
-`figures(records, owner, { now })` takes the answer of `GET /v1/ledger/records`, the private settings and the time. It gives `accounts`, `loans`, `netWorth`, `spending` (the last days, as set in the records), `month` (this calendar month), `lastMonth`, `attention`, `travel` (whether the rule for work travel is on, and what it leaves out) and `transactions`, the rows with their kind and category. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. The attention list holds the missed payments, and names what it does not check yet.
+`figures(records, owner, { now })` takes the answer of `GET /v1/ledger/records`, the private settings and the time. It gives `accounts`, `loans`, `netWorth`, `spending` (the last days, as set in the records), `month` (this calendar month), `lastMonth`, `attention`, `travel` (whether the rule for work travel is on, and what it leaves out) and `transactions`, the rows with their kind and category. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. The attention list names what it does not check yet.
 
-Each figure has `value`, `unknown`, `doubts` and `complete`. **Never show a value without its doubts.** If something it needs is missing, `value` is null and `unknown` says what. `complete` is true only when there is no doubt. The day comes from the time zone it runs in, so run it where the owner is.
+Each figure has `value`, `unknown`, `doubts` and `complete`. **Never show a value without its doubts.** If something it needs is missing, `value` is null and `unknown` says what. `complete` is true only when there is no doubt. A missing setting is said, never filled in. The day comes from the time zone it runs in, so run it where the owner is.
+
+## Rules for every finance calculation
+
+They hold for figures.js, plan.js, pace.js, loans.js, subscriptions.js and endday.js.
+
+- No fact about the owner is built into the code. Names of employers, banks, lenders, merchants and cards come from the private settings, which Atlas keeps and shows to nobody but the owner. Never commit them.
+- Text is matched as plain text, never as a pattern somebody wrote. Long or hostile text and 20,000 rows must not hang it.
+- Whole cents. The same file loads in Node and in a page, reaches no network, file or clock, and changes nothing it is given.
 
 ## Private settings
 
@@ -24,7 +32,7 @@ The part `plan` is for [PLAN.md](PLAN.md). A setting left out makes the figures 
 |---|---|
 | profile.employerMatch | Text in the pay deposits. Empty means none |
 | profile.reimbursementBelow | A deposit from the employer below this many dollars is a repayment, not pay |
-| profile.autoWorkTravel | Whether every hotel and airline counts as work travel. The owner can change it on the page (FIN-14). That stands in the records, which win over this file |
+| profile.autoWorkTravel | Whether every hotel and airline counts as work travel. The page can change it, and that wins over this file |
 | words.payments | Text that alone means a card payment |
 | words.paymentCodes | The same, and such a row can also be half of a card payment the owner confirmed as a pair. Other rows need a word such as payment or autopay for that |
 | words.banks | Names that mean a debt payment when payment, autopay or epay follows within 24 characters |

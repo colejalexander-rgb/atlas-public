@@ -1,8 +1,10 @@
 # App migration kit
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-Moves one app at a time from its old place into Atlas, or later to another computer, and proves nothing was lost. The old and new place are usually two folders on the same desktop. The script reads data and never changes it. It has only been run on a made-up app. Run the commands in tools/migration.
+**Only for the way back or a second computer.** Atlas runs on [the home server](../HOST.md), and the desktop is [the way back](WAY-BACK.md).
+
+Moves one app at a time from its old place to another and proves nothing was lost. Every older app is switched off. This is for taking over records that one of them still holds. The script reads data and never changes it. It has only been run on a made-up app. Run the commands in tools/migration.
 
 ## Before the move
 
@@ -28,4 +30,4 @@ If anything differs, follow the record's rollback steps. Entries made in the new
 
 A snapshot holds counts and checksums only. It does not check that the app itself works, and it cannot read databases other than SQLite.
 
-**What would count as a successful move?** Pick one familiar task and record its result before the move. Rehearse the same task on the restored copy, including a retry. Compare record totals and the user-visible result. Leave the original available for rollback. Follow [HOME](../../human/HOME.md) for the order and approvals.
+**What would count as a successful move?** Pick one familiar task and record its result before the move. Rehearse the same task on the restored copy, including a retry. Compare record totals and the user-visible result. Leave the original available for rollback. Each move needs the owner's yes ([HOST.md section 5](../HOST.md#5-stop-and-rollback)).

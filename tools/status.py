@@ -14,8 +14,8 @@ from dates import day, shown
 
 ROOT = Path(__file__).resolve().parent.parent
 STATES = {
-    "installed":"on the owner's desktop",
-    "off":"on the desktop, or ready for it, and waits for the owner to switch it on",
+    "installed":"running on the owner's server",
+    "off":"on the server, or ready for it, and waits for the owner to switch it on",
     "practice":"works on made-up data, with nothing real behind it yet",
     "development":"about how Atlas is built and tested, not something to use",
     "aside":"works and is set aside for now",
@@ -28,8 +28,8 @@ AREAS = {"Job Search":"JOB","Finance":"FIN SUBS","Other apps":"BURBLE GIG INCOME
 SHARED = {
     "JOB-01":("Weekly response rates","SPEC.md#job-01-v1","practice","an independent audit"),
     "SYNC-03":("Personal memory shared by ChatGPT and Claude","SHARED-MEMORY.md","installed","a try in the phone apps"),
-    "DESKTOP-01":("Atlas hosted on the Windows desktop","SPEC.md#desktop-01-v2","installed","steps 6, 7 and 9 of HOME.md"),
-    "CONTINUITY-01":("Atlas takes over the owner's older software","SPEC.md#continuity-01-v1","planned","the older apps to be retired one at a time"),
+    "DESKTOP-01":("Atlas on the Windows desktop, now only the way back","SPEC.md#desktop-01-v2","aside",""),
+    "CONTINUITY-01":("Atlas takes over the owner's older software","SPEC.md#continuity-01-v1","planned","the owner's yes before any older data is deleted"),
     "LOC-01":("Lines of code over time","SPEC.md#loc-01-v6","installed",""),
     "AG5a":("Reports on AI use","SPEC.md#ag5a-local-reports-v1","installed","a comparison with the providers' own records"),
     "P0":("The rules for accepting a change","SPEC.md#p0-v1--28-december-2026","development",""),

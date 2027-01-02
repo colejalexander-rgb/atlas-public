@@ -1,25 +1,21 @@
 # Universal UI/UX Design Standards
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
 ## Review a real decision first
 
-Added by ChatGPT on 29 December 2026 as a check to run on each screen. Cole's own directive follows it.
-
-Start the walkthrough on a phone. Can someone spot the next follow-up, see why a shift falls short, or tell whether a stopped task needs a retry? Put the action, data age and consequence together. Show unknown amounts as unknown. Keep the assumptions, arithmetic and source available on demand. On desktop, make side-by-side comparison easy.
-
-Repeat the same example with stale data and a failed refresh. Check that a person can recover without losing their place or accidentally repeating the action. Include the result and any difference from the original request in the review.
+Added by ChatGPT on 29 December 2026 as a check for each screen. Start on a phone: can someone spot the next follow-up, see why a shift falls short, or tell whether a stopped task needs a retry? Put action, data age and consequence together, keep assumptions and source on demand, then repeat with stale data and a failed refresh. Recovery must keep their place and not repeat the action.
 
 ## Orbit, Atlas's own look
 
-Cole chose this look on 30 December 2026 ([ORBIT-01](specs/ORBIT-01.md)). It overrides the directive below where the two differ, and only there.
+Cole chose this look on 30 December 2026 (ORBIT-01). It overrides the directive below where the two differ, and only there.
 
-- Colors: near-black charcoal, one lavender for what is selected or in focus, mint, amber and red only for a state. Each has a light counterpart. The values stand once, at the top of `atlas/page/style/010-base.css`, and the pages that open on their own use the same ones.
-- Type: Segoe UI or the system's own, tabular figures, small Consolas for technical details. Corners are 9px on controls and 15px on panels.
-- The sections stand at the left with a symbol and a name. On a phone they are along the bottom.
-- An open app has the window ([FRAME-01](specs/FRAME-01.md)). Atlas keeps one bar of 52 pixels above it, with the app's own tabs in it where there is room. What else Atlas has opens over the app at a press and does not move it. No app draws its own title or a second bar.
-- An app has its settings under its last tab, named Settings, with the link to Atlas's Settings first. A setting has one place.
-- Today alone may have a large heading, a serif accent and one moving drawing. The drawing is decoration: it can be paused, and it rests when the system asks for less motion.
+- Colors: near-black charcoal, lavender for selection and focus, mint, amber and red only for a state, each with a light counterpart, set once in `atlas/page/style/010-base.css`.
+- Type: the system's own, tabular figures, small Consolas for technical details. Corners are 9px on controls and 15px on panels.
+- Sections stand at the left, on a phone along the bottom.
+- An open app has the window: one bar of 52 pixels, content at most 72 pixels down from 320 to 1920 wide, and no title or bar of its own. Stop all work stays in the bar. What else opens lies over the app, one at a time, and closing it returns the focus. Controls in the bar are at least 44 by 44 pixels, and nothing scrolls sideways.
+- An app's settings are its last tab, named Settings, linked with Atlas's Settings both ways. A setting has one place.
+- Today alone may have a large heading, a serif accent and one moving drawing. It is decoration that can be paused, rests for reduced motion and never suggests activity.
 
 ## Cole's directive
 

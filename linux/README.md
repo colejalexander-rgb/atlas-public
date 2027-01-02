@@ -1,5 +1,5 @@
 # Linux
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-Programs for a Linux computer: reporters, an encrypted backup and a check of its setup. Some of the Windows programs use files from here. The steps are in [SETUP.md](../docs/ai/setup/SETUP.md).
+Programs for the home server: what it reports to Atlas, an encrypted backup that is set aside, and a check of a new computer. Programs in install use files from here. The steps are in [SETUP.md](../docs/ai/setup/SETUP.md).

@@ -1,12 +1,12 @@
 # Reading the government's surplus auctions
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
 *State: off. Waits for the owner's free key, then a first real answer.*
 
 ## INCOME-05 v1
 
-30 December 2026. Follows [INCOME-04](INCOME-04.md). The owner read that evening a plan that asked whether Atlas may read the government's public surplus auction list, and said to build it. Owner acceptance of the result is pending.
+30 December 2026. Follows INCOME-04. The owner read that evening a plan that asked whether Atlas may read the government's public surplus auction list, and said to build it. Owner acceptance of the result is pending.
 
 **Outcome.** Atlas collects open government surplus auctions in the states the owner names and makes a shortlist by plain rules, so that the owner looks up resale prices for a few items and not for hundreds.
 

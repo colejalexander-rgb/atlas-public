@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 ## What it is for
 
@@ -22,8 +22,6 @@ In your words: "a platform and eventually persistent agent for running various t
 - **Strategy lab:** tests thousands of rules for buying weather contracts on past prices, then follows the survivors on paper. One switch, on its own page.
 
 **Not built:** the agent. It may later suggest ideas, sort data and report.
-
-Each feature's page in the [specs folder](../../ai/specs) says at its top what it waits for.
 
 ## What is next, in order
 

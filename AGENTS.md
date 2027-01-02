@@ -27,9 +27,9 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 
 ## Documents
 
-- Every document lies in docs: docs/human holds what Cole reads, in plain words, and docs/ai the rest. Outside docs a folder has at most a short README.md that says what it holds ([DOCS-02](docs/ai/specs/DOCS-02.md)).
+- Documents lie in docs: docs/human for Cole, plain words, docs/ai for the rest. Outside docs a folder has at most a short README.md that says what it holds ([where](docs/ai/DEVELOPMENT.md#where-documents-live)).
 - Push files made for the work to GitHub, never only into chat, within [these limits](#never-in-this-repository) (Cole, 1 January 2027).
-- One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec. Nothing else repeats it.
+- One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec. Nothing else repeats it. Delete [a live spec](docs/ai/DEVELOPMENT.md#steps-of-a-large-change).
 - A pull request also corrects every page it makes wrong, the owner's guides in docs/human included.
 - Cole cannot see Git's dates, so after changing a Markdown file run `python tools/dates.py --write`. A note carries the date in its name.
 - After a change to a Compose file run `python tools/docs.py --write`. Shorten before you raise a word limit.
@@ -41,7 +41,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 ## Pull requests
 
 - Start from a [ticket](.github/ISSUE_TEMPLATE/ticket.yml) opened by Cole's account: one per pull request, at most three open, no shared files.
-- A visible change adds a note in `atlas/whats-new/` ([NEWS-01](docs/ai/specs/NEWS-01.md)).
+- A visible change adds a note in `atlas/whats-new/` ([how](docs/ai/ARCHITECTURE.md#a-note-for-each-visible-change)).
 - One change each, from current main, with the template. Stack one on another only when it truly depends on it, and name that one.
 - Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
 - Merge with **Create a merge commit**. Never squash or rebase, because the spec checker looks up commits. Never push to main.

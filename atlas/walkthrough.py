@@ -12,7 +12,7 @@ from core import Request, fail, mutate, stamp
 from features import add, current, events, judge, outdated, record
 
 router = APIRouter(prefix="/v1/features")
-ID,A,B,SPEC,BUSY = "recipe-filters","a1"*20,"b2"*20,"docs/ai/specs/ORBIT-01.md",900      # a job's time in seconds
+ID,A,B,SPEC,BUSY = "recipe-filters","a1"*20,"b2"*20,"docs/ai/specs/JOB-02.md",900      # a job's time in seconds
 PLANNER,BUILDER,WRITER,PHOTOS,REVIEWER = ("sample "+w for w in ("planner","builder","writer","photographer","reviewer"))
 JOBS = (("recipe-plan","Plan the filters",()),("recipe-names","Name the filters",("recipe-plan",)),
         ("recipe-list","Filter the list",("recipe-names","recipe-plan")),("recipe-photos","Photos for each filter",("recipe-plan",)))
