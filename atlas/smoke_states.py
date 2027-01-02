@@ -112,7 +112,7 @@ def records(page,b,url,api):
     page.get_by_text("View denied requests (owner)").click(); page.get_by_text("Denied requests, newest first").wait_for(); expect("By sample-denied · refused with status 403" in text(page),"records: a denied request does not say who and why")
     api.post("memory",revision=1,project="LONG",note="first line\n"+"x"*300); page.evaluate("refresh()"); page.get_by_text("Recent events, newest first").wait_for(state="detached"); page.get_by_text("Denied requests, newest first").wait_for(state="detached")
     section(page,"Development")
-    page.locator(".item",has_text="LONG").locator("summary").click(); page.get_by_text("first line").wait_for()
+    page.locator("details.fold>summary",has_text="LONG").click(); page.locator(".item",has_text="LONG").locator("summary").click(); page.get_by_text("first line").wait_for()
     page.evaluate("refresh()"); page.get_by_text("first line").wait_for()      # it stays open
     for width,theme in looks(page,SIZES): expect(not sideways(page),f"records {width} {theme} scrolls sideways"); picture(page,f"records-{width}-{theme}")
 
@@ -122,7 +122,7 @@ def denied(url,api,b):
     for width,theme in ((390,"dark"),(1440,"dark")):
         page = b.new_page(viewport=dict(width=width,height=844))
         if width==1440: token = api.post("identities",name="sample-desk",scopes=["read","task"])["token"]
-        sign_in(page,url,token); section(page,"Development"); page.locator(".item",has_text="SAMPLE").locator("summary").click(); page.get_by_text("synthetic private note",exact=False).wait_for(); picture(page,f"denied-before-{width}")
+        sign_in(page,url,token); section(page,"Development"); page.locator("details.fold>summary",has_text="SAMPLE").click(); page.locator(".item",has_text="SAMPLE").locator("summary").click(); page.get_by_text("synthetic private note",exact=False).wait_for(); picture(page,f"denied-before-{width}")
         api.post(f"identities/{'sample-phone' if width==390 else 'sample-desk'}/revoke"); page.evaluate("checkStatus()"); page.wait_for_timeout(400); picture(page,f"denied-after-{width}")
         expect("synthetic private note" not in page.content(),f"UI-3 denied: private notes stay on the page at {width}"); expect(page.locator("#token").is_visible(),f"UI-2 denied: no way to sign in again at {width}")
         expect("no longer accepted" in text(page,"#ws-message"),f"UI-2 denied: the page says: {text(page,'#ws-message')} {text(page,'#status')}"); page.close()

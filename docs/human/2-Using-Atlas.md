@@ -85,12 +85,16 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 ## Development
 
+Four tiles at the top answer whether anything needs you: Atlas's version, changes waiting for your decision, blocked features and lines of code. A list that could not be read says **unknown**. Press a tile to go to its part. **Lines of code** opens the graph: drag, pinch or turn the wheel to zoom, and drag to move along it.
+
+Below, each item is one line. Press it for the rest. **About** explains a part, and what waits on nobody is folded.
+
 - **Atlas's own version** says what runs and what is newer. See [Updates](3-At-Home.md#updates).
 - **Accepted work** shows what became of results you accepted. Once set up, accepting one opens a pull request that anyone can read. Nothing is merged.
 - **Open changes** lists what waits on GitHub. You cannot merge here. When its reader has stopped, it says so.
 - **Features** shows what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
+- **Tickets** lists the open tickets by area.
 - **Project index** shows next steps and shared notes.
-- **Lines of code**, at the top, opens the project's size. Drag, pinch or turn the wheel on the graph to zoom, and drag to move along it.
 
 ![A feature on a wide screen, as a drawing. The agreed plan leads to four jobs, then to the checks, the independent review, the owner's decision and the deployment.](images/atlas-chain.png)
 
