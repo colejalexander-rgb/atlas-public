@@ -135,7 +135,7 @@ def follow_list(client,until,held,path,floor,keep):
     that arrives is kept, and an unfinished read goes on from there the next time. True when pages arrived and more are left."""
     job,got = held["job"],0
     def new(stop,deep): return dict(page=1,stop=stop,deep=deep,newest=None,etag=None,got=0)
-    resumed = bool(job) and job["deep"]
+    resumed = bool(job) and job["newest"] is not None
     if job:
         # An entry that left the list since then moved the others up: one page is read again, if that still gets further.
         if job["got"]>1: job["page"] = max(1,job["page"]-1)
