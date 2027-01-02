@@ -1,12 +1,12 @@
 // Shopping (SHOP-01): the owner's shops, one list that holds Food's, and what was paid where. Atlas does every sum and asks no shop.
 // A search link is opened by this browser when it is pressed, and by nothing else. Food's rows are ticked in Food.
-const buyBox=el('div',''),buy={shown:false,view:'List',data:null,lost:'',asked:0,views:null,open:new Set(),queue:Promise.resolve(),foodUndo:null}
+const buyBox=el('div',''),buy={shown:false,view:'List',data:null,lost:'',asked:0,views:null,open:new Set(),queue:Promise.resolve(),foodUndo:null,undoing:false}
 buyBox.id='shopping'
 const BUYVIEWS=['List','Prices','Shops','Settings']
 const buyShop=id=>buy.data.shops.find(s=>s.id===id),buyFood=name=>{const t=name.trim().toLowerCase();return buy.data.foods.find(f=>f.name.toLowerCase()===t)}
 const buyPaid=p=>usd(p.cents)+(p.size?' for '+p.size:'')+' at '+p.store+', '+dayText(p.day)
 const buyLines=price=>price?['Paid '+buyPaid(price.last),price.best&&(price.best.store!==price.last.store||price.best.cents!==price.last.cents)?'Cheapest '+buyPaid(price.best):'']:['No price yet']
-function buyLink(url,text){const a=el('a',text+' ('+new URL(url).host+')');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.className='out';return a}
+function buyLink(url,text){let host;try{host=new URL(url).host}catch{return el('p',text+': this link cannot be read.')}const a=el('a',text+' ('+host+')');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.className='out';return a}
 const buyActs=(...nodes)=>{const box=el('div','');box.className='acts';box.append(...nodes);return box}
 function buyFold(key,title,...nodes){const n=el('details','');n.open=buy.open.has(key);n.ontoggle=()=>n.open?buy.open.add(key):buy.open.delete(key);n.append(el('summary',title),...nodes);return n}
 async function loadBuy(){
@@ -15,7 +15,8 @@ async function loadBuy(){
  catch(e){if(old())return;buy.lost=e.message;drawBuy()}
  showTag()
 }
-function buyTook(view){buy.data=view;buy.lost='';drawBuy()}
+// Food's undo is offered only while its last change is still the one made here.
+function buyTook(view){buy.data=view;buy.lost='';if(buy.foodUndo&&view.food_undo?.seq!==buy.foodUndo.seq)buy.foodUndo=null;drawBuy()}
 function tellBuy(text,bad=false){const t=buy.views.told;t.textContent=text||'';t.className=bad?'told bad':'told'}
 async function sendBuy(path,body){
  const current=session,mine=++buy.asked,r=await resaleWithin(api('shops/'+path,{...body,today:today()}))
@@ -34,7 +35,18 @@ function pressBuy(send,say){
  const current=session
  return buy.queue=buy.queue.then(async()=>{
   if(current!==session)return
-  try{await send();if(current===session)tellBuy(say)}catch(e){if(current===session){tellBuy(e.message,true);if(e.lost||e.status===409)loadBuy()}}
+  try{await send();if(current===session)tellBuy(say)}catch(e){if(current===session){tellBuy(e.message,true);if(e.lost||[404,409].includes(e.status))loadBuy()}}
+ })
+}
+// One undo at a time. When its answer is lost, a new reading tells whether it arrived: another change then stands on the button.
+function undoBuy(){
+ const current=session,food=buy.foodUndo,u=food||buy.data.undo;if(!u||buy.undoing)return
+ buy.undoing=true
+ return buy.queue=buy.queue.then(async()=>{
+  if(current!==session)return
+  try{await(food?sendBuyFood:sendBuy)('undo',{seq:u.seq});if(current===session)tellBuy('Undone: '+u.said+'.')}
+  catch(e){if(current!==session)return;tellBuy(e.message,true);await loadBuy();if(current===session&&e.lost&&buy.data&&!buy.lost&&(food?buy.data.food_undo:buy.data.undo)?.seq!==u.seq)tellBuy('Undone: '+u.said+'.')}
+  finally{if(current===session)buy.undoing=false}
  })
 }
 function goBuy(name){buy.view=name;drawBuy();tellBuy('');return loadBuy()}
@@ -42,7 +54,7 @@ function drawBuy(){
  let v=buy.views
  if(!v){
   v=buy.views={tabs:el('div',''),note:el('p',''),again:foodButton('Read again','',loadBuy),line:el('div',''),told:el('p',''),body:el('div',''),names:el('datalist',''),stores:el('datalist',''),
-   undo:foodButton('Undo','',()=>{const food=buy.foodUndo,u=food||buy.data.undo;if(u)pressBuy(()=>(food?sendBuyFood:sendBuy)('undo',{seq:u.seq}),'Undone: '+u.said+'.')})}
+   undo:foodButton('Undo','',undoBuy)}
   v.tabs.className='tabs apptabs';v.tabs.role='group';v.tabs.ariaLabel='Shopping';v.tabs.append(...BUYVIEWS.map(name=>foodButton(name,'',()=>goBuy(name))))
   v.told.role='status';v.told.tabIndex=-1;v.line.className='buyline';v.names.id='buy-names';v.stores.id='buy-stores';v.line.append(v.told,v.undo);buyBox.replaceChildren(v.tabs,v.note,v.again,v.line,v.body,v.names,v.stores)
  }
@@ -70,24 +82,25 @@ function buyOptions(n,rows){const said=JSON.stringify(rows);if(n.said_!==said){c
 
 // ─── The list ───────────────────────────────────────────────────────────────
 function buyList(){
- const box=el('div',''),list=el('div',''),n={}
+ const box=el('div',''),list=el('div',''),n={};let id='',sent=''
  const add=gigForm('Put something on the list','Add',async()=>{
   const name=n.name.value.trim(),shop=n.shop.value;if(!name){n.name.focus();throw Error('What: type what to buy.')}
   const food=buyFood(name)
   if(food){await sendBuyFood('mark',{food:food.id,what:'wanted'});if(shop)await sendBuy('place',{id:food.id,food:true,shop})}
-  else await sendBuy('items',{id:'i-'+crypto.randomUUID(),name,shop,note:n.note.value.trim()})
+  else{const body={name,shop,note:n.note.value.trim()},now=JSON.stringify(body);if(now!==sent){id='i-'+crypto.randomUUID();sent=now}await sendBuy('items',{id,...body});sent=''}
   n.name.value=n.note.value='';tellBuy((food?food.name:name)+' is on your list.')
  })
  n.name=buyTyped(add.fields,'What','buy-names',80);n.shop=choice(add.fields,'Buy at',['','No shop yet']);n.note=buyTyped(add.fields,'Note (optional)','',120);add.end()
  box.append(add.box,list)
  const row=x=>{
   const r=item(x.name,x.price?usd((x.price.best||x.price.last).cents):'',...buyLines(x.price),x.note,x.food&&x.staple&&!x.have?'A staple you are out of':''),shop=x.shop&&buyShop(x.shop),more=[]
-  const got=()=>x.food?sendBuyFood('have',{food:x.id,have:true}):sendBuy('items/remove',{id:x.id})
+  const got=async()=>{if(!x.food)return sendBuy('items/remove',{id:x.id});await sendBuyFood('have',{food:x.id,have:true});if(x.item)await sendBuy('items/remove',{id:x.item})}
+  const off=async()=>{if(!x.food)return sendBuy('items/remove',{id:x.id});if(x.wanted)await sendBuyFood('mark',{food:x.id,what:'not wanted'});if(x.item)await sendBuy('items/remove',{id:x.item})}
   const move=el('select',''),l=el('label','Buy '+x.name+' at');move.className='field';move.append(...buyPick().map(([v,t])=>option(v,t)));move.value=x.shop;l.append(move)
   move.onchange=()=>pressBuy(()=>sendBuy('place',{id:x.id,food:!!x.food,shop:move.value}),x.name+' moved.')
-  const finds=buy.data.shops.filter(s=>s.search&&(!shop||s.id===shop.id)).map(s=>buyLink(s.search.replace('{q}',encodeURIComponent(x.name)),'Find at '+s.name))
+  const finds=buy.data.shops.filter(s=>s.search&&(!shop||s.id===shop.id)).map(s=>buyLink(s.search.replaceAll('{q}',encodeURIComponent(x.name)),'Find at '+s.name))
   more.push(...finds,l,buyActs(foodButton('Add a price','Add a price: '+x.name,()=>{buy.price={name:x.name,store:shop?.name||''};goBuy('Prices')}),
-   ...(x.food&&!x.wanted?[]:[foodButton('Take off','Take off: '+x.name,()=>pressBuy(()=>x.food?sendBuyFood('mark',{food:x.id,what:'not wanted'}):sendBuy('items/remove',{id:x.id}),x.food&&x.staple&&!x.have?x.name+' stays, because it is a staple and you do not have it.':x.name+' is off your list.'))])))
+   ...(x.food&&!x.wanted&&!x.item?[]:[foodButton('Take off','Take off: '+x.name,()=>pressBuy(off,x.food&&x.staple&&!x.have?x.name+' stays, because it is a staple and you do not have it.':x.name+' is off your list.'))])))
   const fold=buyFold('row '+x.id,'Find or change',...more);fold.ontoggle=()=>fold.open?buy.open.add('row '+x.id):buy.open.delete('row '+x.id);fold.querySelector?.('summary')?.setAttribute('aria-label','Find or change: '+x.name)
   r.append(buyActs(foodButton('Got it','Got it: '+x.name,()=>pressBuy(got,x.food?x.name+' is in the kitchen.':x.name+' is off your list.'))),fold)
   return r
@@ -107,7 +120,7 @@ function buyPrices(){
   const d=buy.data
   const things=d.things.map(t=>{const n=item(t.name,usd((t.best||t.last).cents),...buyLines(t));n.append(buyFold('thing '+t.name,'Every price of '+t.name,...t.rows.map(p=>{const r=item(dayText(p.day)+' · '+p.store,usd(p.cents),p.size);r.append(foodButton('Remove','Remove the price of '+t.name+' on '+p.day+' at '+p.store+', '+usd(p.cents),()=>pressBuy(()=>sendBuy('prices/remove',{id:p.id}),'Removed.')));return r})));return n})
   const foods=buyFold('food prices','Food’s prices ('+d.food_prices.length+')',...d.food_prices.map(f=>item(f.name,usd((f.best||f.last).cents),...buyLines(f))));foods.className='host'
-  list.replaceChildren(foodHost('What you paid ('+things.length+')',...(things.length?things:[el('p','Nothing yet. A price you type or paste stays here, with its shop and day.')])),...(d.food_prices.length?[foods]:[]))
+  list.replaceChildren(foodHost('What you paid ('+d.many+')',...(d.many>things.length?[el('p','The newest '+things.length+' are shown.')]:[]),...(things.length?things:[el('p','Nothing yet. A price you type or paste stays here, with its shop and day.')])),...(d.food_prices.length?[foods]:[]))
   if(buy.price){one.fill(buy.price);buy.price=null}
  }
  return {box,draw}
@@ -138,15 +151,15 @@ function pricePaste(){
  const l=el('label','Text of the receipt or confirmation'),how=el('p','The text is not kept. A grocery receipt is better added in Food, which knows its foods.');l.className='wide';text.className='field';text.rows=4;text.maxLength=20000;text.spellcheck=false;text.autocomplete='off';l.append(text);read.type='button';read.className='wide';told.role='status'
  f.fields.before(how);f.fields.append(l,read);n.store=buyTyped(f.fields,'Shop','buy-stores',40);n.day=resaleField(f.fields,'Day','',10);n.day.type='date';f.box.append(told,rows);f.end();f.box.append(f.close)
  f.cleared=()=>{asked++;held=[];rows.replaceChildren();told.textContent=''}
- const line=(x,at)=>{const box=el('div',''),fields=el('div',''),tick=el('label',''),keep=el('input',''),r={box,keep};box.className='bought';fields.className='fields';keep.type='checkbox';keep.checked=true;tick.className='tick wide';tick.append(keep,'Keep row '+at);fields.append(tick)
+ const line=(x,at)=>{const box=el('div',''),fields=el('div',''),tick=el('label',''),keep=el('input',''),r={box,keep};box.className='bought';fields.className='fields';keep.type='checkbox';keep.checked=x.keep;tick.className='tick wide';tick.append(keep,'Keep row '+at);fields.append(tick)
   r.name=buyTyped(fields,'What, row '+at,'buy-names',80);r.price=resaleField(fields,'Price of one, row '+at,'decimal',9);r.size=resaleField(fields,'Size, row '+at+' (optional)','',20);r.name.value=x.name;r.price.value=inDollars(x.cents);r.size.value=x.size;box.append(fields);return r}
  read.onclick=async()=>{
   if(!text.value.trim()){text.focus();told.textContent='There is no text yet.';return}
   const current=session,mine=++asked;told.textContent='Reading…'
-  let r;try{r=await api('shops/read',{text:text.value,today:today()},true)}catch(e){if(current===session&&mine===asked)told.textContent=e.message;return}
+  let r;try{r=await api('shops/read',{text:text.value,today:today()},true,15)}catch(e){if(current===session&&mine===asked)told.textContent=e.message;return}
   if(current!==session||mine!==asked||f.box.hidden)return
   held=r.rows.map((x,i)=>line(x,i+1));rows.replaceChildren(...held.map(x=>x.box));if(r.store)n.store.value=r.store;if(r.day)n.day.value=r.day
-  told.textContent=!r.rows.length?'No prices were found in this text. Type them with Add a price.':many(r.rows.length,'row')+' read. Check each before saving.'+(r.more?' '+many(r.more,'more row')+' did not fit.':'')
+  told.textContent=!r.rows.length?'No prices were found in this text. Type them with Add a price.':[many(r.rows.length,'row')+' read. Check each before saving.',r.uneven&&'The names and the prices came in two columns that did not match, so a price may stand at the wrong row.',r.differs?'The rows add up to '+usd(Math.abs(r.differs))+(r.differs>0?' more':' less')+' than the text says.':'',r.left.length&&'Without a price: '+r.left.join(', ')+'.',r.rows.some(x=>!x.keep)&&'Charges such as shipping are not ticked.',r.more&&many(r.more,'more row')+' did not fit.'].filter(Boolean).join(' ')
  }
  return {opener,box:f.box}
 }
@@ -176,7 +189,7 @@ function buyShops(){
  return {box,draw}
 }
 function buySettings(){
- const box=el('div','');box.append(atlasSettingsLink('Shopping'),foodHost('What the figures mean',el('p','Prices are your own. Cheapest compares the same kind of size over the last year.'),el('p','Spent this month adds up this month’s bank entries that name the shop, without transfers, card payments and hidden entries.'),el('p','Atlas asks no shop, buys nothing and signs in nowhere. A link opens only when you press it.')))
+ const box=el('div','');box.append(atlasSettingsLink('Shopping'),foodHost('What the figures mean',el('p','Prices are your own. Cheapest compares the same kind of size over the last year.'),el('p','Spent this month adds up this month’s bank entries that name the shop, without transfers, card payments and hidden entries. Finance’s own figures may differ.'),el('p','Atlas asks no shop, buys nothing and signs in nowhere. A link opens only when you press it.')))
  return {box,draw:()=>{}}
 }
 function forgetBuy(){buy.asked++;buyBox.replaceChildren();Object.assign(buy,{shown:false,view:'List',data:null,lost:'',views:null,open:new Set(),queue:Promise.resolve(),foodUndo:null,price:null})}

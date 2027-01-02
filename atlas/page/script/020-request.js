@@ -46,7 +46,7 @@ async function api(path,body,repeatable=false,seconds=0){
    options.body=pendingWrites.get(key)
  }
  // Only a request that keeps nothing may be given up on a timer.
- const keeps=body&&path!=='gig/offer'&&path!=='food/read'&&path!=='burble/loads'&&path!=='job-search/find'&&path!=='job-search/limits/try'&&path!=='job-search/places/look'&&path!=='job-search/known/find'&&!/^job-search\/drafts\/postings\/[^/]+\/preview$/.test(path)
+ const keeps=body&&path!=='gig/offer'&&path!=='food/read'&&path!=='shops/read'&&path!=='burble/loads'&&path!=='job-search/find'&&path!=='job-search/limits/try'&&path!=='job-search/places/look'&&path!=='job-search/known/find'&&!/^job-search\/drafts\/postings\/[^/]+\/preview$/.test(path)
  if(seconds&&!keeps)options.signal=AbortSignal.timeout(seconds*1000)
  let r,data
  try{r=await fetch('/v1/'+path,options);data=await r.json()}

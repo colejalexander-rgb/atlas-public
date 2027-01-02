@@ -16,7 +16,7 @@ from core import Request, Strict, authenticate, fail, mutate, stamp, store
 router = APIRouter(prefix="/v1/shops")
 MOST_SHOPS,MOST_ITEMS,MOST_PRICES,UNDO,SHOWN = 200,500,5000,30,200
 TABLES = {
-    "shop_places":"name TEXT NOT NULL, kind TEXT NOT NULL, good_for TEXT NOT NULL, link TEXT NOT NULL, search TEXT NOT NULL, notes TEXT NOT NULL, bank TEXT NOT NULL",
+    "shop_places":"name TEXT NOT NULL, kind TEXT NOT NULL, good_for TEXT NOT NULL, link TEXT NOT NULL, search TEXT NOT NULL, notes TEXT NOT NULL, bank TEXT NOT NULL, was TEXT NOT NULL",      # was: earlier names, which Food's prices may still carry
     "shop_items":"name TEXT NOT NULL, shop TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL",      # what Food does not know
     "shop_prices":"key TEXT NOT NULL, name TEXT NOT NULL, day TEXT NOT NULL, store TEXT NOT NULL, cents INTEGER NOT NULL, size TEXT NOT NULL, at TEXT NOT NULL",
     "shop_food":"shop TEXT NOT NULL"}      # where the owner buys a food. The ID is the food's
@@ -53,17 +53,20 @@ def standing(rows,today):
 PAYMENTS = re.compile(r"\b(?:payment|pymt|autopay|transfer)\b")
 NOT_SPENT = ("ignore","transfer","debt_payment")
 def spending(c,today):
-    """This month's bank entries as (cents spent, words). None when there is none, which is not the same as nothing spent."""
+    """This month's bank entries as (cents spent, words). None when there is none, which is not the same as nothing spent.
+    The owner's own mark counts first, then their rules, then what the entry says about itself. Finance's figures may differ."""
     rows = c.execute("""SELECT t.cents,t.description,t.counterparty,e.counterparty,m.value,e.category,t.category FROM ledger_transactions t
         LEFT JOIN ledger_edits e ON e.part='edits' AND e.id=t.id
         LEFT JOIN ledger_marks m ON m.part='reclassified transactions' AND m.id=t.id
         WHERE t.part='transactions' AND t.day>=? AND t.day<=?""",(today[:8]+"01",today)).fetchall()
     if not rows: return None
+    rules = [(" ".join(str(m).split()).casefold(),v) for m,v in c.execute("SELECT match,value FROM ledger_rules WHERE part='rules' ORDER BY seq") if m]
     out = []
     for cents,description,who,renamed,mark,category,given in rows:
         words = " ".join(str(x) for x in (description,who,renamed) if x).casefold()
-        if cents is None or mark in NOT_SPENT or (category or given) in NOT_SPENT or PAYMENTS.search(words): continue
-        out.append((-cents,words))      # money out is negative in Atlas
+        said = mark or next((v for m,v in rules if m in words),None)
+        left = said in NOT_SPENT if said else (category or given) in NOT_SPENT or PAYMENTS.search(words)
+        if cents is not None and not left: out.append((-cents,words))      # money out is negative in Atlas
     return out
 def spent(entries,shop):
     term = (shop["bank"] or shop["name"]).casefold().strip()
@@ -80,21 +83,32 @@ def view(c,today):
     by_id,by_name = {s["id"]:s for s in shops},{s["name"].casefold():s["id"] for s in shops}
     paid = {}
     for p in food.every(c,"shop_prices","ORDER BY day,at,id"): paid.setdefault(p["key"],[]).append(p)
-    items = [dict(id=i["id"],name=i["name"],shop=i["shop"] if i["shop"] in by_id else "",note=i["note"],
-        price=standing(paid[k],today) if (k := food_receipt.key(i["name"])) in paid else None) for i in food.every(c,"shop_items","ORDER BY at,id")]
+    names = {f["name"].casefold():f["id"] for f in foods.values()}
+    now = {old.casefold():s["name"] for s in shops for old in json.loads(s.pop("was"))} | {s["name"].casefold():s["name"] for s in shops}
+    renamed = lambda p: p and dict(p,store=now.get(p["store"].casefold(),p["store"]))      # Food's rows stay as they are
+    for f in foods.values(): f["price"],f["best"] = renamed(f["price"]),renamed(f["best"])
+    items,twins = [],{}
+    for i in food.every(c,"shop_items","ORDER BY at,id"):
+        price = standing(paid[k],today) if (k := food_receipt.key(i["name"])) in paid else None
+        row = dict(id=i["id"],name=i["name"],shop=i["shop"] if i["shop"] in by_id else "",note=i["note"],price=price)
+        # One that Food has come to know since is that food, and stands on the list once.
+        if id := names.get(i["name"].casefold()): twins[id] = row
+        else: items.append(row)
     placed = {p["id"]:p["shop"] for p in food.every(c,"shop_food")}
     wanted = []
-    for id in kitchen["shopping"]:
-        f = foods[id]; best = f["best"] or f["price"]
-        shop = placed.get(id) if placed.get(id) in by_id else by_name.get(best["store"].casefold(),"") if best else ""
-        wanted.append(dict(id=id,name=f["name"],shop=shop,wanted=f["wanted"],staple=f["staple"],have=f["have"],price=f["price"] and dict(last=f["price"],best=f["best"])))
+    for id in [*kitchen["shopping"],*(t for t in twins if t not in kitchen["shopping"])]:
+        f,twin = foods[id],twins.get(id,{}); best = f["best"] or f["price"]
+        shop = placed.get(id) if placed.get(id) in by_id else twin.get("shop") or (by_name.get(best["store"].casefold(),"") if best else "")
+        wanted.append(dict(id=id,name=f["name"],shop=shop,wanted=f["wanted"],staple=f["staple"],have=f["have"],item=twin.get("id"),note=twin.get("note",""),
+            price=dict(last=f["price"],best=f["best"]) if f["price"] else twin.get("price")))
     things = [dict(name=rows[-1]["name"],**standing(rows,today),rows=[{k:p[k] for k in ("id","cents","size","store","day")} for p in reversed(rows[-20:])])
         for rows in sorted(paid.values(),key=lambda r:(r[-1]["day"],r[-1]["at"]),reverse=True)[:SHOWN]]
     kept = {s for s, in c.execute("SELECT DISTINCT store FROM food_prices WHERE store<>''")}|{p["store"] for rows in paid.values() for p in rows}
     undo = c.execute("SELECT seq,said FROM shop_undo ORDER BY seq DESC LIMIT 1").fetchone()
-    return dict(today=today,shops=shops,items=items,food=wanted,things=things,foods=[dict(id=f["id"],name=f["name"]) for f in foods.values()],
+    kitchen_undo = kitchen["undo"]
+    return dict(today=today,food_undo=kitchen_undo,many=len(paid),shops=shops,items=items,food=wanted,things=things,foods=[dict(id=f["id"],name=f["name"]) for f in foods.values()],
         food_prices=[dict(name=f["name"],last=f["price"],best=f["best"]) for f in foods.values() if f["price"]],
-        stores=sorted(kept|{s["name"] for s in shops},key=str.casefold),undo=undo and dict(seq=undo[0],said=undo[1]))
+        stores=sorted({now.get(x.casefold(),x) for x in kept}|{s["name"] for s in shops},key=str.casefold),undo=undo and dict(seq=undo[0],said=undo[1]))
 def written(result,today):
     with store(False) as c: return dict(result,view=view(c,today))
 @router.get("")
@@ -110,12 +124,13 @@ def write(authorization,name,req,work):
     return written(mutate(authorization,"owner","shops:"+name,req,op),req.today)
 
 # ─── Shops ───────────────────────────────────────────────────────────────────
+HOST = re.compile(r"(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?\.)+[a-z][a-z0-9-]*[a-z0-9]\.?")
 def address(text,what):
-    """A link the owner may open. Atlas never does."""
+    """A link the owner may open. Atlas never does. Only what every browser can read is kept."""
     if not text: return ""
-    u = urlsplit(text)
-    if u.scheme!="https" or "." not in (u.hostname or "") or u.username or u.password or "{" in u.netloc or any(x.isspace() or x in "\\\"<>" for x in text):
-        fail(422,f"{what}: paste a whole address that starts with https://")
+    try: u = urlsplit(text); u.port; good = u.scheme=="https" and HOST.fullmatch((u.hostname or "").encode("idna").decode()) and "@" not in u.netloc and "{" not in u.netloc
+    except (ValueError,UnicodeError): good = False
+    if not good or any(x.isspace() or x in "\\\"<>" or not x.isprintable() for x in text): fail(422,f"{what}: paste a whole address that starts with https://")
     return text
 def searching(text):
     """The shop's own search with {q} where the item goes. zzz stands for it in a pasted results page."""
@@ -127,7 +142,7 @@ def shop_of(c,id): return food.row(c,"shop_places",id) or fail(404,"No such shop
 class Shop(food.Dated):
     id:food.Id
     new:bool=False
-    name:food.Text(60,1)
+    name:food.Text(40,1)      # as long as the shop of a price may be
     kind:Literal["online","local"]
     good_for:food.Text(120)=""
     link:food.Text(300)=""
@@ -144,9 +159,13 @@ def keep_shop(req:Shop,authorization:str|None=Header(None)):
         if any(s["name"].casefold()==req.name.casefold() for s in others): fail(409,f"{req.name} is there already")
         if req.new and len(others)>=MOST_SHOPS: fail(409,f"Atlas holds at most {MOST_SHOPS} shops")
         if req.bank and len(req.bank)<3: fail(422,"Name on bank entries: at least 3 letters")
-        change.put("shop_places",req.id,name=req.name,kind=req.kind,good_for=req.good_for,link=address(req.link,"Link"),search=searching(req.search),notes=req.notes,bank=req.bank)
-        if old and old["name"]!=req.name:      # its prices go by its name, and follow it
-            for id, in c.execute("SELECT id FROM shop_prices WHERE store=?",(old["name"],)).fetchall(): change.put("shop_prices",id,store=req.name)
+        was = json.loads(old["was"]) if old else []
+        if old and old["name"].casefold()!=req.name.casefold(): was = [*was,old["name"]][-10:]
+        change.put("shop_places",req.id,name=req.name,kind=req.kind,good_for=req.good_for,link=address(req.link,"Link"),search=searching(req.search),notes=req.notes,bank=req.bank,was=json.dumps(was))
+        # Its prices go by its name, and follow it.
+        before = {x.casefold() for x in (req.name,old["name"] if old else req.name)}
+        for id,store in c.execute("SELECT id,store FROM shop_prices").fetchall():
+            if store.casefold() in before and store!=req.name: change.put("shop_prices",id,store=req.name)
         return f"{'Added' if req.new else 'Changed'} {req.name}",dict(shop=req.id)
     return write(authorization,"shop",req,work)
 class One(food.Dated): id:Annotated[str,Field(min_length=1,max_length=100)]
@@ -207,6 +226,7 @@ def remove_item(req:One,authorization:str|None=Header(None)):
     return write(authorization,"unitem",req,work)
 
 # ─── Prices paid ─────────────────────────────────────────────────────────────
+EXTRA = re.compile(r"(?i)\b(?:shipping|handling|delivery|gift ?wrap|service fee|bag fee|tip|deposit)\b")      # charged, and nothing to buy again
 class Pasted(Strict):
     request_id:str|None=Field(default=None,max_length=96)      # the page sends one with everything. This keeps nothing
     today:food.Day
@@ -218,8 +238,8 @@ def read_text(req:Pasted,authorization:str|None=Header(None)):
         authenticate(c,authorization,"owner")
         text = "".join(x if x.isprintable() or x=="\n" else " " for x in req.text.replace("\r","\n"))
         got = food_receipt.read(text,req.today,{},{},[s["name"] for s in food.every(c,"shop_places")])
-        return dict(rows=[dict(name=r["label"],cents=round(r["cents"]/r["qty"]),size=r["size"]) for r in got["rows"] if r["cents"]>0],
-            day=got["day"],store=got["store"],more=got["more"])
+        return dict(rows=[dict(name=r["label"],cents=round(r["cents"]/r["qty"]),size=r["size"],keep=not EXTRA.search(r["label"])) for r in got["rows"] if r["cents"]>0],
+            **{k:got[k] for k in ("day","store","more","uneven","differs","left")})
 class Paid(Strict):
     name:food.Text(80,1)
     cents:Annotated[int,Field(strict=True,ge=1,le=1_000_000)]
@@ -234,8 +254,9 @@ def add_prices(req:Prices,authorization:str|None=Header(None)):
     def work(c,change):
         if req.day>req.today: fail(422,"The day is in the future")
         if food.row(c,"shop_prices",req.id+".0") or food.row(c,"food_prices",req.id+".0"): fail(409,"These prices are saved already")
-        if c.execute("SELECT count(*) FROM shop_prices").fetchone()[0]+len(req.rows)>MOST_PRICES: fail(409,f"Atlas holds at most {MOST_PRICES} prices here")
         known,at = named(c),stamp()
+        more = sum(r.name.casefold() not in known for r in req.rows)
+        if more and c.execute("SELECT count(*) FROM shop_prices").fetchone()[0]+more>MOST_PRICES: fail(409,f"Atlas holds at most {MOST_PRICES} prices here")
         where = next((s["name"] for s in food.every(c,"shop_places") if s["name"].casefold()==req.store.casefold()),req.store)
         for n,r in enumerate(req.rows):
             if f := known.get(r.name.casefold()):

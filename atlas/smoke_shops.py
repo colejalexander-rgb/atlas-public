@@ -13,8 +13,8 @@ YESTERDAY = date.today()-timedelta(days=1)
 SLIP = f"Sample Depot order\n{YESTERDAY:%m/%d/%Y}\nGIZMO CABLE 6FT 7.99\nSPARE BULB WITH A VERY LONG MADE UP PRODUCT NAME 3.00\nSUBTOTAL 10.99\nTOTAL 10.99"
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
-    def call(path):
-        with urllib.request.urlopen(urllib.request.Request(url+"/v1/"+path,headers={"Authorization":"Bearer "+TOKEN}),timeout=10) as a: return json.load(a)
+    def call(path,body=None):
+        with urllib.request.urlopen(urllib.request.Request(url+"/v1/"+path,body and json.dumps(body).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}),timeout=10) as a: return json.load(a)
     now = lambda:call("shops?today="+date.today().isoformat())
     context = b.new_context(viewport=dict(width=390,height=844)); page = context.new_page(); errors,asked = [],[]; page.on("pageerror",lambda e:errors.append(str(e))); page.on("request",lambda r:asked.append(r.url))
     app = page.locator("#shopping"); button = lambda name:app.get_by_role("button",name=name,exact=True); view = lambda name:app.locator(".apptabs").get_by_text(name,exact=True).click()
@@ -52,6 +52,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     view("List"); button("Got it: Milk").click(); says("Milk is in the kitchen","a tick says nothing"); expect(not now()["food"],"not ticked in Food")
     app.locator(".buyline button").click(); button("Got it: Milk").wait_for(); expect([f["id"] for f in now()["food"]]==["milk"],"undo does not bring the food back")
     button("Got it: USB cable").click(); says("USB cable is off your list","a tick says nothing"); app.locator(".buyline button").click(); button("Got it: USB cable").wait_for()
+    # A lost answer to an undo does not take back a second change, and a change made elsewhere shows.
+    gone = []
+    def once(r): gone.append(1); (r.fetch(),r.abort()) if len(gone)==1 else r.continue_()
+    page.route("**/v1/shops/undo",once); seq = now()["undo"]["seq"]; app.locator(".buyline button").click(); says("Undone","a lost undo is not settled"); expect(len(gone)==1 and now()["undo"]["seq"]<seq,"a lost undo is not one undo"); page.unroute("**/v1/shops/undo")
+    call("shops/items",dict(today=date.today().isoformat(),id="elsewhere",name="Added on another screen",request_id="e")); app.get_by_text("Added on another screen").wait_for()
     view("Settings"); app.get_by_text("What the figures mean").wait_for()
     # Food leads here, and this app to nothing outside.
     section(page,"Apps","Food"); food = page.locator("#food"); food.get_by_role("button",name="Fill my kitchen").wait_for(); food.locator(".apptabs").get_by_text("Shopping",exact=True).click(); food.get_by_role("button",name="Whole list in Shopping").click(); button("Got it: USB cable").wait_for()

@@ -33,6 +33,33 @@ class Shops(Case):
         self.send("shops/shop/remove",id="a")
         v = self.view(); self.assertEqual(([],""),(v["shops"],v["items"][0]["shop"])); self.assertEqual("Sample Yard",v["items"][0]["price"]["last"]["store"])
 
+    def test_links_no_browser_can_read(self):
+        """SHOP-1."""
+        for bad in ("https://shop.example.com:99999/","https://shop.example.com:abc/","https://1.2.3.999/","https://a|b.example.com/","https://a%zz.example.com/","https://[x.y","https://[::1.2]/"):
+            self.assertIn("https://",self.send("shops/shop",422,id="b",new=True,name="Other",kind="online",link=bad),bad)
+        self.shop("a","Sample Depot",link="https://shop.example.com:8443/x")
+
+    def test_renaming_leaves_foods_rows_alone(self):
+        self.paid("p","sample depot",[("Milk",300,"1 gal"),("Made-up tape",100,"")]); self.shop("a","Sample Depot")
+        self.send("food/mark",food="milk",what="wanted"); before = self.sql("SELECT * FROM food_prices")
+        self.send("shops/shop",id="a",new=False,name="Sample Yard",kind="local")
+        v = self.view(); self.assertEqual(("a","Sample Yard"),(v["food"][0]["shop"],v["food"][0]["price"]["last"]["store"]))
+        self.assertEqual("Sample Yard",v["things"][0]["last"]["store"]); self.assertEqual(before,self.sql("SELECT * FROM food_prices"))
+
+    def test_a_thing_food_learns_later_stands_once(self):
+        """SHOP-2."""
+        self.send("shops/items",id="i",name="Made-up chips")
+        self.send("food/foods",id="own-c",new=True,name="Made-up chips",place="pantry"); self.send("food/mark",food="own-c",what="wanted")
+        v = self.view(); self.assertEqual(([],[("own-c","i")]),(v["items"],[(f["id"],f["item"]) for f in v["food"]]))
+
+    def test_foods_undo_keeps_a_price_readable(self):
+        self.send("food/foods",id="own-c",new=True,name="Made-up chips",place="pantry")
+        self.paid("p","North",[("Made-up chips",100,"")])
+        seq = self.get("owner","food?today="+TODAY)["undo"]["seq"]
+        self.assertIn("price was kept",self.send("food/undo",409,seq=seq))
+        self.send("shops/undo",seq=self.view()["undo"]["seq"]); self.send("food/undo",seq=seq)
+        self.assertIsNone(self.view()["food_undo"])
+
     def test_one_list_with_food(self):
         """SHOP-2."""
         self.shop("a","Sample Market")
@@ -98,6 +125,9 @@ class Shops(Case):
         self.assertEqual(dict(cents=1050,entries=2),spent["Paper shop"],"12.50 and the refund; not the hidden one, the card payment or last month's")
         self.assertEqual(dict(cents=1250,entries=1),spent["Kites"]); self.assertEqual(dict(cents=0,entries=0),spent["Elsewhere"])
         self.assertEqual(before,self.sql("SELECT * FROM ledger_transactions"))
+        records[test_ledger_edit.RULES].update(overrides={"t5":"expense"},rules=[dict(id="r",match="paper shop #",classification="ignore")])
+        self.ok("owner","ledger/import",records=ledger_shape.write(records),replace=True)
+        self.assertEqual(dict(cents=10050,entries=3),self.view()["shops"][2]["spent"],"The mark counts first, then the rule")
 
     def test_owner_only_repeats_and_undo(self):
         """SHOP-7."""

@@ -39,6 +39,7 @@ const liveApps=[
  [()=>tab==='Apps'&&fin.shown,/^ledger_/,()=>{fin.keep=true;return Promise.all([loadBank(),loadFin()])}],
  [()=>tab==='Apps'&&bur.shown,/^burble_/,()=>loadBur(true)],
  [()=>tab==='Apps'&&eat.shown,/^food_/,()=>loadFood()],
+ [()=>tab==='Apps'&&buy.shown,/^(shop_|food_|ledger_)/,()=>loadBuy()],
  [()=>tab==='Apps'&&income.shown,/^(income_|resale_)/,()=>loadIncome()],
  [()=>tab==='Apps'&&gig.shown,/^gig_/,()=>loadGig()],
  [()=>tab==='Chat',/^(chat|providers$|controls$)/,()=>loadChat()]
