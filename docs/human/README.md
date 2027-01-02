@@ -1,6 +1,6 @@
 # Start here
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 **Atlas is one private web page for your apps, your computers and the work your AI assistants do.** It runs on your Windows desktop. Your phone opens it through Tailscale, a private network that only your own devices can join.
 
@@ -17,10 +17,6 @@ These pages are in plain language and describe the Atlas on your desktop.
 | Set up something at home, in one order | [Home checklist](HOME.md) |
 | Fix a problem, ask for a change or look up a word | [Help and words](5-Help-And-Words.md) |
 
-<!-- separate pages only -->
-To read everything offline, open [Complete-Guide.html](Complete-Guide.html), press **Download raw file** and open the file in your browser.
-
-<!-- end -->
 ## What Atlas does, and does not do
 
 - **Your own records** for Finance and Job Search are in it. Finance reads your bank, and Job Search fetches new postings.
@@ -71,4 +67,4 @@ In words: you open Atlas over the private connection. The assistants propose cha
 - When an AI allowance runs out, work waits. Nothing is paid extra.
 - A backup counts only after a test restore.
 
-For the technical side start at the [main page of the project](../../README.md). [STATUS.md](../ai/STATUS.md) lists every feature and what it waits for.
+For the technical side start at the [main page of the project](../../README.md). Each page in the [specs folder](../ai/specs) says at its top what that feature waits for.

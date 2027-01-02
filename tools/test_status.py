@@ -17,25 +17,20 @@ class Status(unittest.TestCase):
     def spec(self, line, name="JOB-1"):
         (self.root/"docs/ai/specs"/f"{name}.md").write_text(SPEC.format(line).replace("JOB-1",name),"utf8")
 
-    def build(self): (self.root/status.LIST).write_text(status.built(self.root),"utf8")
-
-    def test_the_repositorys_own_list_is_current(self):
+    def test_every_spec_of_the_repository_says_its_state(self):
         self.assertEqual([],status.problems())
+        self.assertIn("| [DOCS-01](docs/ai/specs/DOCS-01.md) |",status.built())
 
     def test_a_row_says_what_waits(self):
         self.spec("*State: off. Waits for the owner's key.*")
-        self.build()
         self.assertEqual([],status.problems(self.root))
-        self.assertIn("| [JOB-1](specs/JOB-1.md) | A thing | off | The owner's key |",(self.root/status.LIST).read_text("utf8"))
+        self.assertIn("| [JOB-1](docs/ai/specs/JOB-1.md) | A thing | off | The owner's key |",status.built(self.root))
 
-    def test_a_changed_state_makes_the_list_old_and_a_changed_date_does_not(self):
+    def test_the_list_follows_the_state_line(self):
         self.spec("*State: off.*")
-        self.build()
-        path = self.root/"docs/ai/specs"/"JOB-1.md"
-        path.write_text(path.read_text("utf8").replace("31 December","30 December"),"utf8")
-        self.assertEqual([],status.problems(self.root))
+        self.assertIn("| off |",status.built(self.root))
         self.spec("*State: installed.*")
-        self.assertIn("out of date",status.problems(self.root)[0])
+        self.assertIn("| installed |",status.built(self.root))
 
     def test_a_missing_unknown_or_second_state_is_refused(self):
         for line in ("","*State: soon.*","*State: off.*\n\n*State: installed.*","*State: off.*\n\n*state: installed*","*State: off. Waits for a|b.*","State: off."):

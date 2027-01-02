@@ -1,8 +1,8 @@
 # Status and next
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
-This page says how far Atlas is, what waits for you and what comes next. The full list, feature by feature, is [STATUS.md](../ai/STATUS.md).
+This page says how far Atlas is, what waits for you and what comes next. Each feature's page in the [specs folder](../ai/specs) says at its top how far it is. Ask an assistant for the full list.
 
 ## Where it stands
 

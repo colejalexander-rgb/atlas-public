@@ -1,6 +1,6 @@
 # Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 Atlas is one private web page for its owner's apps, home services and software work. It continues the software the owner developed before and is the base for what comes next. Until 30 December 2026 the page was called Relay.
 
@@ -27,7 +27,7 @@ It runs in Docker on the owner's Windows desktop and can move to another Windows
 | Set it up at home, in one order | [HOME.md](docs/human/HOME.md). The first command only reads |
 | Know what it is for and when it is finished | [Goals](docs/human/GOALS.md) |
 | See what comes next | [Roadmap](docs/human/ROADMAP-STATUS.md#what-is-next) |
-| See what is built and what it waits for | [Status](docs/ai/STATUS.md) |
+| See what is built and what it waits for | Run `python tools/status.py`, or read the top of its [spec](docs/ai/specs) |
 | Check a result against what was agreed | [SPEC.md](docs/ai/SPEC.md), [docs/ai/specs](docs/ai/specs) |
 | Change the code, or go on after a usage limit | [Rules](AGENTS.md), [how a change is delivered](docs/ai/DEVELOPMENT.md) |
 | Understand the parts | [Architecture](docs/ai/ARCHITECTURE.md), [the portal](docs/ai/atlas.md) |

@@ -1,7 +1,8 @@
 """The one list of what Atlas can do and what is still open, built from the specs (DOCS-01, DOC-1).
 
-  python tools/status.py          say what is wrong or out of date. Exit code 1 if anything is
-  python tools/status.py --write  build docs/ai/STATUS.md again
+  python tools/status.py    print the list. Exit code 1 if a spec does not say its state
+
+The list is never committed, so two branches never collide in it.
 
 Each spec says under its date, above the text that was agreed:  *State: off. Waits for the owner's key.*
 """
@@ -9,10 +10,9 @@ import re, sys
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from dates import LINE, day, shown
+from dates import day, shown
 
 ROOT = Path(__file__).resolve().parent.parent
-LIST = "docs/ai/STATUS.md"
 STATES = {
     "installed":"on the owner's desktop",
     "off":"on the desktop, or ready for it, and waits for the owner to switch it on",
@@ -60,15 +60,14 @@ def built(root=ROOT):
     all_ = {p.stem:read(p) for p in specs(root)}
     newest = max(when for *_,when in all_.values())
     out = ["# What Atlas can do and what is open",shown(newest),
-           "<!-- Built by tools/status.py from the line under the date of each spec. Edit that line, then run: python tools/status.py --write -->",
            "Everything here is built and merged unless it says planned. What the owner's own copy holds is in the private notes.",
            "\n".join(f"- **{name}**: {means}" for name,means in STATES.items())]
     for area,kinds in AREAS.items():
         rows = [(k,*v) for k,v in all_.items() if k.rpartition("-")[0] in kinds.split()]
         if rows: out += [f"## {area}","| Spec | What | State | Waits for |\n|---|---|---|---|\n"+"\n".join(
-            f"| [{k}](specs/{k}.md) | {title} | {state} | {waits[:1].upper()+waits[1:]} |" for k,title,state,waits,_ in rows)]
+            f"| [{k}](docs/ai/specs/{k}.md) | {title} | {state} | {waits[:1].upper()+waits[1:]} |" for k,title,state,waits,_ in rows)]
     out += ["## Agreed in a shared page","| Spec | What | State | Waits for |\n|---|---|---|---|\n"+"\n".join(
-        f"| [{k}]({link}) | {title} | {state} | {waits[:1].upper()+waits[1:]} |" for k,(title,link,state,waits) in SHARED.items())]
+        f"| [{k}](docs/ai/{link}) | {title} | {state} | {waits[:1].upper()+waits[1:]} |" for k,(title,link,state,waits) in SHARED.items())]
     return "\n\n".join(out)+"\n"
 
 
@@ -77,17 +76,13 @@ def problems(root=ROOT):
     for path in specs(root):
         try: read(path)
         except ValueError as error: wrong.append(str(error))
-    if wrong: return wrong
-    path = root/LIST
-    # The date is left out: it follows the specs, and a branch behind main would differ in nothing else.
-    bare = lambda text: LINE.sub("",text)
-    if not path.is_file() or bare(path.read_text("utf8"))!=bare(built(root)): return [f"{LIST} is out of date. Run python tools/status.py --write"]
-    return []
+    return wrong
 
 
 if __name__=="__main__":
-    if sys.argv[1:]==["--write"]: (ROOT/LIST).write_text(built(),"utf8",newline="\n")
-    elif sys.argv[1:]: sys.exit(__doc__)
-    late = problems()
-    print("\n".join(late) or "The list of states is up to date")
-    sys.exit(bool(late))
+    if sys.argv[1:]: sys.exit(__doc__)
+    wrong = problems()
+    sys.stdout.reconfigure(errors="replace")   # A Windows console cannot show every character.
+    print("\n".join(wrong) or built(),end="")
+    if wrong: print()
+    sys.exit(bool(wrong))

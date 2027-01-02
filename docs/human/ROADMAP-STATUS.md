@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-What comes next, in the order that matters. The state of each feature is in [STATUS.md](../ai/STATUS.md), which is built from the specs. This page repeats none of it.
+What comes next, in the order that matters. The state of each feature stands at the top of its page in the [specs folder](../ai/specs). This page repeats none of it.
 
 ## Milestones
 
@@ -25,7 +25,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 Then, each with the owner's yes:
 
 1. Drafts for applications ([JOB-24](../ai/specs/JOB-24.md)). The loop they need runs the real Claude since 31 December 2026 ([TEAM-03](../ai/specs/TEAM-03.md)). Its first small job passed its test and its check.
-2. The switches that are still off. [STATUS.md](../ai/STATUS.md) says what each one waits for.
+2. The switches that are still off. The top of each one's [spec](../ai/specs) says what it waits for.
 3. Retiring the older apps one at a time, after step 7 of [HOME.md](HOME.md).
 
 When two are equally ready, take the one that removes a recurring chore, protects income or prevents data loss.
