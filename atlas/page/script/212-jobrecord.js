@@ -186,7 +186,7 @@ function whoForm(){
  box.append(name,contact,jobRowOf(save,jobButton('Cancel',()=>{record.who=null;drawRecord()},'cancel who')));return box
 }
 // Opens the source document, all of it or what is still to check, and closes it again. An open version or typed words are asked about first.
-function openRecord(show){
+function openSource(show){
  if(record.open){if(!recordLeaves('version'))return;record.open=null}
  if(record.editing!=null){if(!recordLeaves('entry'))return;record.editing=null}
  record.show=record.show===show?'':show;record.bring=false;record.marked=new Set();drawRecord()
@@ -196,7 +196,7 @@ function sourceCard(){
  const d=record.data,all=d.entries.flatMap(e=>[e,...e.lines]),todo=all.filter(x=>!x.checked).length,box=applyPart('Source document')
  box.append(el('p',!d.entries.length?'Empty. Your work, schooling and skills are kept here once, and every resume version is picked from it.':todo?(all.length-todo)+' of '+all.length+' lines checked. Only what is checked goes into a file.':'All of it is checked.'))
  if(d.entries.length){
-  const press=(show,words,label,key)=>{const b=jobButton(record.show===show?'Close':words,()=>openRecord(show),key);b.ariaLabel=record.show===show?'Close the source document':label;return b}
+  const press=(show,words,label,key)=>{const b=jobButton(record.show===show?'Close':words,()=>openSource(show),key);b.ariaLabel=record.show===show?'Close the source document':label;return b}
   const check=todo||record.show==='check'?[press('check',many(todo,'line')+' to check',many(todo,'line')+' to check','check record')]:[];if(check[0]&&record.show!=='check')check[0].className='solid'
   box.append(jobRowOf(...check,press('all',record.show==='check'?'Open all of it':'Open','Open the source document','open record')))
  }
