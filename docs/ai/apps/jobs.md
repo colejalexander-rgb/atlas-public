@@ -13,6 +13,7 @@ posting.py and gate.py in apps/jobs (copied into atlas/adapters/jobsearch) say w
 - Every drop says why. A missing fact is a label, never a pass or a guess.
 - Everything about the owner is a setting. A file with a missing or unknown part or a wrong value is refused by name.
 - The answer depends only on the posting, the settings and the given time. The rules open no connection and write nothing.
+- The picks and the search rules keep the posting list, its facts and each title's answer in memory until a job table or a setting they come from changes (SPEED-04). Code that changes what they are read from keeps them never old.
 - rule-cases.json and rating-cases.json hold the older app's answers, so a change of a rule is on purpose. Long text is cut at a whole sentence and the posting kept with a label.
 
 Kept as the older app had it: a listed town inside a longer name matches the longer one, and `not_followed_by` words match the start of a word.

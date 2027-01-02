@@ -28,6 +28,8 @@ _initialized = None
 _tables = None      # makes every table. app.py gives it, once it has read every module
 
 _written,_count = {},0        # table to the number of the write that last touched it, and that number. LIVE-01
+# For what is worked out once and kept (SPEED-04): a connection that only asks SQLite whether another one has committed.
+_watching,_watch,_explained,_outside = Lock(),None,None,0      # _watch: (the file, that connection). _explained: its answer after the last write of this process
 _writes = (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE)
 
 def written_since(seen):
@@ -39,6 +41,45 @@ def _wrote(tables):
     number = _count+1
     for t in tables: _written[t] = number
     _count = number
+
+def _answer(path):
+    """SQLite's data_version, which changes with every commit of any other connection, of this program or another. Under _watching."""
+    global _watch,_explained
+    stat = os.stat(path); file = (str(path),stat.st_dev,stat.st_ino)
+    if not _watch or _watch[0]!=file:
+        if _watch: _watch[1].close()
+        _watch,_explained = (file,sqlite3.connect(path,timeout=0,isolation_level=None,check_same_thread=False)),None
+    return _watch[1].execute("PRAGMA data_version").fetchone()[0]
+
+def _version(c):
+    return c.execute("PRAGMA data_version").fetchone()[0]
+
+def _account(path,c=None,mine=None):
+    """Takes note of what was committed since the last look. Before a write of this process, none of it is that write's.
+    After it, c is the write's connection and mine what _version(c) said before: c does not count its own commit, so the
+    same answer means that nobody else committed in between and _written names all there is.
+    It never stops a write. Where nothing can be told, whatever was kept counts as old."""
+    global _explained,_outside
+    if not _watch: return      # nothing was ever kept
+    with _watching:
+        try:
+            answer = _answer(path)      # asked first, so that what c is then asked about covers it
+            ours = mine is not None and _version(c)==mine
+            if not ours and answer!=_explained: _outside += 1
+            _explained = answer
+        except (OSError,sqlite3.Error): _explained,_outside = None,_outside+1
+
+def unchanged_since(c,prefix):
+    """A value that stays the same only while no table whose name begins with prefix can have been written, or None where that
+    cannot be told. c is a reading that changes nothing: from its first look at the database until it ends nothing can be committed."""
+    global _explained,_outside
+    c.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+    with _watching:
+        try:
+            path = database(); answer = _answer(path)
+        except (OSError,sqlite3.Error): return None
+        if answer!=_explained: _explained,_outside = answer,_outside+1
+        return _watch[0],_outside,max((n for table,n in list(_written.items()) if table.startswith(prefix)),default=0)
 
 def use_tables(make):
     global _tables
@@ -82,9 +123,11 @@ def db(write=True,wait=None):
                 c.set_authorizer(watch)
             with c:
                 c.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                if write: _account(path); mine = _version(c)      # what others committed before this write, while none of them can
                 yield c
             # Only what was kept is told: a write that failed has rolled back, and one that changed no row is none.
             if tables and c.total_changes>before: _wrote(tables)
+            if write: _account(path,c,mine)
         finally:
             c.close()
     finally:
