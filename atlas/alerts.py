@@ -59,7 +59,7 @@ def check(c):
     starting = started<=now<started+QUIET
     for envelope, in c.execute("SELECT envelope FROM readings ORDER BY source").fetchall():
         r = json.loads(envelope); s = monitor.show(r); name = s["id"]
-        s.update(metrics.drive_news(c,name,s["drive"]))
+        s.update(metrics.drive_news(c,name,s["drive"]),**metrics.pressure(c,name))
         heard[name] = monitor.epoch(r["last_attempt_at"])
         last = monitor.epoch(r["last_success_at"])
         away = name in plans or (r["payload"]["planned"] and last is not None and now-last<SELF_PLANNED)
@@ -71,6 +71,7 @@ def check(c):
     if starting:
         heard.update(("dns:"+n,at) for n,at in c.execute("SELECT name,at FROM resolvers"))
         heard.update(("service:"+i,at) for i,at in c.execute("SELECT service,at FROM service_latest"))
+        heard.update(("updates",at) for at, in c.execute("SELECT heard FROM updates WHERE heard IS NOT NULL"))
     for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c)+follow.alerting(c):
         found.append((name,feed,False,False,problems)); hold[name] = unread.__contains__
         kind,_,own = name.partition(":"); fixed[name] = functools.partial(dict(dns=resolver,updates=follow).get(kind,services).over,c,own)
@@ -89,7 +90,7 @@ def check(c):
                 if (text,held,None,None)!=(row["text"],row["held"],row["clear"],row["missing"]):
                     c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
                         (text,held,row["clear"] is not None and not fainter,name,key))
-            waited = level=="problem" or now-row["opened"]>=GRACE
+            waited = level=="problem" or now-row["opened"]>=a.get("grace",GRACE)
             quiet = starting and key=="contact" and heard.get(name,now)<started
             if not held and not quiet and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
                 c.execute("UPDATE alerts SET told=? WHERE source=? AND key=?",(level,name,key)); problem.append(a["text"])

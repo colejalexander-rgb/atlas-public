@@ -275,7 +275,7 @@ install/nextdns_reporter.py asks NextDNS how many names it looked up and blocked
 2. `python3 install/nextdns_reporter.py --print` shows what it would send. With several profiles add `--profile` and the ID.
 3. Give it a sign-in called nextdns-reader-server-1 in ~/AtlasNextDNS/token, with the lines of [SERVER.md](setup/SERVER.md#their-sign-ins), and run it with `--live`, each hour once it has a timer.
 
-The counts read unknown when the last reading is over three hours old. A day's count covers the 24 hours before its last reading, so days cannot be added up. To undo it delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
+The counts read unknown when the last reading is over three hours old, and a notice follows if they stay so. A day's count covers the 24 hours before its last reading, so days cannot be added up. To undo it delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
 
 ## 13. Stay on the newest main
 

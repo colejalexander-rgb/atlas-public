@@ -78,6 +78,20 @@ def drive_news(c,source,drive):
     lost = any(low is not None for k,low in zip(COUNTERS,had) if k!="dropouts") and not any(now.get(k) is not None for k in COUNTERS if k!="dropouts")
     return dict(rose=rose,unsure=unsure,lost=lost)
 
+SUSTAINED = 30*60     # memory counts as high only by its average over this long, so one busy moment says nothing
+def pressure(c,source):
+    """What the past says of memory and disk (MON-02). The average memory of the last half hour. Of the disk, what it has
+    held at least through the last hour, the lowest of the past day, and the lowest it was more than six hours ago. Each is
+    None where too little was read to tell."""
+    now = core.now()
+    slot,hour = int(now//SLOT),int(now//3600)
+    n,total,count = c.execute("SELECT count(*),sum(memory_sum),sum(memory_n) FROM metric_slots WHERE source=? AND slot>=? AND memory_n>0",
+        (source,slot-SUSTAINED//SLOT)).fetchone()
+    # A file that is there for a few minutes raises the disk and is gone again, so the lowest of the hour counts.
+    read,level = c.execute("SELECT count(disk_max),min(disk_max) FROM metric_slots WHERE source=? AND slot>?",(source,slot-3600//SLOT)).fetchone()
+    low,before = c.execute("SELECT min(disk_max),min(CASE WHEN hour<=? THEN disk_max END) FROM metric_hours WHERE source=? AND hour>?",(hour-6,source,hour-24)).fetchone()
+    return dict(memory_mean=total/count if n>=SUSTAINED//SLOT else None,disk_level=level if read>=3 else None,disk_low=low,disk_before=before)
+
 def history(c,source,name):
     """One host's graphs over one of RANGES: a point for each step, where a step nothing reported in has no figures."""
     step,count = RANGES[name]
