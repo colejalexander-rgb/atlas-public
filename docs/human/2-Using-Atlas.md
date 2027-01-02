@@ -104,7 +104,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here. When its reader has stopped, it says so and shows when the last report came.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Project index** shows next steps and shared notes.
-- **Lines of code** shows the project's size by area or model. Press a row to hide it; drag the strip to zoom.
+- **Lines of code**, at the top, opens the project's size by area or model. Press a row to hide it. Drag, pinch or turn the wheel on the graph to zoom, drag to move along it.
 
 ![A feature on a wide screen, as a drawing. The agreed plan leads to four jobs, then to the checks, the independent review, the owner's decision and the deployment.](images/atlas-chain.png)
 
