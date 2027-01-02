@@ -60,7 +60,10 @@ if __name__=="__main__":
         expect(comes(lambda:page.evaluate("document.activeElement.closest('#finance-runway')!==null"),True),"Today did not focus the runway")
         seen = fin.locator(".host",has_text="How long the cash lasts").first.locator(".big").first.inner_text()
         right.focus(); page.keyboard.press("Enter"); told = fin.locator(".told"); told.get_by_text("Saved. Today counts on them for 31 days.").wait_for(); expect(not right.count() and "You said on" in fin.inner_text(),"ENDDAY-6 the press is still offered")
-        page.click("#home"); again(); comes(lambda:"Don’t count" in card.inner_text(),False); expect("Don’t count" not in card.inner_text(),"ENDDAY-5 still not trusted: "+card.inner_text()); expect(big()==seen,f"ENDDAY-1 Today says {big()}, Finance {seen}"); shot("right")
+        # Today draws the old figures first, maybe with their rows folded, where an old warning and the old day cannot be read.
+        # So it is waited for the new day, and then the warnings are looked for.
+        page.click("#home"); again(); now = comes(big,seen); expect(now==seen,f"ENDDAY-1 Today says {now}, Finance {seen}")
+        said = card.inner_text(); expect("Don’t count" not in said and "Runway unconfirmed" not in said,"ENDDAY-5 still not trusted: "+said); shot("right")
         edit(op="checked",day=ago(40)); again(); has("You last said on","Don’t count on this date yet")
         # What changed while Finance was read shows on Today at once, and not what was worked out minutes ago.
         edit(op="income",cents=12300); card.get_by_role("button",name="Finance").click(); fin.get_by_text("$123.00").first.wait_for(state="attached"); page.click("#home"); has("$123.00 a month of income is counted")
