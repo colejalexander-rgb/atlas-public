@@ -30,6 +30,7 @@ If an app does not load AGENTS.md by itself, put this in its project instruction
 4. When a note's next step is done, delete it in the same pull request. Git keeps it. `python tools/git_memory.py HEAD origin/main` refuses a changed note.
 5. What only Cole can set up, or needs or wants to review, goes on `todo.md` in the private memory repository, and comes off when done. Its rules are in that file.
 6. Personal matters go into the private memory, never here. No personal fact, local path, token or private link belongs in a note.
+7. Once the pull request has merged, or when work without one ends, record the session's token counts by model in the folder `usage` of the private memory, never here. [tools/tokens.py](../../tools/tokens.py) says how at its top.
 
 After a lost answer check the pull request first.
 
