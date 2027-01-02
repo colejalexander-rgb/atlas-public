@@ -1,5 +1,5 @@
 """Status readings: only a current, successful reading may look healthy."""
-import os, tempfile, unittest
+import json, os, tempfile, unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -212,6 +212,36 @@ class Status(unittest.TestCase):
     def test_overview_carries_status(self):
         self.send()
         self.assertEqual(self.call("GET","overview",self.phone).json()["status"]["overall"],"ok")
+
+class Pressure(Status):
+    """MON-02: memory that stays high and a disk that fills fast."""
+    def run_for(self,minutes,**payload):
+        import alerts
+        for _ in range(minutes):
+            self.clock += 60; r = self.send(payload=payload); self.assertEqual(r.status_code,200,r.text); alerts.tick()
+    def told(self):
+        import storage
+        with storage.db() as c: return [line for lines, in c.execute("SELECT lines FROM notices ORDER BY id") for line in json.loads(lines)]
+    def open(self):
+        import storage
+        with storage.db() as c: return [k for k, in c.execute("SELECT key FROM alerts WHERE key='memory'")]
+    def test_memory_that_stays_high_is_told_once(self):
+        """HEALTH-1."""
+        self.run_for(30,memory_pct=40); self.run_for(5,memory_pct=95); self.assertEqual(self.told(),[],"a busy moment")
+        self.run_for(60,memory_pct=95); self.assertEqual(self.told(),["box: memory has stayed over 90% full"])
+        self.run_for(60,memory_pct=88); self.assertEqual((self.open(),len(self.told())),(["memory"],1),"not clearly lower yet")
+        self.run_for(60,memory_pct=80); self.assertEqual(self.told()[1:],["box: memory is no longer staying high"])
+    def test_a_disk_that_fills_fast_is_told_once(self):
+        """HEALTH-2."""
+        self.run_for(1,disk_pct=60); self.clock += 20*3600; self.run_for(15,disk_pct=70)
+        self.assertEqual(self.told()[-1],"box: the disk is filling fast. It is 70% full and at the past day's pace is full within a week")
+        self.assertEqual(sum("filling" in line for line in self.told()),1)
+        self.run_for(1,disk_pct=92); self.run_for(20,disk_pct=92)
+        self.assertEqual((self.told()[-1],sum("no longer" in line for line in self.told())),("box: disk is 92% full",0),"full is not the end of filling")
+    def test_a_rise_on_an_empty_disk_says_nothing(self):
+        """HEALTH-2."""
+        self.run_for(1,disk_pct=20); self.clock += 20*3600; self.run_for(15,disk_pct=30)
+        self.assertNotIn("filling",self.alerts())
 
 class DriveAndPower(ApiCase):
     def send(self,**payload):

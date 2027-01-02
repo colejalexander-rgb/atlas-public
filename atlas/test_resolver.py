@@ -154,7 +154,7 @@ class OwnerOnly(Dns):
                 for figure in ("77123","33456","88123","44456"): self.assertIn(figure,json.dumps(mine)); self.assertNotIn(figure,json.dumps(theirs))
 
 class NextDns(Dns):
-    """NET-02. Counts from NextDNS, whose reader runs once an hour and rings nobody."""
+    """NET-02. Counts from NextDNS, whose reader runs once an hour. Only its counts being unread rings (MON-02)."""
     def setUp(self):
         super().setUp(); self.scoped("report","report"); self.scoped("phone","read")
     def count(self,**changes): return self.ok("report","dns/report",**{**dict(resolver="nextdns",kind="nextdns",answering=True,api_ok=True,queries_total=1000,queries_blocked=150,queries_month=9000),**changes})
@@ -165,12 +165,22 @@ class NextDns(Dns):
         self.clock += 1; r = self.one()
         self.assertEqual((False,"unknown",None,None,None),tuple(r[k] for k in ("fresh","api","queries_total","queries_month","blocked_pct")))
         self.assertEqual(1000,r["days"][0]["queries_total"])
-    def test_nothing_rings_when_it_is_silent_or_fails(self):
+    def hours(self,n):
         import alerts
-        for changes in ({},dict(answering=False,api_ok=False,queries_total=None,queries_blocked=None,queries_month=None)):
-            self.count(**changes)
-            for _ in range(5): self.clock += 3600; alerts.tick()
-        self.assertEqual(([],0),(self.alerts(),self.notices())); self.assertIsNone(self.one()["queries_month"])
+        for _ in range(n): self.clock += 3600; alerts.tick()
+    def test_a_quiet_reader_is_told_once_and_not_after_it_is_removed(self):
+        """HEALTH-4."""
+        self.count(); self.hours(2); self.assertEqual(0,self.notices())
+        self.hours(8); self.assertEqual((["contact"],1),([a["key"] for a in self.alerts()],self.notices()))
+        self.ok("owner","dns/forget",resolver="nextdns"); self.hours(2); self.assertEqual(([],1),(self.alerts(),self.notices()))
+    def test_figures_that_cannot_be_read_are_told_once(self):
+        """HEALTH-4."""
+        for _ in range(5): self.count(api_ok=False,queries_total=None,queries_blocked=None,queries_month=None); self.hours(1)
+        self.assertEqual((["api"],1),([a["key"] for a in self.alerts()],self.notices()))
+        self.count(); self.hours(1); self.count(); self.hours(1); self.assertEqual([],self.alerts())
+    def test_a_revoked_reader_rings_nothing(self):
+        self.count(); self.sql("UPDATE identities SET revoked=1 WHERE name='report'"); self.hours(8)
+        self.assertEqual(([],0),(self.alerts(),self.notices()))
     def test_a_reading_without_counts_does_not_erase_the_day(self):
         self.count(); self.clock += 60; self.count(queries_total=None,queries_blocked=None); r = self.one()
         self.assertEqual((None,1000,150),(r["queries_total"],r["days"][0]["queries_total"],r["days"][0]["queries_blocked"]))

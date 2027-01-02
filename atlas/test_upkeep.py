@@ -41,22 +41,37 @@ class Jobs(Case):
         with storage.db() as c: job_fetch.keep(c,dict(last=dict(at=job_fetch.moment(self.clock-ago),added=0,sources=[dict(name=f"Example source {n}",ok=x,why=None if x else SECRET) for n,x in enumerate(ok)])))
     def project(self):
         self.ok("owner","changes/projects",repo=REPO); self.scoped("reader","report")
-    def read(self):
-        self.ok("reader","changes/report",repo=REPO,private=False,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),trouble="limit")
+    def read(self,**brought):
+        """The reader reports. By default with a list, which is empty."""
+        self.ok("reader","changes/report",repo=REPO,private=False,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),**(brought or dict(changes=[])))
 
 class Allowance(Jobs):
     NAME = "Allowance reader"
-    def sent(self,ago=0): self.sql("UPDATE allowance_readers SET sent=? WHERE provider='claude'",self.clock-ago)
+    STOPPED = "Nothing heard for an hour, so the allowance figures stand still"
+    def sent(self,ago=0):
+        """A reader is named and signed in, and its last reading was this long ago."""
+        if not self.sql("SELECT 1 FROM identities WHERE name='meter'"):
+            self.scoped("meter","report"); self.sql("UPDATE allowance_readers SET reader='meter' WHERE provider='claude'")
+        self.sql("UPDATE allowance_readers SET sent=? WHERE provider='claude'",self.clock-ago)
     def test_it_is_listed_once_a_reading_arrived(self):
         self.watch.tick(); self.assertEqual(self.listed(),{})
         self.sent(); self.watch.tick(); self.assertEqual(self.states(),{self.NAME:("running",None)})
-    def test_a_reader_left_behind_by_a_move_is_told(self):
-        self.sent(); self.run_for(600)
-        # What a restore does to what is watched here.
-        self.sql("UPDATE allowance_readers SET reader=NULL"); self.sql("DELETE FROM service_latest")
-        self.start(); self.run_for(2*HOUR)
-        self.assertEqual(self.states(),{self.NAME:("stopped","Nothing heard for an hour, so the allowance figures stand still")})
-        self.assertEqual(self.told(),["Allowance reader is stopped: Nothing heard for an hour, so the allowance figures stand still"])
+    def test_a_reader_with_a_sign_in_that_stops_is_told_once(self):
+        """HEALTH-6."""
+        self.sent(); self.run_for(3*HOUR)
+        self.assertEqual(self.states(),{self.NAME:("stopped",self.STOPPED)})
+        self.assertEqual(self.told(),["Allowance reader is stopped: "+self.STOPPED])
+    def test_a_reader_that_is_not_set_up_raises_nothing(self):
+        """HEALTH-6. As after a restore on a new computer, or a switch off by the owner."""
+        for switch_off in ("UPDATE allowance_readers SET reader=NULL","UPDATE identities SET revoked=1 WHERE name='meter'"):
+            with self.subTest(switch_off):
+                self.sql("DELETE FROM identities WHERE name='meter'"); self.sql("DELETE FROM notices")
+                self.sent(); self.run_for(600); self.sql(switch_off); self.run_for(2*HOUR)
+                self.assertEqual((self.states()[self.NAME],self.told()),(("unknown",None),[]))
+    def test_an_open_notice_closes_silently_when_the_reader_is_switched_off(self):
+        self.sent(); self.run_for(2*HOUR); told = self.told(); self.assertEqual(len(told),1)
+        self.sql("UPDATE allowance_readers SET reader=NULL"); self.run_for(HOUR)
+        self.assertEqual((self.sql("SELECT 1 FROM alerts"),self.told()),([],told))
     def test_one_that_stopped_long_ago_is_not_listed(self):
         self.sent(upkeep.COPY+1); self.watch.tick(); self.assertEqual(self.listed(),{})
 
@@ -90,6 +105,18 @@ class List(Jobs):
         self.ok("owner","changes/projects",repo="sample-owner/other")
         self.ok("reader","changes/report",repo="sample-owner/other",private=False,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),trouble="limit")
         self.watch.tick(); self.assertEqual(self.states()["Pull request reader"],("running",None))
+    def test_a_reader_that_gets_no_list_is_told_once(self):
+        """HEALTH-5."""
+        self.project()
+        for _ in range(18): self.read(trouble="limit"); self.run_for(600)
+        words = "It runs, but has had no list from GitHub for an hour"
+        self.assertEqual((self.states()["Pull request reader"],self.told()),(("stopped",words),["Pull request reader is stopped: "+words]))
+    def test_a_pull_request_reader_whose_sign_in_was_revoked_raises_nothing(self):
+        """HEALTH-6."""
+        self.project(); self.read(); self.run_for(600); self.sql("UPDATE identities SET revoked=1 WHERE name='reader'"); self.run_for(3*HOUR)
+        self.assertEqual(self.told(),[])
+    def test_a_disconnected_bank_raises_nothing(self):
+        self.connect(); self.run_for(600); bank.file().unlink(); self.run_for(HOUR); self.assertEqual(self.told(),[])
     def test_a_sample_project_is_no_reader(self):
         self.ok("owner","changes/sample"); self.watch.tick(); self.assertEqual(self.listed(),{})
     def test_the_owner_may_rename_a_job(self):

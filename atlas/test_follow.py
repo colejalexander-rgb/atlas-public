@@ -103,10 +103,21 @@ class Updates(ApiCase):
         self.tell(holds=["programs"]); self.assertFalse(again(),"nobody asked")
         self.tell(holds=["programs","settings"],answered=press(commit=B,accept=["programs"])); self.assertTrue(again()); self.assertIsNone(self.get("owner","updates")["pull"])
         self.tell(holds=["settings"]); alerts.tick(); alerts.tick(); self.assertEqual([[follow.AGAIN]],lines())
-        self.tell(newest="c"*40); self.assertTrue(again(),"a newer version does not answer it"); self.clock += 7200; alerts.tick(); self.assertEqual(1,len(lines()))
+        self.tell(newest="c"*40); self.assertTrue(again(),"a newer version does not answer it"); self.clock += 7200; self.tell(newest="c"*40); alerts.tick(); self.assertEqual(1,len(lines()))
         self.tell(newest="c"*40); self.ok("owner","updates/pull"); asked = self.tell(newest="c"*40)["pull"]["asked"]; self.tell(newest="c"*40,holds=["settings"],answered=asked); alerts.tick(); alerts.tick()
         self.assertEqual([[follow.AGAIN]]*2,lines(),"a second press that installs nothing rings again"); self.assertEqual(asked,again())
         self.tell(newest=B,installed=B,behind=0); self.assertFalse(again()); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick(); self.assertEqual([follow.over(None,"updates","yes")],lines()[0])
+    def test_an_updater_that_goes_quiet_is_told_once(self):
+        """HEALTH-3."""
+        lines = lambda:[n["lines"] for n in self.get("owner","overview")["alerts"]["notices"]]
+        def wait(minutes):
+            for _ in range(minutes): self.clock += 60; alerts.tick()
+        alerts.started = self.clock-alerts.QUIET
+        wait(60); self.assertEqual([],lines(),"there never was one")
+        self.tell(); wait(9); self.assertEqual([],lines())
+        wait(60); self.assertEqual([[follow.QUIET_UPDATER]],lines())
+        self.tell(); alerts.tick(); self.clock += alerts.SETTLE; self.tell(); alerts.tick()
+        self.assertEqual(["The updater is reporting again"],lines()[0])
     def test_a_press_that_ended_otherwise_asks_for_no_yes(self):
         again = lambda:self.get("owner","updates")["report"]["again"]
         def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["settings"])["pull"]["asked"]

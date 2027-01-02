@@ -88,6 +88,8 @@ def classify(r):
 RESTORE_DAYS = 30
 DRIVE_HOT = 65     # °C. Above what an SSD sees at work
 BACKUP_MAX_HOURS = 48   # roadmap C7: a reporter may ask for less, never more
+MEMORY_HIGH,MEMORY_CLEAR = 90,85   # average percent of the last half hour. An open alert stays until it is clearly lower
+DISK_RISE,DISK_DAYS = 5,7          # points in a day before a pace means anything, and how soon full at that pace is told
 SIGN_IN_WARN_HOURS = 24 # a sign-in that is about to end is told this long before
 def recent(at):
     """Whether a restore was tested lately. Without a date, or with one still to come, nobody can tell."""
@@ -129,6 +131,8 @@ def problems(s):
     out += [alert("service:"+x["name"],f"{name}: {x['name']} is {x['state']}","unknown" if x["state"]=="unknown" else "problem")
             for x in s["services"] if x["state"]!="running"]
     if (s["disk_pct"] or 0)>=90: out.append(alert("disk",f"{name}: disk is {s['disk_pct']:.0f}% full"))
+    elif filling(s): out.append(alert("disk-filling",f"{name}: the disk is filling fast. It is {s['disk_pct']:.0f}% full and at the past day's pace is full within a week"))
+    if (s.get("memory_mean") or 0)>=MEMORY_HIGH: out.append(alert("memory",f"{name}: memory has stayed over {MEMORY_HIGH}% full"))
     if (s["temp_c"] or 0)>=90: out.append(alert("temperature",f"{name}: temperature is {s['temp_c']:.0f} °C"))
     d = s.get("drive") or {}
     if d.get("healthy") is False: out.append(alert("drive",f"{name}: the drive says it is failing"))
@@ -150,12 +154,21 @@ def problems(s):
     if not b["restore_verified"]: out.append(alert("restore",f"{name}: a restore has not been tested"))
     return out
 
+def filling(s):
+    now,low = s["disk_pct"],s.get("disk_low")
+    if now is None or low is None: return False
+    rise = now-low
+    return rise>=DISK_RISE and now+DISK_DAYS*rise>100
+
 def unread(s,key):
     """Whether this reading says nothing about an open problem, so it must not be taken as fixed."""
     if s["condition"]=="down": return key not in ("condition","contact")
     # The ended sign-in is told in place of these, which are not thereby fixed. Without a backup reading nothing is known.
     if s["backup"]["sign_in_ended"] and key in ("signin","backup"): return True
     if key.startswith("signin") and s["backup"]["status"]=="unknown": return True
+    if key=="memory": return s.get("memory_mean") is None or s["memory_mean"]>=MEMORY_CLEAR
+    # Past 90% the disk is told as full in place of filling, which is not thereby over.
+    if key=="disk-filling": return s["disk_pct"] is None or s["disk_pct"]>=90
     d = s.get("drive") or {}
     unsaid = dict(disk=s["disk_pct"],temperature=s["temp_c"],power=s.get("power"),**{"drive":d.get("healthy"),"drive-errors":None if s.get("unsure") else d,"drive-temperature":d.get("temp_c")})
     return key in unsaid and unsaid[key] is None
@@ -173,6 +186,7 @@ def over(s,key):
     if key.startswith("service:"): return f"{KNOWN.get(key[8:],key[8:])} is running again" if own else f"{name}: {key[8:]} is running again"
     if key in ("backup","restore","signin","signin-ended") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
     return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
+            "memory":f"{name}: memory is no longer staying high","disk-filling":f"{name}: the disk is no longer filling fast",
             "drive":f"{name}: the drive says it is healthy again","drive-errors":f"{name}: the drive's error count has held for a day",
             "drive-temperature":f"{name}: the drive is no longer too hot","drive-unread":f"{name}: the drive is read again, or has not been for a day","power":f"{name} is on mains power again",
             "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested",
@@ -190,7 +204,7 @@ def view(c,real=False):
     """The status. real leaves out sample hosts, resolvers and services, for a page without practice parts (PAGE-01 REAL-4)."""
     sources = [show(json.loads(x[0])) for x in c.execute("SELECT envelope FROM readings ORDER BY source")]
     import metrics, resolver, services
-    for s in sources: s.update(metrics.drive_news(c,s["id"],s["drive"]))
+    for s in sources: s.update(metrics.drive_news(c,s["id"],s["drive"]),**metrics.pressure(c,s["id"]))
     made_up = set()
     if real:
         sources = [s for s in sources if not s["simulated"]]

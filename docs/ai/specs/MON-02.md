@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-*State: planned. Being built.*
+*State: planned. Waits for a first notice of a new kind to be seen on the server.*
 
 ## MON-02 v1
 

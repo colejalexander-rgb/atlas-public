@@ -21,6 +21,7 @@ Commit = Annotated[str,Field(pattern="^[0-9a-f]{40}$")]
 Hold = Literal["data","settings","programs"]
 Outcome = Literal["updated","went-back","failed","stuck"]
 WORDS = {"went-back":"Atlas could not start its newest version, so it went back to the one before","stuck":"An update of Atlas was cut short and needs a person"}
+QUIET_UPDATER = "The updater has gone quiet, so Atlas stays on the version it has"
 AGAIN = "The update you asked for is not installed yet. It needs one more yes from you, under Development"
 _started = core.now()       # when this Atlas started. A page that was open before it needs time to be heard again
 _page = _sent = None        # when a page, and when an import by a program, was last heard
@@ -70,14 +71,16 @@ def view(c):
         waits=[*working(c),*wanted(c)])
 
 def alerting(c):
-    """For the alert code, like services.alerting. A silent updater is no problem: Atlas runs without it."""
-    r = row(c)["report"]
-    if not r: return []
+    """For the alert code, like services.alerting. Atlas runs without its updater, but stays on its version, so a silent one is told."""
+    now = row(c)
+    r = now["report"]
+    if not r: return []      # there never was one here
     bad = r["last"] and WORDS.get(r["last"]["outcome"])
     found = [("update",bad)] if bad else []
     if r.get("again"): found.append(("yes",AGAIN))
+    if not listening(now): found.append(("contact",QUIET_UPDATER))
     return [("updates","healthy",[dict(source="updates",key=k,level="problem",text=t) for k,t in found],[])]
-def over(c,name,key): return "The update no longer waits for your yes" if key=="yes" else "The problem with the update is settled"
+def over(c,name,key): return {"yes":"The update no longer waits for your yes","contact":"The updater is reporting again"}.get(key,"The problem with the update is settled")
 def again(c,before,req,said):
     """When the owner's press was that ended without an update, because the version needs a yes that the press did not give. It
     stays until something else is installed or the updater tried, also when a newer version comes meanwhile."""

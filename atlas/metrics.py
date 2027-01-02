@@ -78,6 +78,15 @@ def drive_news(c,source,drive):
     lost = any(low is not None for k,low in zip(COUNTERS,had) if k!="dropouts") and not any(now.get(k) is not None for k in COUNTERS if k!="dropouts")
     return dict(rose=rose,unsure=unsure,lost=lost)
 
+SUSTAINED = 30*60     # memory counts as high only by its average over this long, so one busy moment says nothing
+def pressure(c,source):
+    """What the past says of memory and disk: the average memory of the last half hour, and the lowest the disk was in the past day. MON-02."""
+    now = core.now()
+    n,total,count = c.execute("SELECT count(*),sum(memory_sum),sum(memory_n) FROM metric_slots WHERE source=? AND slot>? AND memory_n>0",
+        (source,int(now//SLOT)-SUSTAINED//SLOT)).fetchone()
+    low, = c.execute("SELECT min(disk_max) FROM metric_hours WHERE source=? AND hour>?",(source,int(now//3600)-24)).fetchone()
+    return dict(memory_mean=total/count if n>=SUSTAINED//SLOT-1 else None,disk_low=low)
+
 def history(c,source,name):
     """One host's graphs over one of RANGES: a point for each step, where a step nothing reported in has no figures."""
     step,count = RANGES[name]
