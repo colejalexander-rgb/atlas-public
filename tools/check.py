@@ -51,7 +51,7 @@ SPECS = {
     'docs/ai/specs/LINE-03.md': ('294d78b14f02', 'LINE-03 v1', {'FIRST-1','FIRST-2','FIRST-3','FIRST-4','FIRST-5','FIRST-6'}),
     'docs/ai/specs/LINE-04.md': ('b891ad03c4c7', 'LINE-04 v1', {'PULL-1','PULL-2','PULL-3','PULL-4','PULL-5','PULL-6','PULL-7'}),
     'docs/ai/specs/STICK-01.md': ('fe43336a92b3', 'STICK-01 v1', {'STICK-1','STICK-2','STICK-3','STICK-4','STICK-5','STICK-6'}),
-    'docs/ai/specs/TICK-01.md': ('eaac0b9b7617', 'TICK-01 v1', {'TICK-1','TICK-2','TICK-3','TICK-4'}),
+    'docs/ai/specs/TICK-01.md': ('90b495904cfa', 'TICK-01 v2', {'TICK-1','TICK-2','TICK-3','TICK-4','TICK-5','TICK-6','TICK-7'}),
     'docs/ai/specs/GATE-03.md': ('7538ee3b22cd', 'GATE-03 v2', {'GATE-10','GATE-11','GATE-12','GATE-13'}),
     'docs/ai/specs/CHAT-01.md': ('ebaecbf3a576', 'CHAT-01 v1', {'CHAT-1','CHAT-2','CHAT-3','CHAT-4','CHAT-5','CHAT-6','CHAT-7'}),
     'docs/ai/specs/CHAT-02.md': ('ebaecbf3a576', 'CHAT-02 v1', {'CHAT-8','CHAT-9','CHAT-10','CHAT-11'}),

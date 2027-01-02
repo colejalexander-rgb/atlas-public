@@ -43,7 +43,7 @@ For Atlas that is `sudo systemctl start atlas-drive-copy`, then `sudo systemctl 
 
 ## 3. Sandbox
 
-A practice copy with made-up data, on any computer with Docker that does not run the live Atlas. Port 8876 must be free. Never use a key or password that is really in use. From the root of a fresh clone, on Linux:
+A practice copy with made-up data, never on the computer of the live Atlas, and never with a key in use. Port 8876 must be free. From a fresh clone:
 
     (umask 077; set -C; python3 -c 'import secrets; print("ATLAS_OWNER_TOKEN="+secrets.token_urlsafe(32))' > .env)
     sudo docker compose -p atlas-review build atlas
@@ -52,9 +52,9 @@ A practice copy with made-up data, on any computer with Docker that does not run
     curl -f http://127.0.0.1:8876/v1/health
     curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8876/state
 
-The last line must print 404. The `.env` line refuses to replace an existing file, because that would lose its owner token. In PowerShell enter `$env:ATLAS_OWNER_TOKEN = Read-Host "Paste the owner token"` in its place, leave out `sudo` and use `curl.exe`.
+The last line must print 404. The `.env` line refuses to replace a file, which would lose its token. In PowerShell enter `$env:ATLAS_OWNER_TOKEN = Read-Host "Paste the owner token"` in its place, leave out `sudo` and use `curl.exe`.
 
-- Docker publishes Atlas on 127.0.0.1 only. Keep it so: Atlas trusts the headers of whatever reaches it, so only the local HTTPS proxy may.
+- Keep Atlas on 127.0.0.1: it trusts the headers of whatever reaches it.
 - On a computer that runs other apps use `-f atlas/compose.yaml -f atlas/compose.desktop.yaml` in place of `-p atlas-review`. That adds limits and a project and volume of its own.
 - Stop it with `down`, never with `-v`, which deletes the data.
 
@@ -65,7 +65,7 @@ Tailscale is the only way in from outside. Never turn on Funnel or open a router
     tailscale serve status && tailscale funnel status
     sudo tailscale serve --bg --https=443 http://127.0.0.1:8876
 
-It stays after a restart. `sudo tailscale serve --https=443 off` stops it. Atlas answers only at the name in `ATLAS_TS_HOST`. If it refuses the address, look at the Host and HTTPS headers of the proxy, and do not loosen the list of allowed names. Turning HTTPS on can show the computer's name in public certificate records.
+It stays after a restart. `sudo tailscale serve --https=443 off` stops it. Atlas answers only at the name in `ATLAS_TS_HOST`. If refused, check the proxy's Host and HTTPS headers rather than loosen the allowed names. HTTPS can put the computer's name in public certificate records.
 
 After a change to the network or the sign-in, check with Wi-Fi off on the phone:
 
@@ -90,7 +90,7 @@ The switch is `ATLAS_PASSKEYS`. It works only at the https address, never at 127
 1. Sign in with the owner token. Under **Settings**, **Devices that can sign in**, name the device and press **Add this device**.
 2. Press **Make a code for another device**. On the other device open the same address, choose **Add this device**, and type the code.
 
-**Remove** a lost device under Settings from another one, or with the owner token, so keep that in the password manager. If the owner token leaks, change it and also remove every device you do not know, because added devices stay. Everyone who can unlock the device can sign in, and Apple may copy the passkey to your other Apple devices. Approve Windows Hello only when you just pressed a button for it. Treat an open code like a key. Switching passkeys off signs out every page that used one, for good.
+**Remove** a lost device under Settings, with another device or the owner token, which belongs in the password manager. If the token leaks, change it and remove unknown devices. Whoever can unlock a device can sign in, and Apple may copy the passkey to your other devices. Approve Windows Hello only after your own press. Treat an open code like a key. Switching passkeys off signs out every page that used one, for good.
 
 ### Chat with ChatGPT
 
@@ -112,7 +112,7 @@ Load boards inside Atlas have a switch on the page ([rules](apps/burble.md#load-
 
 The switch is `ATLAS_JOB_FETCH`. Atlas then asks job boards every 12 hours, and an employer on Workday about once a day. They see the home's internet address, the employers asked about and the search words. Switched off, what was fetched stays. The paid service for Workday (JOB-28) stays off: leave `ATLAS_ADZUNA_ID` and `ATLAS_ADZUNA_KEY` empty.
 
-Once Atlas runs, change employers, searches and local jobs on the page, in Job Search under **Settings**. Files are needed only the first time or after a loss. Run these in atlas/ of a checkout, with the owner's sign-in in ATLAS_OWNER_TOKEN. Without `--url` they only check the file:
+Change employers, searches and local jobs in Job Search under **Settings**. Files are only for the first time or after a loss. Run these in atlas/ of a checkout, with the owner's sign-in in ATLAS_OWNER_TOKEN. Without `--url` they only check the file:
 
     python job_search_import.py --settings FILE.json --url ADDRESS
     python job_search_import.py --searches FILE... --url ADDRESS
@@ -122,7 +122,7 @@ Once Atlas runs, change employers, searches and local jobs on the page, in Job S
 - `--settings FILE.json --local EXAMPLE.yaml PROFILE.yaml` writes the older app's list of local jobs into FILE. It only reads those two and needs PyYAML.
 - **Get the list** downloads about 35 MB from codeload.github.com, only when pressed. The result is in no backup.
 
-**LinkedIn and Indeed** are a switch of their own, only for the owner to turn on. Both sites forbid automated reading in their terms and may refuse this address for a while, also in the owner's own browser. Atlas asks about once a day, sends no sign-in and stops for a day at the first refusal. Add `:compose.words.yaml` to the end of the line `COMPOSE_FILE=` in .env, with `ATLAS_JOB_FETCH=on` in the same file, and use the `up` line. The reading program gets a container of its own, without network, data or sign-in. To switch it off take the file out again and use the `up` line with `--remove-orphans`.
+**LinkedIn and Indeed** are a switch only the owner turns on. Both forbid automated reading and may refuse this address for a while, also in the owner's browser. Atlas asks about once a day without a sign-in and stops for a day at a refusal. Add `:compose.words.yaml` to the end of the line `COMPOSE_FILE=` in .env, with `ATLAS_JOB_FETCH=on` in the same file, and use the `up` line. The reading program gets a container of its own, without network, data or sign-in. To switch it off take the file out again and use the `up` line with `--remove-orphans`.
 
 **Going back to an older Atlas** needs nothing more with the backup from before the update. An older version refuses newer records: take `local` out of the rules and `jobspy` out of the lists first, and before JOB-27 the columns `why` and `about` out of job_dropped.
 
@@ -148,11 +148,11 @@ Once Atlas runs, change employers, searches and local jobs on the page, in Job S
     cd atlas && sudo docker compose up -d --wait
     sudo systemctl start atlas-server-updater.timer atlas-drive-copy.timer
 
-Start only the timers that were on. It takes the newest copy. `--copy atlas-DATE.db` names an older one. If it is interrupted, run it again: the old or the new database is in place at every moment. The replaced file stays in the volume as before-restore-DATE.db.
+Start only the timers that were on. It takes the newest copy or the one `--copy atlas-DATE.db` names. If it is interrupted, run it again: the old or the new database is in place at every moment. The replaced file stays in the volume as before-restore-DATE.db.
 
 **To go back to an older version** also check out its commit with `sudo -u atlas-updater git -C /srv/atlas checkout COMMIT` and `sudo docker compose build`, before the restore. Use a copy from before the update. The updater's own are in /var/lib/atlas-updater/AtlasUpdater/backups, marked `.before-update`. Switch automatic updates off first, or the same version returns. Run `sudo -u atlas-updater git -C /srv/atlas switch main` before the next update.
 
-**What a restore does, always.** What was recorded since the copy is lost. Every limited sign-in and every device is signed out, and providers, agents and automatic updates are off, so nothing you removed since can come back. Sign in with the owner token, add the devices again and give each program a new sign-in. The connections to the bank and ChatGPT and the keys for alerts are in no copy. A copy that holds a trigger or a view is refused, because Atlas makes none.
+**What a restore does, always.** It loses what was recorded since the copy, signs out every limited sign-in and device, and switches providers, agents and automatic updates off. Sign in with the owner token, add the devices again and give each program a new sign-in. Bank and ChatGPT connections and alert keys are in no copy. A copy that holds a trigger or a view is refused, because Atlas makes none.
 
 ### Bring back one app
 
@@ -161,7 +161,7 @@ One app can go back to a copy while the others keep everything. Stop the same ti
     sudo python3 -B install/restore_app.py /srv/atlas-backup finance --dry-run
     sudo python3 -B install/restore_app.py /srv/atlas-backup finance
 
-The first changes nothing and says how many rows would go and come. The other names are job-search, gigcheck, burble, food, resale and income. It refuses while Atlas runs and keeps a fresh copy of everything in before-one-app first. Going back is the same line with `--copy` and the name it gave. A copy with a table or column this version does not know is refused. Every new table of an app must be listed under that app in atlas/recovery.py, and no output may show a record. Not yet tried on the real database.
+The first only says how many rows would change. The other names are job-search, gigcheck, burble, food, resale and income. It refuses while Atlas runs and keeps a fresh copy of everything in before-one-app first. Going back is the same line with `--copy` and the name it gave. A copy with a table or column this version does not know is refused. Every new table of an app must be listed under that app in atlas/recovery.py, and no output may show a record. Not yet tried on the real database.
 
 ## 7. A copy in Google Drive
 
@@ -171,12 +171,12 @@ Every hour atlas-drive-copy copies the database to /srv/atlas-backup and sends i
 
 What holds for every change to them:
 
-- A copy counts only when Google lists both its files with the right size and checksum. A copy that changed since it was made is never sent.
+- A copy counts only when Google lists both files with the right size and checksum. A changed copy is never sent.
 - Seven days and four weeks stay, with the copies from before the last five updates and any that hold many more records of an app. Only files with Atlas's names are ever removed.
 - A copy under three quarters of the largest one removes nothing and counts as a failure, until the owner runs it once with `--accept-smaller`.
 - The sign-in reaches only files that this client made. Never make another client for the same copies: Google shows them only to the first. The client and the sign-in are in a file only root reads, and are never printed.
 - The timers run as root, so they run only programs that root alone can change, and refuse copies that others can read.
-- Status gets dates and results only. It shows a copy over 3 hours old, a failed test or one over 3 days old, and reminds you a day before the sign-in ends.
+- Status gets dates and results only. It shows a copy over 3 hours old or a test failed or over 3 days old, and warns a day before the sign-in ends.
 
 **A second look from outside.** [drive_watch.gs](../../home/monitoring/drive_watch.gs) runs in the owner's Google account once a day, without AI, and emails when the newest whole copy is over 48 hours old, missing or much smaller. With no trouble it writes once a month, so a missing monthly email means that it stopped. It reads names, sizes and times only. It cannot tell whether a copy can be restored: the daily test does.
 
@@ -184,9 +184,9 @@ What holds for every change to them:
 
 ### An encrypted copy in Google Drive
 
-Built and set aside, and only with the owner's yes. install/offsite_backup.py encrypts each finished copy with [restic](https://restic.net) and sends it with [rclone](https://rclone.org). It has not run with the real Google. `linux/backup.py` does the same to a disk or share ([SETUP.md](setup/SETUP.md#12-encrypted-backup-and-a-restore-test)).
+Built, set aside and only with the owner's yes, install/offsite_backup.py encrypts each finished copy with [restic](https://restic.net) and sends it with [rclone](https://rclone.org). It has not run with the real Google. `linux/backup.py` does the same to a disk or share ([SETUP.md](setup/SETUP.md#12-encrypted-backup-and-a-restore-test)).
 
-**The password is the only key.** Nobody can reset it, and without it the copies are worthless. Use 20 or more plain characters, and keep it in the password manager and on paper, never in Google Drive, a chat or this repository. It does not protect from somebody who controls the server, because the password is saved there.
+**The password is the only key**, and nobody can reset it: without it the copies are worthless. Use 20 or more plain characters, and keep it in the password manager and on paper, never in Google Drive, a chat or this repository. The server holds it too, so it does not protect from whoever controls the server.
 
 **Your own Google client,** which the plain copies need too:
 
@@ -196,7 +196,7 @@ Built and set aside, and only with the owner's yes. install/offsite_backup.py en
 
 Then, as root on the server: `restic version` must say 0.17.1 or later. Make the connection `atlas-drive` with `rclone config create`, scope `drive.file`, in /root/AtlasOffsite/rclone.conf. Run `python3 -B install/offsite_backup.py init`, `run /srv/atlas-backup` and `drill --ask`, which brings the copy back with the password you type and must say `"matches": true`. Prove it once more from a download alone with `fetch NEW-FOLDER --repository DOWNLOADED-FOLDER --ask`. Only then make it a timer, and end the unencrypted copies only after a week without a problem and another yes.
 
-If somebody may have had the password or the connection, change the Google password, remove the app there, rename the folder AtlasEncrypted and start again with a new password.
+If the password or connection may have leaked, change the Google password, remove the app there, rename the folder AtlasEncrypted and start again with a new password.
 
 ### Try the rebuild beside the running Atlas
 
@@ -213,7 +213,7 @@ This restores a copy into a second Atlas on port 8877, with every outside connec
 
 The second line waits for a new token of 40 or more letters and digits. COPY-FOLDER holds a copy and its `.json` downloaded from Google. The last line prints `same` or `different` for six kinds of records. A difference can also mean that the running Atlas changed after the copy.
 
-Then `again down`, `docker volume rm atlas-rebuild_state`, delete COPY-FOLDER and leave the root shell with `exit`. **Type that name exactly:** `atlas_state`, without `rebuild`, is the data of the running Atlas.
+Then `again down`, `docker volume rm atlas-rebuild_state`, delete COPY-FOLDER, `exit`. **Type that name exactly:** `atlas_state`, without `rebuild`, is the data of the running Atlas.
 
 ## 8. Show your real pull requests
 
@@ -224,13 +224,13 @@ Then `again down`, `docker volume rm atlas-rebuild_state`, delete COPY-FOLDER an
 - To take a program's access away, open **List identities** under **Settings** and revoke its name.
 - To stop one: `sudo systemctl disable --now NAME.timer`.
 
-linux/changes_reader.py (timer atlas-server-changes) asks GitHub every ten minutes for the open pull requests of the listed public projects. It has no GitHub key, so it reads only what everybody can read. Private projects are not covered. It also downloads the main branch of atlas-public into ~/AtlasReader/atlas.git to count **Lines of code**. If the log keeps saying `lines not counted`, delete that folder.
+linux/changes_reader.py (timer atlas-server-changes) asks GitHub every ten minutes for the open pull requests of the listed public projects, without a key, so private ones are not covered. It also downloads the main branch of atlas-public into ~/AtlasReader/atlas.git to count **Lines of code**. If the log keeps saying `lines not counted`, delete it.
 
-Name the projects on the page under **Choose the projects**. `ATLAS_LIVE_STATUS=on` must be set, or Atlas refuses real readings. To look without sending anything: `python3 linux/changes_reader.py --live --print`, with `--token-file` and `--state` as the service names them. The log is ~/AtlasReader/log.txt.
+Name the projects on the page under **Choose the projects**. `ATLAS_LIVE_STATUS=on` must be set, or Atlas refuses real readings. To send nothing: `python3 linux/changes_reader.py --live --print`, with `--token-file` and `--state` as the service names them. The log is ~/AtlasReader/log.txt.
 
 ## 9. Show this computer on Status
 
-Three programs, set up by [SETUP.md step 13](setup/SETUP.md#13-show-the-servers-status-in-atlas) and [SERVER.md](setup/SERVER.md#network-activity). What each figure means is in [monitoring.md](setup/monitoring.md).
+Three programs, from [SETUP.md step 13](setup/SETUP.md#13-show-the-servers-status-in-atlas) and [SERVER.md](setup/SERVER.md#network-activity). [monitoring.md](setup/monitoring.md) explains the figures.
 
 | Program | Sends | As |
 |---|---|---|
@@ -238,53 +238,53 @@ Three programs, set up by [SETUP.md step 13](setup/SETUP.md#13-show-the-servers-
 | linux/drive_reader.py, every five minutes | The drive's own health figures, through a file the reporter reads | The administrator, reads only |
 | linux/network_reader.py, each second | What the network cards received and sent | A user without rights |
 
-The server is called linux-host there. No file name, serial number or error text is sent. Without `--live` a reading is marked as sample data.
+Atlas calls it linux-host. No file name, serial number or error text is sent. Without `--live` a reading is marked as sample data.
 
 ## 10. Alerts on your iPhone
 
-Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, Tailscale on the phone and the https address of section 4. It rings for real readings only.
+Atlas can ring on the iPhone when something breaks, for real readings only. It needs iOS 18.4 or later, Tailscale and the https address of section 4.
 
 1. In Safari open Atlas's https address. Press Share, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
 2. Open Atlas from the new icon and sign in there. If Face ID is refused, add the phone again there with a code from another device.
 3. In **Settings**, under **Alerts on this phone**, press **Turn on alerts** and allow it. **Send a test alert** should arrive within seconds.
 
-A new problem rings within about a minute. The news that one is over arrives without a sound. If Apple cannot be reached, Atlas tries for six hours and then drops the notice.
+A new problem rings within about a minute, and its end arrives silently. Atlas tries Apple for six hours.
 
-**What leaves the house.** Apple sees the home's internet address, and when, to which phone and how long a message was. The words are encrypted for that phone. They name machines and services and what is wrong, never an amount, an employer or a posting. To hide them on the lock screen, turn off Show Previews for Atlas.
+**What leaves the house.** Apple sees the home's address, and when, to which phone and how long a message was. The words are encrypted and hold no amount, employer or posting. Turn off Show Previews to hide them on the lock screen.
 
-**To undo it** press **Turn off** on the card, for a lost phone from any other device. The keys are in push.json beside the database, in no backup. After a restore on a new computer turn alerts on again. Never start a second Atlas on a copy of that folder: it would ring too.
+**To undo it** press **Turn off**, for a lost phone from any device. The keys are in push.json, in no backup, so turn alerts on again after a restore. A second Atlas on a copy of that folder would ring too.
 
 ## 11. An email when this computer is off
 
-Atlas cannot tell you that its own computer is off. [Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can. The timer atlas-server-checkin checks in every five minutes, and the service emails when the check-ins stop.
+[Healthchecks.io](https://healthchecks.io/pricing), free for 20 checks, emails when the timer atlas-server-checkin stops checking in every five minutes.
 
-- The server stays on, so any silence is a fault, by day and by night. The check has **Period** 5 minutes and **Grace Time** 20 minutes.
-- Whoever has the check's address can fake a check-in, so keep it private. It stays in ~/AtlasCheckin/address and is never printed or logged.
-- The service sees the account's email address, the home's internet address and when the server is on. Nothing else is sent.
+- Any silence is a fault. The check has **Period** 5 minutes and **Grace Time** 20 minutes.
+- Keep the check's address private, as it allows faked check-ins. It stays in ~/AtlasCheckin/address.
+- The service sees the account's email, the home's address and when the server is on.
 - The email means that the server is off or stuck, or the home's internet is down. It says nothing about Atlas itself.
 
 Test it once: disable the timer, wait 25 minutes for the email, and enable it again. Before a planned shutdown press **Pause** on the check. The next check-in ends the pause.
 
 ## 12. Show what NextDNS blocked
 
-install/nextdns_reporter.py asks NextDNS how many names it looked up and blocked, for the **Network** page. It never asks which names, and changes nothing there.
+install/nextdns_reporter.py asks NextDNS only for counts of lookups and blocks, for the **Network** page, and changes nothing there.
 
-**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the account. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or a command line.
+**The key is powerful:** NextDNS has no read-only key, so treat it as able to change the account. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or a command line.
 
 1. In /srv/atlas throughout. Make a key under **API** on [NextDNS's account page](https://my.nextdns.io/account) and put it into that file: `umask 077; mkdir -p ~/AtlasNextDNS; nano ~/AtlasNextDNS/key`.
 2. `python3 install/nextdns_reporter.py --print` shows what it would send. With several profiles put the ID into ~/AtlasNextDNS/profile.
 3. Paste the first four lines of [SERVER.md](setup/SERVER.md#their-sign-ins), then `save nextdns-reader-server-1 ~/AtlasNextDNS/token; umask 022`. A used name needs the next number.
 4. `sudo python3 -B install/server_timers.py /etc/systemd/system nextdns && sudo systemctl daemon-reload && sudo systemctl enable --now atlas-server-nextdns.timer && sudo systemctl start atlas-server-nextdns`.
 
-The counts read unknown when the last reading is over three hours old, and a notice follows if they stay so. A day's count covers the 24 hours before its last reading, so days cannot be added up. To undo it `sudo systemctl disable --now atlas-server-nextdns.timer`, delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
+Counts over three hours old read unknown, then a notice follows. A day's count covers 24 hours, so days cannot be added up. To undo it `sudo systemctl disable --now atlas-server-nextdns.timer`, delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
 
 ## 13. Stay on the newest main
 
-install/updater.py (timer atlas-server-updater) runs every minute and keeps Atlas on the newest main. A merge to main is therefore a deployment. The switch is under **Development**: **Switch automatic updates on**, or **Pull from main** for one update.
+install/updater.py (timer atlas-server-updater) runs every minute and keeps Atlas on the newest main. So a merge is a deployment. The switch is under **Development**: **Switch automatic updates on**, or **Pull from main** for one update.
 
 **What it may install.** Only the newest commit of main on which GitHub's jobs portable, docker and browser all passed, and only when the installed version is an earlier commit without local changes. Skipped, missing or unreadable counts as not passed.
 
-**When.** While nobody uses a page and nothing runs in Atlas, at most once an hour. A tap, key press or scroll holds it back for about five minutes. A page that is only open does not. A press works while pages are open and lapses after an hour. It never skips the checks or the backup.
+**When.** At most hourly, while nothing runs in Atlas and no tap, key or scroll was seen for five minutes. A press works while pages are in use, lapses after an hour and never skips checks or backup.
 
 **What waits for your yes,** for that one version, which the page names:
 
@@ -295,11 +295,11 @@ install/updater.py (timer atlas-server-updater) runs every minute and keeps Atla
 
 Settings that bring in anything from outside the checkout are never installed, also after a yes. A change that adds or alters stored data installs by itself, and the page names the tables afterwards.
 
-**How.** A backup, the new image, a trial start on a copy without network, then the switch and a check that it answers, still asks for a sign-in and has lost no records. If one fails, the version before comes back with its exact database and sign-ins, and that version is not tried again by itself. The databases from before the last five updates stay in the volume as before-update-DATE.db, and what a failed version wrote as failed-update-DATE.db.
+**How.** A backup, the new image, a trial start on a copy without network, then the switch and a check that it answers, still asks for a sign-in and has lost no records. If one fails, the old version returns with its database and sign-ins, and the new one is not retried by itself. The databases from before the last five updates stay in the volume as before-update-DATE.db, and what a failed version wrote as failed-update-DATE.db.
 
 **When you change Atlas:** a setting that decides what a start clears must be added to `NEEDED` in install/updater.py in the same pull request, or the trial gives a false answer. The trial lasts two seconds. It does not see values written over in place, or rows removed later. The updater has no GitHub key and no way in from GitHub. Atlas can only say "you may" or "please".
 
-**What it does not renew:** the copies of programs in /usr/local/lib ([SERVER.md](setup/SERVER.md#after-an-update)).
+**Not renewed:** the programs' copies in /usr/local/lib ([SERVER.md](setup/SERVER.md#after-an-update)).
 
 **How things stand.** This changes nothing. `trouble` must be null:
 
@@ -314,32 +314,32 @@ Settings that bring in anything from outside the checkout are never installed, a
 | `github` | Main could not be looked at |
 | `image` | The code was updated but not built |
 
-**When it says that a person is needed,** an update was cut short, and over 30 minutes passed or going back failed. Nothing is changed any more.
+**When it says that a person is needed,** an update was cut short and could not go back, or over 30 minutes passed. It changes nothing more.
 
 1. Read the end of /var/lib/atlas-updater/AtlasUpdater/log.txt with `sudo tail`, and `sudo docker compose ps`.
 2. If Atlas works, delete under-way.json in that folder, and updates go on.
 3. If not, `updater --go-back`. It puts back the version and the database from before the update, sign-ins included. What was recorded since is set aside in a failed-update file.
 
-**Going back later,** because of a fault you find yourself: switch the updates off first, then [section 6](#6-installed-on-the-server).
+**Going back later,** for a fault you find: switch updates off, then [section 6](#6-installed-on-the-server).
 
 ## 14. Read the AI allowance by itself
 
-install/allowance_reader.py (timer atlas-server-allowance, every 20 minutes) asks Claude Code, signed in by you on the server, what is left of the week and of the five hours. No model is asked, so it uses none of the allowance, and it never opens a sign-in file. It refuses to answer for a paid key.
+install/allowance_reader.py (timer atlas-server-allowance, every 20 minutes) asks Claude Code, signed in by you on the server, what is left of the week and of the five hours. It asks no model, opens no sign-in file and refuses a paid key.
 
 1. `claude auth login` as your own user on the server.
 2. `python3 install/allowance_reader.py --provider claude --print` sends nothing. Compare it with the account's usage page. "Not found" means that the command-line program is not installed for this user.
 3. Make its sign-in and name it as the reader, by [SERVER.md](setup/SERVER.md#their-sign-ins). Until it is named, Atlas refuses its readings.
 
-After an hour without a reading the fuel gauge, if on, holds agents back, and Services says that the reader is silent. Typing one in still works. For Codex leave out `--provider claude` and name the reader for it too.
+Without a reading for an hour, the fuel gauge, if on, holds agents back and Services calls the reader silent. Typing still works. For Codex leave out `--provider claude` and name the reader for it too.
 
 ## 15. Let agents work with Claude
 
-**Not set up on the server, and no way has been tried there.** install/connect_agents.py was made for Windows. It also needs Claude Code for the same user who runs it, and on the server the settings and Docker belong to other accounts. Prepare that as a change of its own first. The rules for agents are in [ACTIVATION.md](ACTIVATION.md).
+**Not set up or tried on the server.** install/connect_agents.py was made for Windows, and on the server Claude Code, the settings and Docker belong to different accounts, which needs a change first. The rules for agents are in [ACTIVATION.md](ACTIVATION.md).
 
 What it does, and what stays the same on any computer:
 
 1. It builds the sandbox and the loop's container, which needs 4 GB for Docker, and makes the network `atlas-gate-out`.
-2. The owner signs Claude in twice. The first sign-in can only ask Claude and stays in a volume that nothing else mounts. The second lets Atlas see how much of the week is left. Nobody else types the codes.
+2. The owner, and nobody else, signs Claude in twice: once only to ask it, kept in a volume of its own, and once to read what is left of the week.
 3. The owner checks that extra paid usage is off, and types `yes`. Nothing real starts before that.
 
 `--look` says how things stand, `--sign-in` makes a new sign-in, and `--off` takes everything back. **Stop all work** in Atlas ends what runs at once. After a restore run it again. To end the sign-in at Claude, remove it in the account's settings on claude.ai.
@@ -348,12 +348,12 @@ Each result waits for the owner in Atlas. The Software Architect and the Test En
 
 ## 16. Let accepted work become a pull request
 
-After your yes, a result that you accept in Atlas becomes a pull request at GitHub within about two minutes. A small program without AI opens it, in a container with no data of Atlas. It never merges.
+After your yes, a result that you accept in Atlas becomes a pull request at GitHub within about two minutes. A program without AI or Atlas data opens it and never merges.
 
     cd /srv/atlas && sudo python3 -B install/connect_github.py
 
-1. It asks for the file of your private words, one a line. Atlas searches everything for them before it leaves, and sends nothing without the list.
-2. It shows a page of GitHub and what to choose there: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Make the key and paste it into the window. It stays hidden, and nobody else should see it.
+1. It asks for your private words, one a line in a file. Nothing is sent without it, or with one of them.
+2. It shows what to choose at GitHub: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Paste the new key into the window, and show it to nobody.
 3. Type `yes`. What you accepted before is not sent, unless you press **Send it to GitHub** at that job under **Development**.
 
 `--look` says how things stand, `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore run it again. Where the page says Connect-GitHub.cmd, use this line.
