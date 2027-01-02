@@ -16,8 +16,19 @@ class Hardening(unittest.TestCase):
                 self.assertEqual(r.headers['x-frame-options'],'DENY')
                 self.assertEqual(r.headers['referrer-policy'],'no-referrer')
                 self.assertEqual(r.headers['cross-origin-opener-policy'],'same-origin')
-                self.assertEqual(r.headers['cache-control'],'no-store')
+                page=r.url.path=='/' and r.status_code==200
+                self.assertEqual(r.headers['cache-control'],'no-cache' if page else 'no-store')
                 self.assertIn("frame-ancestors 'none'",r.headers['content-security-policy'])
+    def test_the_page_alone_may_be_kept_and_is_asked_about(self):
+        # SPEED-06. The tag comes from the page's bytes, so a changed page is sent again and an unchanged one is not.
+        first=self.c.get('/'); tag=first.headers['etag']
+        self.assertEqual(tag,'"'+hashlib.sha256(first.content).hexdigest()[:32]+'"')
+        for sent in (tag,'W/'+tag,'"old", '+tag):
+            r=self.c.get('/',headers={'If-None-Match':sent})
+            self.assertEqual((r.status_code,r.content,r.headers['etag'],r.headers['cache-control']),(304,b'',tag,'no-cache'))
+        old=self.c.get('/',headers={'If-None-Match':'"an-older-page"'}); self.assertEqual((old.status_code,old.content),(200,first.content))
+        self.assertEqual(self.c.get('/',headers={'If-None-Match':tag,'Host':'bad'}).status_code,400)
+        data=self.get('overview',{}); self.assertNotIn('etag',data.headers)
     def test_only_the_page_script_may_run(self):
         r=self.c.get('/')
         policy=dict(p.strip().split(' ',1) for p in r.headers['content-security-policy'].split(';'))
