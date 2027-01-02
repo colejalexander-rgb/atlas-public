@@ -23,7 +23,7 @@ In your words: "a platform and eventually persistent agent for running various t
 
 **Not built:** the agent. It may later suggest ideas, sort data and report.
 
-[STATUS.md](../../ai/STATUS.md#other-apps) has every feature and what it waits for.
+Each feature's page in the [specs folder](../../ai/specs) says at its top what it waits for.
 
 ## What is next, in order
 

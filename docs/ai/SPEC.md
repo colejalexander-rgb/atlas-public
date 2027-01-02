@@ -100,7 +100,7 @@ Run python verify.py. For an independent audit compare the branch with main, inc
 
 From JOB-02 on, each spec is one file in docs/ai/specs, committed alone before its code. tools/check.py names that commit as the baseline and compares the text.
 
-The list of them, with the state of each and of the specs on this page, is [docs/ai/STATUS.md](STATUS.md).
+The list of them, with the state of each and of the specs on this page, is printed by `python tools/status.py`.
 
 The agreed sections on this page keep the folder names of their day. Since 31 December 2026 process is called tools, the apps lie in apps, and the specs and the guides in docs ([DOCS-02](specs/DOCS-02.md)).
 

@@ -53,6 +53,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     rows = lambda:gig.locator("summary",has_text="How it adds up").count(); had = rows(); shift(2)
     expect(comes(lambda:rows()>had,True,8),"the new shift does not show"); page.wait_for_timeout(500)
     expect(page.evaluate("document.activeElement.textContent.startsWith('How it adds up')&&document.activeElement.parentElement.open"),"a list drawn anew drops the keyboard or folds shut")
+    # Rows with buttons of the same words: a new row on top does not move the keyboard to another record.
+    page.get_by_role("button",name="Remove the").last.focus()
+    held = lambda:page.evaluate("[document.activeElement.tagName,document.activeElement.closest('details')?.textContent]"); was = held(); had = rows(); shift(3)
+    expect(comes(lambda:rows()>had,True,8),"the third shift does not show"); page.wait_for_timeout(500)
+    expect(was[0]=="BUTTON" and held()==was,f"the keyboard moved to another record: {was} {held()}")
     page.evaluate(hide,True); page.wait_for_timeout(1200); expect(page.evaluate("live.stream===null"),"the stream stays open on a hidden page")
     page.evaluate(hide,False); expect(comes(lambda:box.locator("small").first.inner_text(),"Live")=="Live","the stream does not come back")
     tab(page,"Today").click(); page.wait_for_timeout(800); expect(not box.is_visible(),"the live figures show outside Status")
