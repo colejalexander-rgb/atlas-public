@@ -6,7 +6,7 @@
 
 ## LOCAL-01 v2
 
-2 January 2027. [Issue 226](https://github.com/colejalexander-rgb/atlas-public/issues/226), batch L2 of issue 242, the sprint the owner queued. Large: a program that listens on the desktop, and private text. Starts at 0506c823.
+2 January 2027, second wording after the reader. [Issue 226](https://github.com/colejalexander-rgb/atlas-public/issues/226), batch L2 of issue 242, the sprint the owner queued. Large: a program that listens on the desktop, and private text. Starts at 0506c823.
 
 **Outcome.** While a switch in Atlas is on and the desktop is awake, the chat offers "My PC". Text written there goes to the desktop and to no other AI.
 
