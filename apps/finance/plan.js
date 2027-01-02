@@ -563,8 +563,16 @@
    * records, owner and now  as for figures() in figures.js
    * Each figure has the same form as there. Never show a value without its doubts.
    */
+  // One plan for one reading of the records (SPEED-04). The page, Today's day the cash ends and the run rate all ask for it.
+  const planned = new WeakMap();
   function plan(records, owner, { now } = {}) {
     const base = prepare(records, owner, { now });
+    let made = planned.get(base);
+    if (!made) planned.set(base, made = makePlan(records, base, now));
+    return made;
+  }
+
+  function makePlan(records, base, now) {
     const { data, older, settings, transactions, accounts, old, tooMany, accountGaps, unknownSpending } = base, today = localIsoDate(now);
     const raw = isRecord(records["analysis-settings"]) ? records["analysis-settings"] : {}, rawRunway = isRecord(raw.runway) ? raw.runway : {}, rawBudget = isRecord(records["budget-settings"]) ? records["budget-settings"] : {};
     const manual = sanitizeManualBills(raw.manualBills), dismissed = sanitizeDismissedBills(raw.dismissedBills);
