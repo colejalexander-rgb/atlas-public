@@ -102,7 +102,7 @@ def unit(root,folder):
         spare = sum(int(cached[k]) for k in ("inactive_file","active_file"))+int(cached.get("slab_reclaimable",0))
         return max(0,int((folder/"memory.current").read_text())-spare)
     # A group that is made anew, as when a service starts again, gets a new number. Atlas then counts its total from nothing.
-    out = dict(name=re.sub(r"@.*(\.(?:service|scope))$",r"@\1",folder.name),run=folder.stat().st_ino,cpu_us=attempt(lambda:int(lines("cpu.stat")["usage_usec"])),memory=attempt(memory))
+    out = dict(name=re.sub(r"@.*(\.(?:service|scope))$",r"@\1",folder.name),run=attempt(lambda:folder.stat().st_ino),cpu_us=attempt(lambda:int(lines("cpu.stat")["usage_usec"])),memory=attempt(memory))
     if re.fullmatch(r"docker-[0-9a-f]{64}\.scope",folder.name):
         if said := attempt(lambda:program(root,folder)): out["program"] = said
     return out
@@ -126,6 +126,8 @@ def usage(root):
     def used():
         m = {k:int(v.split()[0]) for k,v in (line.split(":") for line in (root/"proc/meminfo").read_text().splitlines())}
         return 1024*(m["MemTotal"]-m["MemAvailable"])
+    # One that ended while it was read is left out. Without its number its whole total would count as new.
+    found = [u for u in found if u["run"] is not None]
     # The smallest give way if there are ever too many. They then count under Everything else.
     found = sorted(found,key=lambda u:-(u["memory"] or 0))[:MOST_UNITS]
     return dict(at=float((root/"proc/uptime").read_text().split()[0]),cores=sum(1 for line in stat if re.match(r"cpu[0-9]",line)),

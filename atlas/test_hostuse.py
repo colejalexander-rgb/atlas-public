@@ -63,7 +63,9 @@ class HostUse(ApiCase):
             self.send(use(1000,0,DOCKER(0),unit("a.service",0,1)))
             self.send(use(1060,0,DOCKER(0),unit("b.service",0,7)))
         self.assertEqual({"docker.service","a.service","rest"},{n for n, in self.sql("SELECT unit FROM metric_units")})
-        self.assertNotIn("b.service",str(self.shown()))
+        self.assertEqual(7,self.row("b.service")["memory"],"still in the table")
+        with patch.object(hostuse,"MOST",2): self.send(use(1120,0,unit("b.service",0,7)),seconds=86400)
+        self.assertEqual(1,len(self.points("b.service","7d")),"a new day has room again")
 
     def test_a_gap_stays_a_gap(self):
         self.send(use(1000,0,DOCKER(0)))

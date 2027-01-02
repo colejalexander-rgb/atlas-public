@@ -64,6 +64,6 @@ async function loadHostUse(){
  useData=d;drawHostUse()
 }
 // Atlas cannot be reached, so an old table never stands as the one of now.
-function lostHostUse(why){useAsks++;useData=null;useBox.replaceChildren(el('p',why))}
-function forgetHostUse(){lostHostUse('');useRows.clear();useBox.replaceChildren();useBy='memory'}
+function lostHostUse(why){useAsks++;useData=null;useBox.replaceChildren(...(overview?.identity.scopes.includes('owner')?[el('p',why)]:[]))}
+function forgetHostUse(){useAsks++;useData=null;useRows.clear();useBox.replaceChildren();useBy='memory'}
 useBox.id='hosts-use'

@@ -12,7 +12,7 @@ import core
 GAP = 5*60      # seconds. Two readings further apart than this say nothing about the time between
 KEEP = {300:2*288, 3600:31*24, 86400:400}     # the seconds in a step, and how many steps are kept
 REST = "rest"   # Everything else
-MOST = 200      # names kept for one computer. Names that come and go cannot fill the database
+MOST = 200      # names one computer's history takes in a day. Names that come and go cannot fill the database
 NAMES = {"docker.service":"Docker","tailscaled.service":"Tailscale","user.slice":"Signed-in users","init.scope":"systemd itself",
          "atlas":"Atlas, with all its apps",REST:"Everything else"}
 MOUNTS = Path("/proc/self/mountinfo")
@@ -65,16 +65,18 @@ def rows(use,before,apart=None):
 def record(c,source,at,use,before,apart=None):
     """Keep one healthy reading. before is what the reading before it held, or None."""
     now = rows(use,before,apart)
-    known = {n for n, in c.execute("SELECT DISTINCT unit FROM metric_units WHERE source=? AND step=86400",(source,))}
-    for unit in [u for u in now["units"] if u not in known]:
-        if len(known)<MOST: known.add(unit); continue
-        row,rest = now["units"].pop(unit),now["rest"]      # past the limit it counts under Everything else
+    c.execute("INSERT OR REPLACE INTO metric_units_now VALUES(?,?,?)",(source,at,json.dumps(now,separators=(",",":"))))
+    # The table shows every name. History keeps so many a day, and counts the rest under Everything else.
+    today = int(core.now()//86400)
+    known = {n for n, in c.execute("SELECT unit FROM metric_units WHERE source=? AND step=86400 AND n=?",(source,today))}
+    kept,rest = {},dict(now["rest"])
+    for unit,row in now["units"].items():
+        if unit in known or len(known)<MOST: known.add(unit); kept[unit] = row; continue
         for figure in ("cpu","memory"):
             if rest[figure] is not None: rest[figure] += row[figure] or 0
-    c.execute("INSERT OR REPLACE INTO metric_units_now VALUES(?,?,?)",(source,at,json.dumps(now,separators=(",",":"))))
     for step,keep in KEEP.items():
         n = int(core.now()//step)
-        for unit,row in (*now["units"].items(),(REST,now["rest"])):
+        for unit,row in (*kept.items(),(REST,rest)):
             c.execute("""INSERT INTO metric_units VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(source,step,n,unit) DO UPDATE SET cpu_sum=cpu_sum+excluded.cpu_sum,
                 cpu_n=cpu_n+excluded.cpu_n,memory_sum=memory_sum+excluded.memory_sum,memory_n=memory_n+excluded.memory_n""",
                 (source,step,n,unit,row["cpu"] or 0,int(row["cpu"] is not None),row["memory"] or 0,int(row["memory"] is not None)))
