@@ -79,4 +79,4 @@ function signInsView(){
  if(!signInBox.children.length)signInBox.append(...signInForm())
  return [list,people,signInBox]
 }
-function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse,setLog,setCount])b.replaceChildren();setApps.said=setElse.said='';setPeople.again=null}
+function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse,setLog,setCount,setModel])b.replaceChildren();setApps.said=setElse.said=setModel.said='';setPeople.again=null}

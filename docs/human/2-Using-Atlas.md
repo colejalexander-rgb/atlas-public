@@ -105,4 +105,4 @@ Five tiles say what needs you, or **unknown**. Press one to go there. **Lines of
 - **Network** shows how much NextDNS blocked, by day. It reads unknown until set up.
 - **Settings** has **What’s new**, colors, phone alerts, devices and limited sign-ins (**Revoke** cancels one), **Activity** and each app's settings.
 
-**Chat** with ChatGPT, or with a model on your own PC (**My PC**), is built and off. [A practice copy](../ai/atlas.md) with made-up data has more screens.
+**Chat** with ChatGPT or your own PC (**My PC**) is built and off. A [practice copy](../ai/atlas.md) has more screens.

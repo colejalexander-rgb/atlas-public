@@ -30,7 +30,11 @@ Work on the check named in `first`, then run it again. These options add what it
 
     powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -Command "& .\install\Start-AtlasPlan.ps1 -ProjectRoot 'D:\Apps','C:\Other apps'; exit `$LASTEXITCODE"
 
-[sample-plan.json](../../../install/sample-plan.json) is the plan of a made-up desktop without Docker.
+[sample-plan.json](../../../install/sample-plan.json) is the plan of a made-up desktop without Docker. Part of it:
+
+    "ready": false,
+    "first": "docker",
+    "stops": ["docker", "compose", "e_drive", "volumes", "backup_folder", "backup_password"],
 
 | Exit code | Meaning |
 |---|---|
