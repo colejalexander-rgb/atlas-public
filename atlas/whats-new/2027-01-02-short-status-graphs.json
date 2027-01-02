@@ -1,0 +1,1 @@
+{"title": "Disk activity and shorter graphs", "text": "Status now shows disk reads and writes as they happen, and has 10 minute and 1 hour views. Those two start filling again after each update."}
