@@ -38,7 +38,7 @@ Ten stages, any may follow any. The first time of applying stays. Notes are adde
 
 ## Resumes (JOB-31)
 
-The record holds the owner's work, schooling, certificates and skills, each line checked or to check. Import adds lines to check, drops no text and overwrites nothing. A version is a choice of lines with no text of its own. Only checked lines reach a Word or PDF file, copied as written, and a character the PDF cannot show means no file. The files downloaded for a job are kept with the application and never change. Nothing of it uses AI or an outside request.
+The page opens on two cards: the **Source document** (the record: how much is checked, what is left as one list, and the name and contact details for the files) and the versions, each with its Word and PDF files. Today has a button to it. The record holds the owner's work, schooling, certificates and skills, each line checked or to check. Import adds lines to check, drops no text and overwrites nothing. A version is a choice of lines with no text of its own. Only checked lines reach a Word or PDF file, copied as written, and a character the PDF cannot show means no file. The files downloaded for a job are kept with the application and never change. Nothing of it uses AI or an outside request.
 
 ## Results (JOB-19)
 
