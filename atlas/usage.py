@@ -87,6 +87,15 @@ Number = Annotated[int,Field(ge=0,le=10**12,strict=True)]
 Model = Annotated[str,Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,47}$')]
 Day = Annotated[str,Field(pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),AfterValidator(lambda d:date.fromisoformat(d) and d)]     # a day that exists
 
+# A period's first day, its pull requests, and for each model: pull requests, app lines added, app and test lines still
+# there, and app lines replaced within 7 days (LOC-02).
+Period = tuple[Day,Number,Annotated[list[tuple[Model,Number,Number,Number,Number,Number]],Field(max_length=40)]]
+
+class Work(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    week:list[Period]=Field(max_length=60)
+    month:list[Period]=Field(max_length=24)
+
 class Counted(BaseModel):
     """What the reader counted on main (LOC-01). Numbers, dates, model names and the titles of merged changes."""
     model_config = ConfigDict(extra="forbid")
@@ -104,6 +113,8 @@ class Counted(BaseModel):
     models:list[Model]|None=Field(default=None,max_length=40)
     held:list[list[Number]]|None=Field(default=None,max_length=200)
     merges:list[tuple[Number,Annotated[str,Field(max_length=100)],Number]]|None=Field(default=None,max_length=200)
+
+    work:Work|None=None
 
     @model_validator(mode="after")
     def one_row_for_each_point(self):
