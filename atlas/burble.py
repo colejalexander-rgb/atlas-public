@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, ClassVar
 from fastapi import APIRouter, Header, Response
 from pydantic import BeforeValidator, Field, TypeAdapter, ValidationError
+import burble_loads
 import burble_weather as weather
 import core
 from core import Request, Rev, Strict, authenticate, fail, mutate, store
@@ -108,7 +109,7 @@ def view(authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")
         (revision,settings),(listed,places) = held(c,"burble_settings"),held(c,"burble_places")
-    return dict(simulated=False,revision=revision,settings=settings,places_revision=listed,places=places,fetching=weather.allowed())
+    return dict(simulated=False,revision=revision,settings=settings,places_revision=listed,places=places,fetching=weather.allowed(),load_boards=burble_loads.on())
 @router.post("/settings")
 def change(req:Change,authorization:str|None=Header(None)):
     def op(c,actor):

@@ -1,5 +1,5 @@
 // Burble on the owner's own list of drop zones (BURBLE-03). apps/burble/weather.js scores here, on the page, and only what it calls shown becomes a word.
-const burBox=el('div',''),bur={shown:false,data:null,weather:null,lost:'',missed:'',asking:false,asked:0,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set()}
+const burBox=el('div',''),bur={shown:false,data:null,weather:null,lost:'',missed:'',asking:false,asked:0,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set(),loads:new Map(),more:new Set(),reading:false}
 burBox.id='bur'
 const feet=v=>v>=14000?'over 14,000 ft':(Math.round(v/100)*100).toLocaleString('en-US')+' ft',knots=v=>Math.round(v)+' kt',sight=v=>v>=10?'over 10 miles':v.toFixed(1)+' miles'
 const WISH={ceiling:['Ceiling',feet,'at least ',' ft'],wind:['Wind, with gusts at 85 percent',knots,'up to ',' kt'],precip:['Rain chance',v=>Math.round(v)+'%','up to ','%'],visibility:['Visibility',sight,'at least ',' miles']}
@@ -88,6 +88,9 @@ function burRow(r,told){
  const box=el('details',''),sum=el('summary',''),name=el('span',r.name),word=el('b',r.word+(r.score===null?'':' · '+r.score)),far=r.distanceMi===null?'distance not known':many(r.distanceMi,'mile'),why=r.why.filter(t=>t!==told)
  box.className='host dz';box.dz=r.dzId;word.className='state '+(burClass[r.word]||'');box.open=bur.open.has(r.dzId);box.ontoggle=()=>box.open?bur.open.add(r.dzId):bur.open.delete(r.dzId)
  const small=el('small',far+(r.board?' · always listed':'')+(r.state?' · '+flat(r.state):''));sum.append(name,word,small,...why.map(t=>{const p=el('span',t);p.className='why';return p}));box.append(sum)
+ // A kept drop zone also says its next load, while boards show inside Atlas.
+ const next=r.board&&bur.data?.load_boards&&bur.loads.get(r.dzId)
+ if(next){const s=burShown(next),l=burNext(s.loads),p=el('span',l?'Next load: '+l.name+' · '+burWhen(l)+(s.note?' · '+s.note:''):s.empty?'No loads on the board.':s.note);p.className='why';sum.append(p)}
  if(told)box.append(el('p',told))
  if(r.ceilFt!=null){
   const close=r.metarStationDistMi!=null&&r.metarStationDistMi<=40
@@ -105,17 +108,88 @@ function burBoard(id,name){
  const a=el('a','Open load board');a.href='https://dzm.burblesoft.com/jmp?dz_id='+Number(id);a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.ariaLabel='Open load board of '+name;a.className='away';return a
 }
 function burBoards(){
- const box=el('div',''),list=el('div',''),top=el('div',''),lost=el('p','');top.className='host';lost.role='status';let was
- top.append(el('strong','Live load boards'),el('p','Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'));box.append(top,lost,list)
+ const box=el('div',''),list=el('div',''),top=el('div',''),about=el('p',''),more=el('p',''),lost=el('p','');top.className='host';lost.role='status';let was
+ const flip=action('',async()=>{const on=!bur.data.load_boards;await api('burble/loads/switch',{on});bur.data={...bur.data,load_boards:on};if(!on)bur.loads.clear();drawBur();burReadBoards()});flip.className=''
+ const again=action('Try again',async()=>{await api('burble/loads/again',{},true);for(const c of bur.loads.values())c.next=0;burReadBoards()});again.className=''
+ top.append(el('strong','Live load boards'),about,more,flip,again);box.append(top,lost,list)
  const find=burFind();box.append(find.box)
  return {box,draw(d){
   find.draw(d)
+  const on=!!d.load_boards,word=on?'Stop showing boards inside Atlas':'Show boards inside Atlas';if(flip.textContent!==word)flip.textContent=word
+  const say=on?'Atlas reads each board from Burble while it is on your screen, at most once a minute, and draws it here. Names show in an opened load and are not kept.':'Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'
+  if(about.textContent!==say)about.textContent=say
+  more.hidden=on;more.textContent='Switched on, Atlas reads the boards from Burble itself and shows them here.'
+  const refused=on&&[...bur.loads.values()].some(c=>c.state==='refused');again.hidden=!refused
   const missed=bur.lost&&'The settings could not be read again. '+bur.lost;lost.hidden=!missed;if(lost.textContent!==missed)lost.textContent=missed
-  const boards=d.settings.boards.map(b=>[b.dzId,burName(d,b.dzId)]),key=JSON.stringify([boards,d.settings.columns]);if(key===was)return
-  was=key;list.className='zones cols'+(d.settings.columns||'');const at=document.activeElement?.href,held=at&&list.contains?.(document.activeElement)
-  list.replaceChildren(...(boards.length?boards.map(([id,name])=>{const row=el('div','');row.className='host board';row.append(el('strong',name),burBoard(id,name));return row}):[el('p','No boards yet. Find one below and add it. Or pick a drop zone in Settings and tick Always list it.')]))
-  if(held)[...list.querySelectorAll('a')].find(a=>a.href===at)?.focus({preventScroll:true})
+  const boards=d.settings.boards.map(b=>[b.dzId,burName(d,b.dzId)]),key=JSON.stringify([boards,d.settings.columns,on,on&&boards.map(([id])=>burShown(bur.loads.get(id)))]);if(key===was)return
+  was=key;list.className='zones '+(on?'loads ':'')+'cols'+(d.settings.columns||'')
+  const at=document.activeElement,held=list.contains?.(at)&&[at.closest('.board')?.dz,at.dataset?.spot]
+  list.replaceChildren(...(boards.length?boards.map(([id,name])=>burCard(id,name,on)):[el('p','No boards yet. Find one below and add it. Or pick a drop zone in Settings and tick Always list it.')]))
+  if(held)[...list.children].find(c=>c.dz===held[0])?.querySelector('[data-spot="'+held[1]+'"]')?.focus({preventScroll:true})
  }}
+}
+// A board as Atlas read it (BURBLE-06). Everything from Burble is only text.
+const LOADS_OLD=300,LOADS_GONE=1800,LOADS_NAMES=90
+const burSeconds=c=>c.age==null?null:c.age+Math.max(0,(performance.now()-c.got)/1000)
+// What one card says now: a sentence when something is wrong, the age of the reading and the loads with their minutes counted down.
+function burShown(c){
+ if(!c||c.state==='waiting'&&!c.loads)return {note:c?.missed||'Reading the board…',loads:[]}
+ const age=burSeconds(c),clock=()=>new Date(Date.now()-age*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+ if(c.state==='none')return {note:'Burble shows no public board for it.',loads:[]}
+ if(c.state==='unreadable')return {note:'Atlas can’t read this board.',loads:[]}
+ if(c.state==='refused'&&(age==null||age>=LOADS_GONE))return {note:'Burble refused Atlas, so Atlas has stopped asking.',loads:[]}
+ if(age==null||age>=LOADS_GONE||!c.loads)return {note:'Burble is not answering.',loads:[]}
+ const old=age>=LOADS_OLD,failed=c.state!=='ok'||!!c.missed,m=Math.floor(age/60)
+ if(age>=LOADS_NAMES)for(const l of c.loads)l.people=[]
+ const note=[c.state==='refused'?'Burble refused Atlas, so Atlas has stopped asking.':'',c.missed?'Atlas could not be asked. '+c.missed:'',old?'Old: read '+many(m,'minute')+' ago, as of '+clock()+'.':failed?'The last reading, as of '+clock()+'.':''].filter(Boolean).join(' ')
+ const loads=c.loads.map(l=>({...l,minutes:old||l.minutes==null?null:l.minutes-m}))
+ return {note,age:old||failed?'':m?many(m,'minute')+' old':'Just read',empty:!loads.length,loads}
+}
+const burWhen=l=>[l.status,l.minutes==null?'':l.minutes>0?l.minutes+' min':'now'].filter(Boolean).join(' · ')
+const burNext=loads=>loads.find(l=>l.status!=='Departed'&&l.status!=='Back at Gate')||loads[0]
+function burCard(id,name,on){
+ const row=el('div','');row.className='host board';row.dz=id
+ const away=burBoard(id,name);away.dataset.spot='away'
+ if(!on){row.append(el('strong',name),away);return row}
+ away.textContent='Open on Burble'
+ const s=burShown(bur.loads.get(id)),first=burNext(s.loads),list=el('div',''),loads=first?[first,...s.loads.slice(s.loads.indexOf(first)+1)]:[]
+ row.append(el('strong',name),away)
+ if(s.note){const p=el('p',s.note);p.className='note';row.append(p)}
+ if(s.empty)row.append(el('p','No loads on the board.'))
+ list.className='lb'+(bur.more.has(id)?' open':'')
+ for(const l of loads){
+  const box=el('details',''),sum=el('summary',''),key=id+' '+l.name,who=el('ul','')
+  box.className='load';box.open=bur.open.has(key);box.ontoggle=()=>box.open?bur.open.add(key):bur.open.delete(key)
+  sum.dataset.spot='load '+l.name;sum.append(el('strong',l.name),el('span',burWhen(l)),el('small',l.open==null?'':many(l.open,'place')+' open'))
+  who.append(...l.people.map(([n,j])=>el('li',n+(j?' · '+j:''))))
+  box.append(sum,l.people.length?who:el('p','No names to show.'));list.append(box)
+ }
+ row.append(list)
+ if(loads.length>1){
+  const later=el('button','Later loads ('+(loads.length-1)+')');later.type='button';later.className='later'+(loads.length>3?'':' few');later.dataset.spot='later';later.ariaLabel=later.textContent+' of '+name;later.ariaExpanded=String(bur.more.has(id))
+  later.onclick=()=>{const open=!bur.more.has(id);open?bur.more.add(id):bur.more.delete(id);list.classList.toggle('open',open);later.ariaExpanded=String(open)}
+  row.append(later)
+ }
+ if(s.age){const small=el('small',s.age);small.className='age';row.append(small)}
+ return row
+}
+// Only boards on a visible screen are asked for, one after the other. Atlas itself keeps to once a minute for all pages.
+const burSeen=()=>!document.hidden&&tab==='Apps'&&bur.shown&&!!bur.data?.load_boards&&bur.view!=='Settings'&&!!credential
+async function burReadBoards(){
+ if(bur.reading||!burSeen())return
+ const current=session;bur.reading=true
+ try{
+  for(const {dzId} of bur.data.settings.boards){
+   if(current!==session||!burSeen())return
+   const c=bur.loads.get(dzId)
+   if(c&&performance.now()<c.next)continue
+   let got
+   try{const r=await api('burble/loads',{dz:dzId},true,60);got={...r,got:performance.now(),next:performance.now()+Math.max(5,r.wait)*1000,missed:''}}
+   catch(e){if(current!==session)return;if(e.status===409){await loadBur(true);return}got={...(c||{state:'waiting',age:null,loads:null}),next:performance.now()+60000,missed:e.message}}
+   if(current!==session)return
+   bur.loads.set(dzId,got);drawBur()
+  }
+ }finally{if(current===session)bur.reading=false}
 }
 // The public directory of boards (BURBLE-05). Atlas reads it when the owner presses, and its names are only text.
 const burPlain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -192,6 +266,7 @@ function drawBur(){
  if(bur.view==='Settings'&&!q.settings){q.settings=el('div','');q.home=burHome();q.one=burOne();q.settings.append(atlasSettingsLink('Burble'),q.home.box,q.one.box)}
  if(bur.view==='Load boards')q.boards||=burBoards()
  q.home?.draw(d);q.one?.draw(d);q.boards?.draw(d)
+ setTimeout(burReadBoards)
  const view=bur.view==='Settings'?q.settings:bur.view==='Load boards'?q.boards.box:q.zones;if(q.body.children[0]!==view)q.body.replaceChildren(view)
  if(!bur.day||bur.day<today())bur.day=burDay(new Date().getHours()<16?0:1)
  const days=today();if(q.days!==days){q.days=days;q.day.fill(Array.from({length:10},(_,n)=>[burDay(n),(n?'':'Today, ')+new Date(burDay(n)+'T12:00').toLocaleDateString('en-US',{...(n?{weekday:'short'}:{}),month:'short',day:'numeric'})]))}
@@ -203,7 +278,7 @@ function drawBur(){
  if(q.was!==told){q.was=told;q.told.replaceChildren(...s.lines.map(t=>el('p',t)),facts([['Drop zones listed',String(rows.length)],['No-Go',String(count('No-Go'))],['Not known',String(count('Not known'))],['With a score',String(scored)],...s.figures]))}
  q.ask.hidden=!!w&&!w.fetching&&!bur.lost&&!bur.missed;q.ask.ariaDisabled=String(bur.asking);q.ask.textContent=bur.asking?'Asking…':w?'Ask again':'Try again'
  // One reason that holds for every row is said above the list and inside each row, not on every line.
- const common=rows.length>1&&rows.every(r=>r.why.length===1&&r.why[0]===rows[0].why[0])&&rows[0].word==='Not known'?rows[0].why[0]:'',key=JSON.stringify([sorted,common,aside,d.settings.columns])
+ const common=rows.length>1&&rows.every(r=>r.why.length===1&&r.why[0]===rows[0].why[0])&&rows[0].word==='Not known'?rows[0].why[0]:'',key=JSON.stringify([sorted,common,aside,d.settings.columns,d.load_boards&&d.settings.boards.map(b=>burShown(bur.loads.get(b.dzId)))])
  if(q.key===key)return
  q.key=key;q.shared.hidden=!common;q.shared.textContent=common&&'Not known for every drop zone listed. '+common;q.list.className='zones cols'+(d.settings.columns||'')
  const at=document.activeElement,held=q.list.contains?.(at)&&[at.closest('.dz')?.dz,at.tagName]
@@ -317,7 +392,9 @@ function burOne(){
  f.pick=k=>{if(f.go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}f.release();pick.value=String(k);fill();pick.focus({preventScroll:true});f.form.scrollIntoView?.({block:'nearest'})}
  return f
 }
-function forgetBur(){bur.asked++;burBox.replaceChildren();Object.assign(bur,{shown:false,data:null,weather:null,lost:'',missed:'',asking:false,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set()})}
+function forgetBur(){bur.asked++;burBox.replaceChildren();Object.assign(bur,{shown:false,data:null,weather:null,lost:'',missed:'',asking:false,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set(),loads:new Map(),more:new Set(),reading:false})}
 // Weather gets old while the page is open. This only looks at the clock again and asks nobody.
 function burLook(){if(!document.hidden&&bur.shown&&bur.data?.places.length&&tab==='Apps')drawBur()}
-setInterval(burLook,15000);document.addEventListener('visibilitychange',burLook)
+// Names are dropped as soon as the page is put away.
+function burAway(){if(document.hidden)for(const c of bur.loads.values())for(const l of c.loads||[])l.people=[];if(document.hidden&&bur.parts?.boards)drawBur();burLook();burReadBoards()}
+setInterval(burLook,15000);setInterval(burReadBoards,5000);document.addEventListener('visibilitychange',burAway)

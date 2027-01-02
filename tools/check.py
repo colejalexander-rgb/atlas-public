@@ -32,6 +32,7 @@ SPECS = {
     'docs/ai/specs/BURBLE-03.md': ('59a120715498', 'BURBLE-03 v2', {'DZVIEW-1','DZVIEW-2','DZVIEW-3','DZVIEW-4','DZVIEW-5','DZVIEW-6','DZVIEW-7','DZVIEW-8'}),
     'docs/ai/specs/BURBLE-04.md': ('ed3f9d89bfaf', 'BURBLE-04 v1', {'BOARD-1','BOARD-2','BOARD-3','BOARD-4','BOARD-5','BOARD-6'}),
     'docs/ai/specs/BURBLE-05.md': ('22f4ba4977c8', 'BURBLE-05 v1', {'DIR-1','DIR-2','DIR-3','DIR-4','DIR-5','DIR-6','DIR-7','DIR-8'}),
+    'docs/ai/specs/BURBLE-06.md': ('7b621462ef64', 'BURBLE-06 v1', {'LOADS-1','LOADS-2','LOADS-3','LOADS-4','LOADS-5','LOADS-6','LOADS-7'}),
     'docs/ai/specs/BURBLE-02.md': ('ab8131d0517d', 'BURBLE-02 v4', {'SKY-1','SKY-2','SKY-3','SKY-4','SKY-5','SKY-6','SKY-7'}),
     'docs/ai/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
     'docs/ai/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),
