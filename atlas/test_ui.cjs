@@ -460,9 +460,9 @@ function finPlanChecks(){
  has(cards['How long the cash lasts'],'Not known','Not known: No commitments are entered.','To know it: add or change it under Monthly income and commitments','Add a commitment');has(cards.Budget,'Not known: No monthly limit is set.','To know it: set it with Set the limits','Set the limits');has(cards['Bills due'],'due','Add a bill','All bills')
  assert.doesNotMatch(cards.Budget+worked(cards['How long the cash lasts']),/\$|No gaps/)   // a saved income of zero reads $0.00 in the list below
  ;({cards}=draw(files(),{...owner,plan:{billWords:[]}}))
- has(cards['How long the cash lasts'],'Not known: 2 private settings are missing','plan.unlistedCards','plan.neverBills','atlas/ledger_settings.py');has(cards.Budget,'left this month')
+ has(cards['How long the cash lasts'],'Not known: Atlas needs your answer to two questions on this card','Do any of your cards leave purchases out');assert.doesNotMatch(cards['How long the cash lasts'],/plan\.|ledger_settings/);has(cards.Budget,'left this month')
  ;({cards}=draw(files(),null))
- for(const title of ['How long the cash lasts','Bills due','Budget']){has(cards[title],'Not known','private settings are missing');assert.doesNotMatch(worked(cards[title]),/\$/)}
+ for(const title of ['How long the cash lasts','Bills due','Budget']){has(cards[title],'Not known','private settings that Atlas sorts your transactions with are missing');assert.doesNotMatch(worked(cards[title]),/\$/)}
  // Old records never look current, and a month they do not reach has no budget left to show.
  const paid=files({extra:['2026-09-20','2026-10-20','2026-11-20'].map((d,i)=>row('p'+i,'200.00',lender,d))})
  ;({cards}=draw(paid,owner,[2027,0,5]))   // 7 days after the newest row

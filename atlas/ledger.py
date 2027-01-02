@@ -14,6 +14,7 @@ from core import Request, add_columns, authenticate, fail, mutate, stamp, store
 import ledger_shape as shape
 
 router = APIRouter(prefix="/v1/ledger")
+MOST_SETTINGS = 400_000     # characters of the private settings
 
 def tables(c):
     for table,columns in shape.TABLES.items():
@@ -34,7 +35,7 @@ class Import(Request):
     digested:ClassVar=("records",)
 
 class Settings(Request):
-    settings:str=Field(max_length=400_000)   # one JSON object. The request log keeps its digest only
+    settings:str=Field(max_length=MOST_SETTINGS)   # one JSON object. The request log keeps its digest only
     digested:ClassVar=("settings",)
 PARTS = {"profile","words","plan"}
 def private(text):
@@ -127,7 +128,7 @@ def bring(req:Import,authorization:str|None=Header(None)):
         changes = shape.differences(files,now) if now else []
         if now and not changes: return dict(result="same",changes=[],emptied=[],**counts(c))
         if c.execute("SELECT synced FROM ledger_about").fetchone()[0]: fail(409,"Atlas holds records from the bank now, and another copy would undo them. Nothing was imported")
-        if now and c.execute("SELECT 1 FROM ledger_changes WHERE undone IS NULL").fetchone(): fail(409,"Atlas holds changes you made here, and another copy would undo them. Nothing was imported")
+        if now and c.execute("SELECT 1 FROM ledger_changes WHERE undone IS NULL AND what<>'answer'").fetchone(): fail(409,"Atlas holds changes you made here, and another copy would undo them. Nothing was imported")
         if now and not req.replace: fail(409,f"Atlas already holds another copy of these records ({', '.join(changes)}). Nothing was imported")
         lost,empty = shape.emptied(now,files)
         if lost: fail(409,f"This copy would empty what Atlas holds: {', '.join(lost)}. Nothing was imported")
@@ -142,5 +143,7 @@ def set_settings(req:Settings,authorization:str|None=Header(None)):
     def op(c,actor):
         given = private(req.settings)
         c.execute("UPDATE ledger_about SET settings=?,settings_at=?",(shape.write(given),stamp()))
+        # The new file replaces what the page answered, so an undo must not bring an old answer back over it.
+        c.execute("UPDATE ledger_changes SET undone=? WHERE undone IS NULL AND what='answer'",(stamp(),))
         return dict(settings=number(given))
     return mutate(authorization,"owner","ledger:settings",req,op)

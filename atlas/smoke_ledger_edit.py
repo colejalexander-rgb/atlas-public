@@ -1,5 +1,5 @@
 """FIN-07 in Chromium: the owner changes a transaction, the budget, commitments, bills and accounts where each is shown, and undoes it. Every record is made up."""
-import contextlib, io, json, os, sys, tempfile, urllib.request
+import contextlib, io, json, os, re, sys, tempfile, urllib.request
 from pathlib import Path
 import ledger_settings
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
@@ -133,5 +133,54 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     kept = page.evaluate("JSON.stringify([location.href,{...localStorage},{...sessionStorage},document.cookie])"); expect(not any(w in kept for w in ("Secretbird","Parcel","Everyday")),"kept in the browser: "+kept)
     page.click("#disconnect"); expect(page.evaluate("fin.data===null&&fin.form===null&&fin.said===''&&!finBox.children.length&&!fin.openers.size") and "Secretbird" not in page.content().split("<script>")[0],"signing out leaves it on the page")
     expect(not any(w in m for m in logged for w in ("Everyday","Parcel","Paper")),f"the console: {logged}"); expect(not errors,str(errors))
+# FIN-18: the two questions on How long the cash lasts, answered, taken back and changed, on records of their own.
+def asked():
+    base = made_up(); data = base["finance-data"]
+    card = lambda id,name,bank:{id:dict(id=id,name=name,institution=bank,type="credit",subtype="credit_card",currency="USD",ledger="-40.00",available="-40.00",balanceDate="2026-12-30",source="feed")}
+    data["accounts"] |= card("b","Blue card","Imaginary Union")|card("r","Red card","Imaginary Union")|card("x","Short card","Zz")
+    # A second merchant whose name holds the first one's.
+    for month in ("09","10","11","12"): data["transactions"]["plus"+month] = dict(id="plus"+month,accountId="a",date=f"2026-{month}-20",amount="9.00",description="Lantern tv",counterparty="Lantern tv",category="uncategorized",status="posted"); data["transactions"]["lan"+month] = dict(data["transactions"]["plus"+month],id="lan"+month,date=f"2026-{month}-02",amount="25.00",description="Lantern",counterparty="Lantern")
+    base["analysis-settings"] = dict(runway=dict(monthlyIncome=1000,items=[dict(id="c",name="Room",amount=300,kind="bill",everyMonths=1,dueDay=5,match="paper room",decision="keep")]))
+    return base
+with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
+    call(url,"ledger/import",request_id="start",records=json.dumps(asked()))
+    os.environ["ATLAS_OWNER_TOKEN"] = TOKEN
+    own = json.loads((Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json").read_text(encoding="utf8")); own.pop("plan")
+    file = Path(d)/"own.json"; file.write_text(json.dumps(own))
+    with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(file),"--url",url])==0
+    stored = lambda:json.loads(call(url,"ledger/settings")["settings"])
+    page = b.new_page(viewport=dict(width=390,height=844)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
+    page.clock.set_fixed_time("2026-12-30T17:00:00"); sign_in(page,url); section(page,"Apps","Finance"); fin = page.locator("#fin")
+    cash = fin.locator("#finance-runway"); words = lambda:cash.inner_text()
+    def has(*wanted): expect(comes(lambda:all(w in words() for w in wanted),True),f"ASK not said {wanted}: "+words())
+    def press(name): cash.get_by_role("button",name=name,exact=True).first.click()
+    has("Not known","Atlas needs your answer to two questions on this card","Do any of your cards leave purchases out of the transaction list?","Is any of these not a bill?","Imaginary Union · Blue card, Red card","two cards of one bank","because that name is too short or too general","Kite club","$25.00 on Dec 12, 2026")
+    expect("plan." not in words() and "Paper room" not in words().split("Is any of these not a bill?")[1].split("From records")[0],"ASK-1 a commitment is asked about, or a setting is named: "+words())
+    expect(not page.evaluate(SMALL) and not page.evaluate(NAMELESS),f"ASK-1 small or nameless: {page.evaluate(SMALL)}")
+    for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page),f"ASK-1 {width} {theme} scrolls sideways"); cash.scroll_into_view_if_needed(); picture(page,f"finance-asks-{width}-{theme}")
+    page.set_viewport_size(dict(width=390,height=844))
+    # One press on each "none" answer gives a date, and Undo brings the question back.
+    press("None of them"); has("Cards that leave purchases out: None.","Atlas needs your answer to a question")
+    press("All of these are bills"); has("Repeating charges that are not bills: All are bills.","months")
+    expect("Not known" not in words() and stored()["plan"]==dict(unlistedCards=[],neverBills=[]),"ASK-1 no date: "+words())
+    press("Undo the last answer"); has("Not known","Is any of these not a bill?"); expect(stored()["plan"]==dict(unlistedCards=[]),"ASK-1 undo: "+str(stored()["plan"]))
+    # A tick stays through a redraw, and Save stores what is ticked and nothing else.
+    cash.get_by_label("Kite club",exact=False).check(); page.evaluate("fin.data.records='';loadFin()"); page.wait_for_timeout(500)
+    expect(cash.get_by_label("Kite club",exact=False).is_checked(),"ASK-2 a redraw lost a tick"); press("Save ticked: Is any of these not a bill?"); has("Repeating charges that are not bills: kite club")
+    plan = stored()["plan"]; expect(len(plan["neverBills"])==1 and plan["neverBills"][0].startswith("kite club") and {k:v for k,v in stored().items() if k!="plan"}==own,"ASK-2 the charge: "+str(plan))
+    # A word also fits longer names that hold it. The box it covers is ticked with it, and says so, before anything is saved.
+    press("Change: Repeating charges that are not bills"); wide = cash.get_by_label(re.compile("^Lantern ·")); other = cash.get_by_label(re.compile("^Lantern tv"))
+    expect("a tick also covers Lantern tv" in words() and not other.is_checked(),"ASK-2 covering is not said: "+words()); wide.check(); expect(other.is_checked() and other.is_disabled(),"ASK-2 the covered box")
+    wide.uncheck(); expect(not other.is_checked() and other.is_enabled(),"ASK-2 the covered box goes back")
+    # Opened again after a save, the covered box is still not a choice of its own.
+    wide.check(); press("Save"); comes(lambda:"lantern" in stored()["plan"]["neverBills"],True); expect("lantern tv" not in stored()["plan"]["neverBills"],"ASK-2 stored: "+str(stored()["plan"]))
+    press("Change: Repeating charges that are not bills"); wide.uncheck(); expect(not other.is_checked(),"ASK-2 a covered box stays ticked after a save"); press("Cancel")
+    # Settings says what holds and opens the change beside the figure.
+    fin.page.get_by_role("group",name="Finance").get_by_role("button",name="Settings").click()
+    page.get_by_role("button",name="Change: Cards that leave purchases out",exact=True).click()
+    box = cash.get_by_label("Imaginary Union",exact=False); expect(not box.is_checked(),"ASK-2 a card is ticked that was not chosen"); box.check(); press("Save"); has("Cards that leave purchases out: imaginary union.")
+    expect(stored()["plan"]["unlistedCards"]==["imaginary union"],"ASK-2 the card: "+str(stored()["plan"]))
+    press("Change: Cards that leave purchases out"); expect(cash.get_by_label("Imaginary Union",exact=False).is_checked(),"ASK-2 the stored card is not ticked"); press("None of them"); has("Cards that leave purchases out: None.")
+    expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("The owner changes finance records and undoes it, at 4 widths in 2 themes")

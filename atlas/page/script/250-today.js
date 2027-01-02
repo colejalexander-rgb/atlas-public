@@ -145,7 +145,7 @@ function drawToday(){
  drawMesh()
 }
 // The day the cash runs out, whether it can be trusted and what moved it (FIN-17). apps/finance/endday.js works it out.
-const LATER='more than 24 months away',endText=t=>flat(t).replace(/\b\d{4}-\d\d-\d\d\b/g,dayText)
+const LATER='more than 24 months away',endText=t=>flat(finPlain(t)).replace(/\b\d{4}-\d\d-\d\d\b/g,dayText)
 function moveText(from,to,days){return days?many(Math.abs(days),'day')+(days>0?' later':' sooner'):to?'from '+LATER+' to '+dayText(to):'from '+dayText(from)+' to '+LATER}
 const MOVED={
  payments:s=>[['waits','Due, but not booked yet: '],['early','Paid before its day: '],['late','Booked after its day: ']].map(([how,t])=>[t,s.payments.filter(x=>x.how===how).map(x=>x.name).join(', ')]).filter(x=>x[1]).map(x=>x.join('')).join('. '),
@@ -158,7 +158,7 @@ const MOVED={
 function offText(s){return s.typed?'You typed a balance or changed an account since, so part of this can be a correction.':s.other?dollars(Math.abs(s.other))+' of the change since then is not in the payments Atlas knows. An account may be new or gone, or payments may be missing.':''}
 function endRows(e){
  const big=t=>Object.assign(el('strong',t),{className:'sum'}),v=e.value
- if(!v){const why=e.unknown.find(t=>!/^(words|profile|plan)\.\w+$/.test(t));return [big('Not known'),plainRow(why?endText(why):'Private settings are missing. Finance names them.')]}
+ if(!v){const why=e.unknown.find(t=>!finSettingName(t));return [big('Not known'),plainRow(why?endText(why):e.unknown.every(t=>t.startsWith('plan.'))?'Finance has a question for you on How long the cash lasts.':'Some private settings are missing. Finance says what cannot be worked out.')]}
  const out=[big(finPlanSpan(v))],m=v.moved
  if(v.distrust.length){
   const box=el('div','');box.className='doubt';box.append(el('b','Don’t count on this date yet'),...v.distrust.map(t=>el('p',endText(t))),el('p','You can put this right in Finance, on the card with the same name.'));out.push(box)
@@ -188,7 +188,7 @@ async function readMoney(){
  // What a week ago looked like is an extra. Without it the day itself still stands.
  let week,end;try{const w=await api('ledger/edit/week?today='+today()+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,30);if(w.version===d.edit?.version)week=w.week}catch{}
  await new Promise(r=>setTimeout(r,0))
- try{end=FinanceEndDay.endDay(files,own,{now,week})}catch(e){end={value:null,unknown:['It could not be worked out. '+e.message]}}
+ try{end=FinanceEndDay.endDay(files,own,{now,week})}catch(e){end={value:null,unknown:['It could not be worked out. '+finPlain(e.message)]}}
  const newest=f.transactions.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,'')
  const said={held:true,value:f.accounts.value?.position??null,newest,end,look:f.attention.items.slice(0,2).map(i=>i.text)}
  if(current===session)daily.money={said,day:today(),at:Date.now()};return said

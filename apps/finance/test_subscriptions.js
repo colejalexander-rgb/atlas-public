@@ -265,7 +265,7 @@ test("SUBS-6 missing, short or old is said", () => {
   assert.deepEqual([none.value, none.shown, none.complete], [null, "Not known", false]);
   assert.match(work({ rows, base: [row("2026-09-01", 3, "Paper")] }).doubts.join(), /once a year cannot be recognised/);
   const owner = copy(OWNER); delete owner.plan;
-  assert.match(work({ rows }, owner).doubts.join(), /neverBills.*leave purchases out/);
+  assert.match(work({ rows }, owner).doubts.join(), /repeating charges are not bills.*leave purchases out/);
   const gap = card("Gap card", { institution: `Made-up ${OWNER.plan.unlistedCards[0].replace(/\*/g, "")}` });
   assert.match(work({ rows, accounts: [account("a"), gap] }).doubts.join(), /Gap card can leave purchases out/);
   assert.match(work({ rows: [...rows, row("2026-12-01", 5, "")] }).doubts.join(), /1 purchase\(s\) have no name/);

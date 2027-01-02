@@ -10,7 +10,7 @@ function finSubs(newest){
   const ended=!newest?'No posted transaction is in these records.':daysOld(newest)>FinanceFigures.parts.RECORDS_OLD_DAYS?'The records end on '+dayText(newest)+'.':''
   const part=ended?{value:null,doubts:[],unknown:[ended,...s.subscriptions.unknown]}:s.subscriptions
   return finPaceCard(SUBS,part,age,finSubsShown)
- }catch(e){return finCard(SUBS,el('p','These could not be worked out. '+e.message))}
+ }catch(e){return finCard(SUBS,el('p','These could not be worked out. '+finPlain(e.message)))}
 }
 const finSubPrice=c=>(c.varies?'about ':'')+dollars(c.amount)+' '+SUB_EVERY[c.every]
 function finSubsShown(v){

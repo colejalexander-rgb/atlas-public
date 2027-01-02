@@ -1491,7 +1491,7 @@
         kind, category: kind === "expense" ? older.classifyExpenseCategoryLearned(row, settings, learned).classification : null };
     });
 
-    const missing = lacks.length ? [issue("missing_settings", `${lacks.length} private setting(s) are missing, so some figures are not known.`, 1)] : [];
+    const missing = lacks.length ? [issue("missing_settings", "Atlas lacks some private settings, so some figures are not known.", 1)] : [];
     return {
       today,
       missing: lacks,
@@ -1530,7 +1530,12 @@
     };
   }
 
-  return { figures, parts: { forget, RECORDS_OLD_DAYS, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
+  // Whether the private settings can hold this name as a word that fits it, for the two lists the page asks about (FIN-18).
+  function canName(name) {
+    try { return anyOf([normalizeText(name)], "name").test(normalizeText(name)); } catch (error) { if (error instanceof TypeError) return false; throw error; }
+  }
+
+  return { figures, parts: { canName, anyOf, forget, RECORDS_OLD_DAYS, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
     isIsoDate, isRealDay, isAmount, isRecord, isTooGeneral, EVERYDAY, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, merchantKey, creditCardDebt, DEFAULT_EXPENSE_CATEGORY_DEFINITIONS,
     sanitizeManualLoans, loanMatchTerms, applyPaymentsToLoan, loanDoubts } };
 }));
