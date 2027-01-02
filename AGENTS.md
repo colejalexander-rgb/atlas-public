@@ -13,7 +13,7 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 ## Start
 
 1. State the observable result, its check and what stays unchanged in one or two lines. Follow [Start](docs/ai/MEMORY.md#start). Check open pull requests and main's actual commit before relying on a note.
-2. Read what applies: [what comes next](docs/human/ROADMAP-STATUS.md), the [state of the feature](docs/ai/STATUS.md), its spec in docs/ai/specs and, before editing code, [ARCHITECTURE.md](docs/ai/ARCHITECTURE.md). [README.md](README.md) has the setup, [HOME.md](docs/human/HOME.md) the desktop. [GOALS.md](docs/human/GOALS.md) and the roadmap decide product questions. Do not guess about live state.
+2. Read what applies: [what comes next](docs/human/ROADMAP-STATUS.md), the state of the feature (`python tools/status.py`), its spec in docs/ai/specs and, before editing code, [ARCHITECTURE.md](docs/ai/ARCHITECTURE.md). [README.md](README.md) has the setup, [HOME.md](docs/human/HOME.md) the desktop. [GOALS.md](docs/human/GOALS.md) and the roadmap decide product questions. Do not guess about live state.
 3. Branch from current main: `git fetch origin && git switch -c NAME origin/main`. Look for uncommitted changes first, and keep unrelated work intact.
 
 ## Build
@@ -22,17 +22,17 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 2. **Reuse before building.** Check Atlas's code and maintained open source first, prefer a proven fit and name the choice in the pull request ([how](docs/ai/DEVELOPMENT.md#reuse-before-building)). Avoid unneeded dependencies, abstractions and refactoring.
 3. Follow [DESIGN.md](docs/ai/DESIGN.md), Cole's design directive, for every screen. Name a material departure, with the reason, in the pull request.
 4. Keep every persistent agent easy to move to another AI provider. The provider is a setting, and work may move to another one when usage limits call for it, with the same task, evidence and handoff. Goals, notes and results live in Atlas or plain files, never only in one provider's memory (Cole, 28 December 2026).
-5. In Python 3.12 with Node 24 run `python -m pip install -r atlas/requirements.txt`, then the tests of what you changed, such as `cd atlas && python -m unittest test_core`. For a changed page run its `smoke_` file with CHROMIUM_PATH set. The pull request runs all the rest. GitHub has no restic, so after a change to backups also run `python verify.py` with restic and rclone. When GitHub's checks are unavailable, `python verify.py --browser` runs all but the Docker checks.
-6. Keep made-up evidence and live results apart. A skipped check is unverified. Never claim completion without evidence, and never treat an old pass as proof for new code.
+5. In Python 3.12 with Node 24 run `python -m pip install -r atlas/requirements.txt`. Before every push run `python verify.py --quick` and the tests of what you changed, such as `cd atlas && python -m unittest test_core`. For a changed page run its `smoke_` file with CHROMIUM_PATH set. The pull request runs all the rest. GitHub has no restic, so after a change to backups also run `python verify.py` with restic and rclone. When GitHub's checks are unavailable, `python verify.py --browser` runs all but the Docker checks.
+6. Keep made-up and live evidence apart. A skipped check is unverified. Never claim completion without evidence, and never treat an old pass as proof for new code.
 
 ## Documents
 
 - Every document lies in docs: docs/human holds what Cole reads, in plain words, and docs/ai the rest. Outside docs a folder has at most a short README.md that says what it holds ([DOCS-02](docs/ai/specs/DOCS-02.md)).
-- Push files made for the work to GitHub, never only into a chat, within [these limits](#never-in-this-repository) (Cole, 1 January 2027).
-- One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec and run `python tools/status.py --write`. Nothing else repeats it.
+- Push files made for the work to GitHub, never only into chat, within [these limits](#never-in-this-repository) (Cole, 1 January 2027).
+- One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec. Nothing else repeats it.
 - A pull request also corrects every page it makes wrong, the owner's guides in docs/human included.
 - Cole cannot see Git's dates, so after changing a Markdown file run `python tools/dates.py --write`. A note carries the date in its name.
-- `python tools/docs.py` finds a broken link, a lost file or button name and a page over its word limit. After a change to a Compose file run it with `--write`. Shorten before you raise a limit.
+- After a change to a Compose file run `python tools/docs.py --write`. Shorten before you raise a word limit.
 
 ## Never in this repository
 
@@ -40,6 +40,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 ## Pull requests
 
+- Start from a [ticket](.github/ISSUE_TEMPLATE/ticket.yml) opened by Cole's account: one per pull request, at most three open, no shared files.
 - A visible change adds a note in `atlas/whats-new/` ([NEWS-01](docs/ai/specs/NEWS-01.md)).
 - One change each, from current main, with the template. Stack one on another only when it truly depends on it, and name that one.
 - Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
@@ -49,7 +50,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 **A merge to main is a deployment.** The installed Atlas updates itself from main without asking Cole, so merge only what may run there now.
 
-**Ask Cole first** about security or permission changes, deploying by hand, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. Do not ask again for work that is already authorized.
+**Ask Cole first** about security or permission changes, deploying by hand, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. Do not ask again for authorized work.
 
 **Keep the sandbox local.** No paid fallback, automatic provider calls, deployment or physical controls.
 

@@ -1,10 +1,10 @@
 # Delivering a change in Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 ## Using less AI
 
-1. **Read the smallest source.** Search first, for example `git grep -n -i 'offer' -- docs/ai/STATUS.md docs/ai/specs`. Skip history, copies and unrelated packages.
+1. **Read the smallest source.** Search first, for example `git grep -n -i 'offer' -- docs/ai/specs`. Skip history, copies and unrelated packages.
 2. **One working record.** Keep the example, exclusions and results in one pull request. No second agent builds the same thing.
 3. **Scripts for what can be calculated.** Run the one test you are working on, and return the failing line, not the log. Retry after something changed.
 4. **Hand over well.** Record the tested commit, the first failing check and the next command. On return compare `git diff --stat TESTED_SHA HEAD`. Never send raw private logs to another provider.
@@ -14,7 +14,7 @@
 
 | Question | Start with |
 |---|---|
-| What is built, off or waiting | [docs/ai/STATUS.md](STATUS.md) |
+| What is built, off or waiting | `python tools/status.py` |
 | Where a service, table or folder is | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | What was agreed about a feature | Its spec in docs/ai/specs |
 | Which switches exist | [docs/ai/SWITCHES.md](SWITCHES.md) |
@@ -60,6 +60,7 @@ Before adopting look at the license, maintenance, security, data leaving the hos
 
 | Check | Trigger and limits |
 | --- | --- |
+| Before a push | `python verify.py --quick`: the checks that need no long test, and the tests of tools. A pass is one line, a failure leaves out its passing tests. `--loud` shows all. |
 | Portable tests and replicated files | The pull request runs `python verify.py`. Locally run the tests of what changed. Inspect skips even on success. A new `atlas/smoke_*.py` runs as a browser check, and a new `test_*` file with its folder, without an entry in a list. A smoke file that needs no browser goes in `NO_BROWSER` in verify.py. |
 | Date under each title | `python tools/dates.py`, also inside verify.py. The hosted check has no Git history, so it finds missing dates but not old ones. |
 | Browser workflows | Run `CHROMIUM_PATH=/path/to/chromium python verify.py --browser` with Playwright for UI changes. GitHub also runs the browser checks on each pull request, and opens every page in WebKit, the engine of Safari ([SAFARI-01](specs/SAFARI-01.md)). WebKit on Linux is not a real iPhone. |

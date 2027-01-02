@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off, so nothing essential at home may depend on Atlas. It must be able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](../human/HOME.md#moving-to-another-computer)). [STATUS.md](STATUS.md) says which parts are installed. What the installed copy holds is in the private notes.
+Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off, so nothing essential at home may depend on Atlas. It must be able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](../human/HOME.md#moving-to-another-computer)). `python tools/status.py` says which parts are installed. What the installed copy holds is in the private notes.
 
 ## Before adding a service
 
@@ -100,7 +100,7 @@ Each caller repeats its own request, and the server removes the repeats by reque
 |---|---|
 | What is main, and what is tested | GitHub |
 | What was agreed | docs/ai/specs and SPEC.md |
-| The state of a feature and what it waits for | The line under the date of its spec. docs/ai/STATUS.md is built from those |
+| The state of a feature and what it waits for | The line under the date of its spec. `python tools/status.py` prints the list |
 | Product decisions | GOALS.md and ROADMAP-STATUS.md for the project, the private decisions for personal ones |
 | Backup age | The backup tool's own status, on the computer that makes the copy |
 | Task and attempt history | atlas.db |

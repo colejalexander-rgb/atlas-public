@@ -32,7 +32,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 - Drafts for an application, which use the closest resume whose text Atlas has, and the weekly look at where the search is going. No draft is made until your name is filled in, and a street address is taken out only when you list it under contact details.
 - The Product Owner, an agent that proposes improvements.
 
-[STATUS.md](../../ai/STATUS.md#job-search) has every feature and what it waits for.
+Each feature's page in the [specs folder](../../ai/specs) says at its top what it waits for.
 
 ## What is next, in order
 

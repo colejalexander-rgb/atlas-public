@@ -27,7 +27,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 - A pending purchase can come back as a new row when the bank posts it. It then loses what you changed.
 - A few purchases reach the bank days late, so the newest days can still grow.
 
-[STATUS.md](../../ai/STATUS.md#finance) has every feature and what it waits for.
+Each feature's page in the [specs folder](../../ai/specs) says at its top what it waits for.
 
 ## What is next, in order
 
