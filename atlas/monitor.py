@@ -208,7 +208,6 @@ def live(c):
         EXISTS(SELECT 1 FROM resolvers WHERE simulated=0) OR EXISTS(SELECT 1 FROM receivers WHERE simulated=0) OR
         EXISTS(SELECT 1 FROM services s JOIN service_latest l ON l.service=s.id WHERE s.simulated=0 AND s.retired IS NULL)""").fetchone()[0]==1
 
-SAME_BOOT = 30     # seconds two accounts of the last start may differ by and still be the same computer
 def here(c,source):
     """Whether a source is the computer Atlas runs on: its reporter and Atlas then agree on when that started.
     None when there is no current reading to tell by."""
@@ -217,7 +216,7 @@ def here(c,source):
     r,mine = row and json.loads(row[1]),live.booted()
     up = r and classify(r)=="healthy" and r["payload"].get("uptime_s")
     if mine is None or up is None or up is False: return None
-    return abs(row[0]-up-mine)<=SAME_BOOT
+    return abs(row[0]-up-mine)<=live.SAME_BOOT
 
 @router.get("/history")
 def history(source:str,range:str="24h",authorization:str|None=Header(None)):

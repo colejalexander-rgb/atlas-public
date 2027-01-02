@@ -7,7 +7,7 @@ import briefs, core, controls, crew, fuel, isolated, limits, modes, pauses, pool
 from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note, over_reading)
 worker_router=APIRouter(prefix="/workers")
 # Questions asked every few seconds all day leave no line in the log while the answer is good: each line makes the disk write (STICK-01). A refusal stays.
-ASKED = {("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat"),("GET","/v1/advisors/next"),("GET","/v1/owners/next"),("GET","/v1/job-search/drafts/next")}
+ASKED = {("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat"),("GET","/v1/advisors/next"),("GET","/v1/owners/next"),("GET","/v1/job-search/drafts/next"),("POST","/v1/live/network")}
 logging.getLogger("uvicorn.access").addFilter(lambda r:not (isinstance(r.args,tuple) and len(r.args)==5 and r.args[4]==200 and r.args[1:3] in ASKED))
 PROVIDERS=pauses.Name.__args__
 def now():
