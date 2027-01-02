@@ -30,8 +30,8 @@ SHARED = {
     "SYNC-03":("Personal memory shared by ChatGPT and Claude","SHARED-MEMORY.md","installed","a try in the phone apps"),
     "DESKTOP-01":("Atlas on the Windows desktop, now only the way back","SPEC.md#desktop-01-v2","aside",""),
     "CONTINUITY-01":("Atlas takes over the owner's older software","SPEC.md#continuity-01-v1","planned","the owner's yes before any older data is deleted"),
-    "LOC-01":("Lines of code over time","SPEC.md#loc-01-v6","installed",""),
-    "AG5a":("Reports on AI use","SPEC.md#ag5a-local-reports-v1","installed","a comparison with the providers' own records"),
+    "LOC-01":("Lines of code over time","apps/lines.md","installed",""),
+    "AG5a":("Reports on AI use","reuse.md#inspect-local-usage","installed","a comparison with the providers' own records"),
     "P0":("The rules for accepting a change","SPEC.md#p0-v1--28-december-2026","development",""),
 }
 SAYS = re.compile(r"(?m)^\*State: ([a-z]+)\.(?: Waits for (.+)\.)?\*$")
