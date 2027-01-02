@@ -1,8 +1,8 @@
 # The Test Engineer, who writes the tests before the work
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
-*State: practice. Waits for its review, the update on the desktop and a first real ticket.*
+*State: practice. Waits for a first real ticket.*
 
 ## LINE-03 v1
 

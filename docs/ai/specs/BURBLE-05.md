@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: planned. Waits for the owner's use.*
+*State: installed. Waits for the owner's use.*
 
 ## BURBLE-05 v1
 

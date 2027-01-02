@@ -366,7 +366,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
 
 `drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` every run. A Google app in testing ends sign-ins after 7 days: step 2 again needs only the browser. With step 5, Status reminds you a day before. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
 
-To hear of missing copies, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
+To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) by the steps at its top.
 
 The other programs: [SERVER.md](SERVER.md).
 

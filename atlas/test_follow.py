@@ -39,6 +39,9 @@ class Updates(ApiCase):
         self.get("owner","overview"); self.assertTrue(self.may(),"a program is no page")
         self.page("health",**{"sec-fetch-site":"cross-site"}); self.assertTrue(self.may(),"another website is no page of Atlas")
         self.page(Authorization="Bearer wrong"); self.assertTrue(self.may(),"a page that is not signed in is not in use")
+    def test_a_page_that_only_watches_does_not_hold_an_update(self):
+        self.on(); self.page(**{"x-atlas-watching":"1"}); self.assertTrue(self.may())
+        self.page(); self.assertEqual(["page"],self.waits())
     def test_only_a_request_that_signed_in_counts(self):
         """HARD-13. A route that answers without a sign-in is no sign of a page, whatever it was sent with."""
         self.on(); own = {"sec-fetch-site":"same-origin"}

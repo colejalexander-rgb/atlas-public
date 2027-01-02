@@ -9,3 +9,5 @@
 .lines{margin:6px 0 0}.lines>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.lines dt{color:var(--soft);min-width:0;overflow-wrap:anywhere}.lines dd{margin:0;text-align:right;font-weight:500;min-width:0;overflow-wrap:anywhere}.lines dd.bad{color:var(--bad)}.lines dd.bad::before{content:"▲ "}
 .uptime i,.meter i{forced-color-adjust:none}
 @media(max-width:899px){.tiles{grid-template-columns:1fr 1fr}.panels{grid-template-columns:1fr}}
+/* LIVE-01. */
+#live{margin:8px 0}#live .row{justify-content:space-between;align-items:baseline}#live h2{margin:4px 0 8px}#live .tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#live .tile strong{font-variant-numeric:tabular-nums}

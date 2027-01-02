@@ -38,7 +38,8 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
             if not comes(lambda:phone.evaluate(UNFOLD,[name,words]),True): problems.append(f"{name} {theme}: never shows {words}")
             look(f"{name} {theme}")
         for app,words in APPS.items():
-            section(phone,"Apps",app); phone.locator("#ws-content").get_by_text(words).locator("visible=true").first.wait_for(); phone.evaluate("document.querySelectorAll('#ws-content details').forEach(d=>{d.open=true})"); look(f"{app} {theme}")
+            section(phone,"Apps",app)
+            phone.locator("#ws-content").get_by_text(words).locator("visible=true").first.wait_for(); phone.evaluate("document.querySelectorAll('#ws-content details').forEach(d=>{d.open=true})"); look(f"{app} {theme}")
         for view,words in (("Retail arbitrage","Check an item"),("Surplus auctions","Shortlist"),("Settings","What to look for"),("Experiments","New experiment")):
             phone.locator("#income>.tabs").get_by_text(view,exact=True).click(); phone.locator("#income").get_by_text(words).locator("visible=true").first.wait_for(); look(f"{view} {theme}")
         phone.get_by_role("button",name="New experiment").click(); look(f"New experiment {theme}"); phone.get_by_role("button",name="Clear and close").locator("visible=true").click()

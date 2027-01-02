@@ -58,6 +58,8 @@ with tempfile.TemporaryDirectory() as d:
                 if want not in reached: found.append(f"keyboard never reaches {want}: {list(reached)}")
             note("keyboard",[f"no visible focus on {t}" for t,f in reached.items() if not f["seen"]])
             def press(name): tab(page,name).focus(); page.keyboard.press("Enter")
+            # Without the live stream: what these presses write would be read again under the made-up DNS days below (LIVE-01).
+            page.route("**/v1/live",lambda r:r.abort()); page.evaluate("forgetLive()")
             press("Status"); page.get_by_text("Send sample readings").press("Enter"); page.locator("#hosts").get_by_text("sample-computer").wait_for()
             press("Work"); page.get_by_text("Create sample task").press("Enter"); page.get_by_text("Record sample pass").press("Enter")
             page.get_by_text("Accept reviewed result").wait_for()

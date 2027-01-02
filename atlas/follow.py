@@ -12,7 +12,7 @@ import controls, core, modes, presence, screen
 from core import Request, Rev, Strict, acting, authenticate, fail, mutate, note, store
 
 router = APIRouter(prefix="/v1/updates")
-QUIET = 5*60         # seconds without a page before Atlas counts as unused. A visible page asks every 30 seconds
+QUIET = 5*60         # seconds without anyone using a page before Atlas counts as unused. A page that only watches does not count
 SENDING = 2*60       # an import sends its parts one after the other
 ASKED = 3600         # how long a press counts
 SILENT = 10*60       # the updater asks every minute

@@ -79,3 +79,11 @@
 1. FRESH-4, refined. Also waiting for a yes, like programs: a change to a Dockerfile or .dockerignore in the repository, to GitHub's workflows or actions, and a file in atlas/ or tools/ named like a module that Python loads (UNLISTED in install/updater.py adds those that Python 3.12 does not list). Package lists and verify.py still arrive by themselves.
 2. The updater reads Compose settings from the checkout alone: Compose's loading from Git and registries is switched off for it. A version whose settings bring in anything from outside, or build from outside the checkout, in any of its Compose files, is shown as waiting and is not installed, also after a yes.
 3. Before Atlas stops, the checkout that now holds the new version is read again. If it differs from the settings that were compared, the old version stays and the next try prepares anew.
+
+## UPDATE-01 v7
+
+1 January 2027. Refines v6 in FRESH-2, for [LIVE-01](LIVE-01.md): a live screen may be left open all day. The coordinator chose the rule and it is easy to change.
+
+**Outcome.** A page holds an update back only while somebody uses it.
+
+1. FRESH-2, refined. A tap, key press, typing or scroll holds an update back for about five minutes. So does anything that changes a record. A page that is only watching does not, and it says that Atlas was updated once it has reconnected. Test: atlas/test_follow.py.

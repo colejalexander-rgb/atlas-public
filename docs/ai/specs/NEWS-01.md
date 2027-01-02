@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: practice. Waits for the update on the desktop.*
+*State: installed. Waits for the owner's own use.*
 
 ## NEWS-01 v1
 

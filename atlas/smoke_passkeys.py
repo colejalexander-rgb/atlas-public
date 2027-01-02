@@ -10,6 +10,7 @@ def private(page,url):
     """Stands in for Tailscale Serve: HTTPS outside, plain HTTP to the loopback port inside."""
     def answer(route):
         q = route.request
+        if q.url.endswith("/v1/live"): return route.abort()      # a stream never ends, and this stands in whole answers only (LIVE-01)
         headers = {k:v for k,v in q.headers.items() if k in ("authorization","content-type")}
         made = urllib.request.Request(url+q.url.removeprefix("https://"+HOST),data=q.post_data_buffer if q.method=="POST" else None,method=q.method,
                                       headers={**headers,"Host":HOST,"X-Forwarded-Proto":"https"})

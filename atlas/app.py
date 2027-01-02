@@ -36,6 +36,7 @@ MODULES = tuple("""
     owners tickets app_notes
     deliveries
     job_drafts job_record
+    live
     """.split())
 
 # What Atlas does by itself while it runs: each of these has a forever().
@@ -141,7 +142,10 @@ app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # befo
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
-    if 200<=response.status_code<300: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
+    if 200<=response.status_code<300:
+        # A page that nobody has touched for a minute says so when it only reads (LIVE-01). A write always counts.
+        watching=request.method=="GET" and request.headers.get("x-atlas-watching")=="1"
+        follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin" and not watching,IMPORTS)
     return response
 
 async def private_access(request,call_next):

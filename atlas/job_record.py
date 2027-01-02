@@ -104,7 +104,8 @@ def stamp(d,picked):
     entries,left = chosen(d,picked); return digest(json.dumps([entries,left]))
 def document(c,d,version):
     m = job_me.me(c); entries,left = chosen(d,version["picked"])
-    return dict(name=m["name"],contact=m["contact"],entries=entries),left
+    # Pasted text can carry characters that a file cannot hold.
+    return dict(name=one_line(m["name"]),contact=[x for x in map(one_line,m["contact"]) if x],entries=entries),left
 def rendered(doc):
     if not doc["entries"]: fail(409,"Nothing in this version is checked yet, so there is no file to make")
     if ch := resume_files.unwritable(doc): fail(422,f"The PDF cannot show the character “{ch}” (U+{ord(ch):04X}). Change it in the record or in your name and contact details")

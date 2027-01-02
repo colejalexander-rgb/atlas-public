@@ -17,7 +17,9 @@ RECORDS = dict(passes=[],locals=[],postings=[blank("postings",id=id(n),source="a
     decisions=[blank("decisions",id=id(4),status="applied",applied_at=at(3),updated_at=at(3))])
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
-    page = b.new_page(viewport=dict(width=1440,height=900)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
+    # Today forgets its opened pick at midnight, which is the page's own time. So the browser is told it is about noon.
+    noon = f"Etc/GMT{datetime.now(timezone.utc).hour-12:+d}"
+    page = b.new_page(viewport=dict(width=1440,height=900),timezone_id=noon); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
     box = page.locator("#jobday"); text = lambda:box.inner_text(); press = lambda name:box.get_by_role("button",name=name,exact=True); field = lambda name:box.get_by_label(name,exact=True); tab = lambda name:box.locator(".jobviews button",has_text=name)
     active = lambda:page.evaluate("document.activeElement.key||document.activeElement.tagName"); picks = box.locator(".jobline-pick"); pick = box.locator(".jobpick"); side = box.locator(".jobside"); head = lambda:box.locator(".jobsetpane .jobtitle").inner_text()
     title = lambda:page.evaluate("document.activeElement.textContent"); head_is = lambda name:comes(lambda:title()==name,True)

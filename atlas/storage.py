@@ -27,6 +27,19 @@ _turn = Line()      # held by the one write under way
 _initialized = None
 _tables = None      # makes every table. app.py gives it, once it has read every module
 
+_written,_count = {},0        # table to the number of the write that last touched it, and that number. LIVE-01
+_writes = (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE)
+
+def written_since(seen):
+    """The number of the newest write, and the tables written after write number seen. None asks for the number alone."""
+    if seen is None: return _count,[]
+    return _count,sorted(t for t,n in list(_written.items()) if n>seen)
+def _wrote(tables):
+    global _count
+    number = _count+1
+    for t in tables: _written[t] = number
+    _count = number
+
 def use_tables(make):
     global _tables
     _tables = make
@@ -61,9 +74,17 @@ def db(write=True,wait=None):
         c=sqlite3.connect(path,timeout=max(0,limit-(monotonic()-started)))
         try:
             initialize(c,path)
+            tables,before = set(),c.total_changes
+            if write:
+                def watch(action,name,*_):
+                    if action in _writes and not name.startswith("sqlite_"): tables.add(name)
+                    return sqlite3.SQLITE_OK
+                c.set_authorizer(watch)
             with c:
                 c.execute("BEGIN IMMEDIATE" if write else "BEGIN")
                 yield c
+            # Only what was kept is told: a write that failed has rolled back, and one that changed no row is none.
+            if tables and c.total_changes>before: _wrote(tables)
         finally:
             c.close()
     finally:

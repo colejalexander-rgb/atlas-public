@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for LINE-04, its reviews and the owner's press.*
+*State: off. Waits for agents to be switched on on the server.*
 
 ## STICK-01 v1
 

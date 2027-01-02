@@ -49,7 +49,7 @@ function showTab(name){
  openMore(open);drawOld();showFrame()
  const list=$('#tabs'),mark=[...list.children].find(n=>n.ariaCurrent==='true');if(at>=0)list.scrollTop=at;else if(mark&&list.scrollHeight>list.clientHeight)list.scrollTop=mark.offsetTop-(list.clientHeight-mark.offsetHeight)/2
  if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.({preventScroll:true})
- $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
+ $('#hosts').hidden=tab!=='Status';liveNow(tab);$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()

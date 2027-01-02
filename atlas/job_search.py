@@ -4,13 +4,13 @@ The job modules use each other in one direction, the later the earlier: job_stor
 with its status, rating and pay), job_decisions.py (what the owner changes), then this file, job_copy.py (records from the
 older app) and job_day.py (what is asked of the owner today). job_fetch.py finds and rates new postings and needs job_store.py only.
 """
-import json
+import json, math
 from datetime import date
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, Query
 from pydantic import Field
 import core, job_industry, job_records
-from adapters.jobsearch import local as near, rating as scoring
+from adapters.jobsearch import gate, local as near, posting as postings, rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
 from job_list import SORTS, arrange, is_weak, lines, of_industry, of_role, preparing, role_names, role_words, listed, part_of, reasons, set_aside, shown, talked
@@ -77,6 +77,42 @@ def due(day:date,authorization:str|None=Header(None)):
             if left<=7: found.append(dict(id=id,title=title,company=company,next_action="Say how your interview went" if after else step,day=at[:10],days=left,after=after,gone=gone(dict(active=active,link_status=link,absent=absent))))
         return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 
+def quote(ask,most=220):
+    """The words around the number of an ask, at most `most` characters, or None when the number is not found in them (JOB-32)."""
+    said = " ".join(ask.clause.split())
+    for m in gate.YEARS.finditer(said):
+        n = m[1].lower()
+        if (float(n) if n[0].isdigit() else gate.WORDS[n])!=ask.years: continue
+        if len(said)<=most: return said
+        start = max(0,min(m.start()-most//2,len(said)-most))
+        return ("…" if start else "")+said[start:start+most].strip()+("…" if start+most<len(said) else "")
+
+def sources(c,id,row,text,rated,local,p):
+    """Where the pay, the drive and the years on the open job come from (JOB-32). What is not known for sure is not said."""
+    rated,local = rated or {},local or {}
+    figures = lambda *n,of=rated:any(of.get(k) for k in n)
+    site = figures("salary_min","salary_max",of=row)
+    if p["local"] and figures("hourly_min","hourly_max",of=local):
+        # The words the local rules read the pay from. The site's own field only when they are that field and not in the title, which is read first.
+        words = local.get("pay_source") if local.get("pay_source")!="posted" else None
+        if words and words==row["salary_text"] and words not in row["title"]: pay = "site"
+        else: pay = "text" if words and any(words in postings.tidy(t,postings.DESCRIPTION) for t in (row["title"],text or "")) else None
+    elif figures("sal_min","sal_max") and (rated.get("sal_source") or "").startswith("AI"): pay = "ai"
+    elif site: pay = "site"
+    elif figures("sal_min","sal_max"): pay = "text" if rated.get("sal_source") not in (None,"","posted") and rated["sal_source"] in postings.tidy(text,postings.DESCRIPTION) else None
+    else: pay = "site" if row["salary_text"] else None
+    if pay=="site" and c.execute("SELECT 1 FROM job_own WHERE id=?",(id,)).fetchone(): pay = "yours"
+    _,settings,wrong = saved(c); town = None
+    minutes = (local if p["local"] else rated).get("commute_min")
+    if settings and not wrong and minutes is not None and p["mode"]!="remote":
+        found = postings.drive(row["location"] or "",settings)
+        if found and found[0]==minutes: town = found[1]
+    years = None
+    if rated.get("yoe") is not None and text:
+        for ask in gate.years_asks(text):
+            if ask.preferred or math.ceil(ask.years)!=rated["yoe"]: continue
+            if years := quote(ask): break
+    return dict(pay=pay,drive=town,years=years)
 @router.get("/postings/{id}")
 def one(id:str,authorization:str|None=Header(None)):
     with store(False) as c:
@@ -84,9 +120,11 @@ def one(id:str,authorization:str|None=Header(None)):
         if not (found := rows(c,"postings","id=?",id)): fail(404,"No such posting")
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(found[0]["text"],)).fetchone()
         first = lambda kind:next(iter(rows(c,kind,"id=?",id)),None)
-        return dict(posting=dict(found[0],text=text[0] if text else found[0]["text"]),decision=first("decisions"),rating=first("ratings"),local=first("locals"),passes=[dict(p,why=words_of(p["reasons"])) for p in rows(c,"passes","job_id=?",id)],
+        said,p = text[0] if text else found[0]["text"],listed(c,id)
+        where = sources(c,id,found[0],said,first("ratings"),first("locals"),p)
+        return dict(posting=dict(found[0],text=said),sources=where,decision=first("decisions"),rating=first("ratings"),local=first("locals"),passes=[dict(p,why=words_of(p["reasons"])) for p in rows(c,"passes","job_id=?",id)],
             fetched=bool(c.execute("SELECT 1 FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.id=? AND f.added=1 AND r.rank IS NULL",(id,)).fetchone()),
-            change=standing(c,p := listed(c,id)),shown=reasons(c,p),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
+            change=standing(c,p),shown=reasons(c,p),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
 
 # ---- The screen (JOB-05)
 @router.post("/find")

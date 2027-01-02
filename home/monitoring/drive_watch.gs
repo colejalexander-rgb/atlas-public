@@ -13,7 +13,7 @@
 // 5. Choose trial and press Run. A second email, marked as a test, shows that a warning would reach you.
 // To stop, delete the project there. SAFE-03 in docs/ai/specs says what it cannot tell.
 
-var FOLDER = 'AtlasBackup';   // the folder Google Drive for desktop uploads
+var FOLDER = 'AtlasCopies';   // where install/drive_copy.py on the server sends the copies
 var MAX_HOURS = 48;
 var SHRUNK = 0.75;            // a newest copy below this share of the last good one is told
 var AGAIN_DAYS = 7;           // one email, and another only after this long
@@ -48,7 +48,7 @@ function check() {
   }
   props.deleteProperty('failures');
   var last = Number(props.getProperty('bytes') || 0);
-  var why = 'Usual reasons: the computer was off, or Google Drive for desktop has stopped.';
+  var why = 'Usual reasons: the server was off, or its Google sign-in ended. To sign in again, run drive_copy.py connect on it.';
   if (!found) return tell(props, 'none', 'There is no finished Atlas backup in Google Drive. ' + why);
   if (age(found) > MAX_HOURS) return tell(props, 'old', 'The newest Atlas backup in Google Drive is ' + Math.floor(age(found)) + ' hours old. ' + why);
   if (found.bytes < SHRUNK * last) return tell(props, 'small', 'The newest Atlas backup is much smaller than the last good one: '

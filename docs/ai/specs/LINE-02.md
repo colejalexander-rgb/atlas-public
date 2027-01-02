@@ -1,8 +1,8 @@
 # The Software Architect, and the owner's own words on a result
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
-*State: practice. Waits for the update on the desktop and a first real ticket.*
+*State: practice. Waits for a first real ticket.*
 
 ## LINE-02 v1
 
