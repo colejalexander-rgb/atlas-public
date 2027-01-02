@@ -59,7 +59,7 @@ For the resale page (atlas/resale.py): it gives the same sums and verdict as lab
 
 ## The comparison
 
-`/v1/income/compare` holds an experiment, gig work and an idea (INCOME-08). An hourly figure needs name, evidence, stop rule, money, costs and time. A failed stop rule blocks. Gig work with no typed money reads GigCheck's last 56 days.
+`/v1/income/compare` holds an experiment, gig work and an idea (INCOME-08), on the owner's sign-in alone. Only a press puts an amount into the Finance what-if, as before tax. An hourly figure needs name, evidence, stop rule, money, costs and time. A failed stop rule blocks. Gig work with no typed money reads GigCheck's last 56 days.
 
 ## Surplus auctions
 
