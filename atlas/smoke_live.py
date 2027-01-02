@@ -1,6 +1,7 @@
 """LIVE-01 in Chromium: Status moves by itself, a change made elsewhere shows at once, and the stream ends at sign-out."""
 import json, sys, tempfile, time, urllib.request
-from browser_case import CHECK, TOKEN, browser, comes, looks, picture, server, sign_in, tab
+from datetime import date
+from browser_case import CHECK, TOKEN, browser, comes, looks, picture, section, server, sign_in, tab
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -25,9 +26,25 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for width,theme in looks(page):
         problems.extend(f"{width} {theme}: {x}" for x in page.evaluate(CHECK,width<700) if "live" in x.lower()); picture(page,f"live-{width}-{theme}")
     page.set_viewport_size(dict(width=1200,height=800))
+    def call(path,**body):
+        r = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
+        with urllib.request.urlopen(r,timeout=20) as a: return json.load(a)
+    # LIVE-7. No open app reads again and again while nothing happens: a read that wrote would tell itself about it.
+    for name in ("Job Search","Finance","Burble","Food","Income experiments"):
+        section(page,"Apps",name); page.wait_for_timeout(2500); asked.clear(); page.wait_for_timeout(4000)
+        extra = [a for a in asked if not a.startswith("live")]
+        expect(len(extra)==len(set(extra)) and len(extra)<=3,f"{name} reads again and again: {extra}")
+    # LIVE-6. A change made elsewhere shows in the open app, and what is typed there stays.
+    section(page,"Apps","Food"); food = page.locator("#food"); food.get_by_role("button",name="Fill my kitchen").click(); food.get_by_label("Find a food").wait_for()
+    rice = lambda:food.get_by_role("button",name="I have: Rice",exact=True).get_attribute("aria-pressed")
+    food.get_by_label("Find a food").fill("Ri"); expect(comes(rice,"false")=="false","no rice to have")
+    other = next(f["id"] for f in call("food?today="+date.today().isoformat())["foods"] if f["name"]=="Rice")
+    call("food/have",request_id=f"h-{time.time_ns()}",food=other,have=True,today=date.today().isoformat())
+    expect(comes(rice,"true",8)=="true","the open app does not show a change made elsewhere")
+    expect(food.get_by_label("Find a food").input_value()=="Ri" and page.evaluate("document.activeElement.value")=="Ri","reading again took what was typed or the place")
     hide = "h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))}"
     page.evaluate(hide,True); page.wait_for_timeout(1200); expect(page.evaluate("live.stream===null"),"the stream stays open on a hidden page")
-    page.evaluate(hide,False); expect(comes(lambda:box.locator("small").first.inner_text(),"Live"),"the stream does not come back")
+    page.evaluate(hide,False); expect(comes(lambda:box.locator("small").first.inner_text(),"Live")=="Live","the stream does not come back")
     tab(page,"Today").click(); page.wait_for_timeout(800); expect(not box.is_visible(),"the live figures show outside Status")
     page.click("#disconnect"); page.wait_for_timeout(1500)
     expect(page.evaluate("live.stream===null"),"the stream outlives the sign-out")

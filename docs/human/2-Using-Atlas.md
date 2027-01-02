@@ -109,6 +109,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 ## Status, Network, Records and Settings
 
+- An open app follows what changes in Atlas by itself, within seconds.
 - **Status** shows the computer Atlas runs on, live and in graphs up to 1 year, its uptime, drive and copies, and the **services** Atlas runs by itself.
 - To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
 - **Network** shows NextDNS counts, once that is set up.

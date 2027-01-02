@@ -26,6 +26,8 @@ def dropped(folder):
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page = b.new_page(viewport=dict(width=1440,height=900)); errors,asked = [],[]; page.on("pageerror",lambda e:errors.append(str(e))); page.on("request",lambda r:asked.append(r.url))
+    # These checks hold readings back and count them, so the page is not told of writes (LIVE-01).
+    page.route("**/v1/live",lambda r:r.abort())
     box = page.locator("#jobday"); hunt = page.locator("#hunt"); text = lambda:box.inner_text(); press = lambda name,root=None:(root or box).get_by_role("button",name=name,exact=True); tab = lambda name:box.locator(".jobviews button",has_text=name)
     picks = box.locator(".jobline-pick"); posts = hunt.locator(".post"); title = lambda:page.evaluate("document.activeElement.textContent"); rule = lambda name:box.locator(".lookrule",has=page.locator("b",has_text=re.compile(f"^{name}$"))); y = lambda:page.evaluate("scrollY")
     def says(words): expect(comes(lambda:words in text(),True),f"not said: {words}: {text()[:900]}")
