@@ -4,12 +4,14 @@
 
 Follow [every role's rules](README.md#every-role) first.
 
-Reads what merged since the last run, or one named pull request, and reports what is wrong.
+Reads what merged in the last seven days, or one named pull request, and reports what is wrong. A scheduled task in the owner's project starts the weekly run.
 
 ## Read
 
 1. `git log --merges` on main since the last run, or the named pull request's diff.
 2. The area page of what changed, and its rules under **What must stay true**.
+
+When there is too much to read, take first what had no second reader, then money figures, sign-in, backups and updates. Name what you did not read.
 
 ## Do
 
