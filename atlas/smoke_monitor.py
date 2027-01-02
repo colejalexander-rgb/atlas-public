@@ -11,6 +11,11 @@ def post(url,path,**body):
 def report(url,**payload):
     now = datetime.now(timezone.utc).isoformat()
     post(url,"status/report",reading=dict(id="sample-server",kind="host",mode="active",last_attempt="success",last_attempt_at=now,last_success_at=now,max_age_minutes=5,payload=dict(condition="up",**payload)))
+def usage(step):
+    """Made-up totals of three services. One of them is busy between two readings."""
+    unit = lambda name,cpu,mb:dict(name=name,cpu_us=cpu,memory=mb*1000000)
+    return dict(at=1000+60*step,cores=4,busy_us=step*60000000,memory_used=3000000000,units=[unit("docker.service",step*2400000,120),unit("tailscaled.service",step*1200000,60),
+        unit("sample-busy.service",step*36000000,900),unit("system-a-service-with-a-very-long-name-that-must-wrap-somewhere.service",0,5)])
 def earlier(path):
     """A week of hours before now, as a reporter that had run that long would have left them."""
     with sqlite3.connect(path) as c:
@@ -25,7 +30,7 @@ def earlier(path):
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(color_scheme="dark"); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)
     report(url,cpu_pct=11,memory_pct=58,disk_pct=23,temp_c=52,uptime_s=int(float(open("/proc/uptime").read().split()[0])),power="mains",services=[dict(name="docker",state="running")],
-        drive=dict(healthy=True,temp_c=38,transfer_errors=4,dropouts=0),backup=dict(result="success",completed_at=datetime.now(timezone.utc).isoformat()))
+        usage=usage(0),drive=dict(healthy=True,temp_c=38,transfer_errors=4,dropouts=0),backup=dict(result="success",completed_at=datetime.now(timezone.utc).isoformat()))
     earlier(d+"/test.db"); post(url,"services/sample")
     page.evaluate("checkStatus()")
     card = page.locator("#hosts .host",has_text="sample-server")
@@ -87,10 +92,32 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         problems.extend(f"{width} {theme}: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"monitor-{width}-{theme}")
         rows = page.locator("#hosts>.spans button").evaluate_all("bs=>new Set(bs.map(b=>b.offsetTop)).size")
         expect(rows==1,f"{width}: the ranges take {rows} rows")
+    # SERV-06. Largest first, with Everything else, and a row opens its history and stays open.
+    uses = page.locator("#hosts-use .use"); rows = uses.locator(".use-row>summary")
+    expect(rows.first.inner_text().startswith("sample-busy") and uses.inner_text().count("unknown")>=5,"one reading: "+uses.inner_text()[:300])
+    report(url,usage=usage(1),uptime_s=int(float(open("/proc/uptime").read().split()[0]))); page.evaluate("checkStatus()")
+    expect(comes(lambda:"15%" in rows.first.inner_text(),True),"no share of the busy service: "+uses.inner_text()[:300])
+    for want in ("Everything else","Whole computer","25%","3 GB","cannot be told apart"):
+        expect(want in uses.inner_text(),f"the table does not say {want}")
+    rows.first.click(); uses.locator("svg[aria-label^='7 days']").first.wait_for(timeout=15000)
+    expect(uses.locator(".use-row[open] .plot svg").count()==2,"a row does not show its two graphs")
+    rows.first.focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(600)
+    expect(uses.locator(".use-row[open]").count()==1 and page.evaluate("document.activeElement.parentElement.className")=="use-row","a new reading closes the row or takes the keyboard")
+    uses.get_by_role("button",name="Largest processor first").focus(); page.keyboard.press("Enter")
+    expect("sample-busy" in rows.first.inner_text() and page.evaluate("document.activeElement.ariaLabel")=="Largest processor first","the sort takes the keyboard")
+    page.mouse.move(0,0); page.wait_for_timeout(600)
+    for width,theme in looks(page):
+        problems.extend(f"{width} {theme} use: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"use-{width}-{theme}")
+    # A computer that stops sending them is said to, never shown as zero.
+    report(url,cpu_pct=11,uptime_s=int(float(open("/proc/uptime").read().split()[0]))); page.evaluate("checkStatus()")
+    expect(comes(lambda:"does not send these figures" in uses.inner_text() and rows.count()==0,True),"an old program: "+uses.inner_text()[:300])
     # A history that cannot be loaded is said to be missing. The figures of now stay.
     page.route("**/v1/status/history*",lambda r:r.abort()); page.get_by_role("button",name="1 year").click(); page.wait_for_timeout(600)
     expect("History unavailable" in card.inner_text() and "11%" in card.inner_text(),"without a history: "+card.inner_text()[:200])
     page.unroute("**/v1/status/history*")
-    page.click("#disconnect"); expect(page.locator("#hosts .host").count()==0 and not errors,f"something stays after signing out, or an error: {errors}")
+    page.route("**/v1/**",lambda r:r.abort()); page.evaluate("refresh().catch(notCurrent)")
+    expect(comes(lambda:"nothing here is current" in page.locator("#hosts-use").inner_text() and rows.count()==0,True),"an old table stays when Atlas cannot be reached")
+    page.unroute("**/v1/**"); page.evaluate("checkStatus()")
+    page.click("#disconnect"); expect(page.locator("#hosts .host").count()==0 and page.locator("#hosts-use .use").count()==0 and not errors,f"something stays after signing out, or an error: {errors}")
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Status passed: graphs, ranges, uptime, drive and services at 4 widths in 2 themes")

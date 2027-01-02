@@ -234,7 +234,7 @@ Three programs, set up by [SETUP.md step 13](setup/SETUP.md#13-show-the-servers-
 
 | Program | Sends | As |
 |---|---|---|
-| linux/reporter.py, each minute | Processor, memory, disk, temperature, uptime, Docker, Tailscale and the dates of the copies | A user without rights |
+| linux/reporter.py, each minute | Processor, memory, disk, temperature, uptime, each service's use, Docker, Tailscale and the dates of the copies | A user without rights |
 | linux/drive_reader.py, every five minutes | The drive's own health figures, through a file the reporter reads | The administrator, reads only |
 | linux/network_reader.py, each second | What the network cards received and sent | A user without rights |
 
