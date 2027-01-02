@@ -1,7 +1,7 @@
 """Every Markdown file says when it was last edited, because a reader cannot see Git's dates.
 
   python tools/dates.py          list files with no date or an old one. Exit code 1 if there are any
-  python tools/dates.py --write  put today's date on the files this branch changed, then build the guide and the list of states again
+  python tools/dates.py --write  put today's date on the files this branch changed, then build the list of states again
 
 The line sits under the title: *Last edited 29 December 2026.* A change to that line alone is not an edit.
 Without Git history, as in the hosted check, only missing dates are found.
@@ -16,9 +16,12 @@ from copies import ROOT, files
 MONTHS = "January February March April May June July August September October November December".split()
 LINE = re.compile(r"(?m)^(?:\*|<!-- )Last edited (\d{1,2}) ("+"|".join(MONTHS)+r") (\d{4})\.?(?:\*| -->)$\n*")
 OWNER = timezone(timedelta(hours=-5))   # the owner's day, also when the computer runs on UTC
-NOTES = ("docs/ai/handoffs/","docs/ai/history/handoffs/")   # never edited after they are added, so the date is in the name
+NOTES = "docs/ai/handoffs/"   # a note is never edited after it is added, so the date is in the name
 BUILT = ("docs/ai/SWITCHES.md",)          # a program sets the date of this
 HIDDEN = ".github/pull_request_template.md"  # a visible line would end up in every pull request
+
+
+def note(name): return name.startswith(NOTES) and not name.endswith("/README.md")
 
 
 def day(text):
@@ -74,7 +77,7 @@ def problems(root=ROOT, today=None):
     names = named(root)
     changed = edited(root,set(names),today or datetime.now(OWNER).date())
     for name in names:
-        if name.startswith(NOTES):
+        if note(name):
             if not re.search(r"20\d{6}",name): out.append(f"{name} needs a date in its name, such as topic-20261229.md")
             continue
         text = (root/name).read_text("utf8")
@@ -86,7 +89,7 @@ def problems(root=ROOT, today=None):
 
 def write(root=ROOT, today=None):
     root,today = Path(root),today or datetime.now(OWNER).date()
-    names = [n for n in named(root) if n not in BUILT and not n.startswith(NOTES)]
+    names = [n for n in named(root) if n not in BUILT and not note(n)]
     changed = edited(root,set(names),today)
     for name in names:
         text = (root/name).read_text("utf8")

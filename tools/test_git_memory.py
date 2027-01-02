@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from git_memory import ARCHIVE, FOLDER, inspect, compare
+from git_memory import FOLDER, inspect, compare
 
 
 def note(key='git-memory-20261229', folder=FOLDER, more=''):
@@ -14,7 +14,7 @@ class GitMemory(unittest.TestCase):
 
     def test_the_repositorys_own_notes_can_be_read(self):
         root = Path(__file__).resolve().parents[1]
-        inspect({FOLDER+n.name: n.read_text('utf-8') for n in (root/FOLDER).glob('*.md')})
+        inspect({FOLDER+n.name: n.read_text('utf-8') for n in (root/FOLDER).glob('*.md') if n.name != 'README.md'})
 
     def test_one_choice_line_and_no_other_extra(self):
         inspect(note(more='\nChoice: kept it simple'))
@@ -27,27 +27,19 @@ class GitMemory(unittest.TestCase):
         self.assertEqual(compare(note(), note()), [])
         self.assertEqual(compare(note(), {**note(), **note('a'), **note('b')}), ['a','b'])
 
-    def test_a_changed_or_lost_note_is_refused(self):
-        for after in ({FOLDER+'git-memory-20261229.md': 'changed'}, note(more='\nChoice: other'), {}, note('next')):
+    def test_a_changed_note_is_refused_and_a_finished_one_may_go(self):
+        for after in ({FOLDER+'git-memory-20261229.md': 'changed'}, note(more='\nChoice: other')):
             with self.assertRaises(ValueError):
                 compare(note(), after)
+        self.assertEqual(compare(note(), {}), [])
+        self.assertEqual(compare(note(), note('next')), ['next'])
 
-    def test_a_finished_note_moves_to_the_archive_unchanged(self):
-        key = 'done-20261230'
-        before, after = note(key), note(key, ARCHIVE)
-        self.assertEqual(compare(before, after), [])
-        self.assertEqual(compare(after, after), [])
-        both = {**before, **after}
-        other_case = {ARCHIVE+'Done-20261230.md': before[FOLDER+key+'.md']}
-        for wrong in (note(key, ARCHIVE, ' changed'), both, {}, other_case):
-            with self.assertRaises(ValueError):
-                compare(before, wrong)
-        for wrong in (before, both, {}, note(key, ARCHIVE, ' changed'), {**after, **note(key, more=' again')}):
-            with self.assertRaises(ValueError):
-                compare(after, wrong)
-
-    def test_a_file_in_either_folder_must_be_a_note_of_its_name(self):
-        for wrong in ({ARCHIVE+'free-text-20261230.md': 'anything'}, {FOLDER+'wrong.md': note()[FOLDER+'git-memory-20261229.md']},
+    def test_a_file_in_the_folder_must_be_a_note_of_its_name(self):
+        for wrong in ({FOLDER+'free-text-20261230.md': 'anything'}, {FOLDER+'wrong.md': note()[FOLDER+'git-memory-20261229.md']},
                       {**note('a'), **note('A')}):
             with self.assertRaises(ValueError):
                 inspect(wrong)
+
+
+if __name__ == '__main__':
+    unittest.main()
