@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. Its arithmetic is the older finance app's, equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. figures.js lists the missed payments, so the page only counts them.
+plan.js works out the bills, the budget, the missed payments and how long the cash lasts, called the runway. Its arithmetic is the older finance app's, equal to the cent and the day. It shares figures.js, which a page loads first. Run `node test_plan.js` for the checks. atlas/page/script/210-finance.js draws them under Apps > Finance. The page only counts the missed payments that figures.js lists.
 
 `plan(records, owner, { now })` takes the same three things as `figures` and gives four figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 
@@ -23,7 +23,9 @@ Two names are one merchant if they are equal, or one only adds words to the othe
 
 ## Three more private settings
 
-They stand under `plan` in the private file of FIGURES.md, with the same rules for words. Settings without them stay valid. Without the first two only the runway is Not known, and without the third the bills carry a doubt. A mistake in this part costs the same and nothing else. ledger_settings.py refuses a file with a mistake in it. The page asks for the first two when missing (FIN-18).
+They stand under `plan` in the private file of FIGURES.md, with the same rules for words. Without the first two only the runway is Not known, without the third the bills carry a doubt, and a mistake here costs no more. ledger_settings.py refuses a file with a mistake. The page asks for the first two when missing, never choosing.
+
+An answer changes only its own list, as a bank's name for a card or a merchant's matched name for a charge. A stored word that fits no choice stays until unticked. Only the owner saves, with the usual Finance undo. Storing settings again with `atlas/ledger_settings.py` replaces the answers, and undo cannot restore old ones. Answers never block an import.
 
 | Setting | Holds |
 |---|---|
@@ -31,7 +33,7 @@ They stand under `plan` in the private file of FIGURES.md, with the same rules f
 | plan.neverBills | Text of charges that are never listed as a bill without a commitment. ATM, epayment and interest charge are always left out |
 | plan.billWords | Words that make a single charge look like a bill, so it is suggested. Loan, lease, leasing, membership and monthly always do |
 
-ledger_settings.py names what is missing for figures.js only. `plan(...).missing` names these three as well.
+Only `plan(...).missing` names these three, not ledger_settings.py.
 
 ## What counts as a doubt here
 
@@ -51,7 +53,7 @@ Each figure has the doubts of figures.js for its own period. Further doubts are:
 - one of the three months of the everyday average without a posted row, and an account with purchases whose first row comes after the first of them
 - a card in plan.unlistedCards without a balance from 45 to 100 days ago
 
-**A runway without a doubt is no promise that the entered numbers are right.** It means that none of these checks found anything. Not noticed are:
+**A runway without a doubt is no promise that the entered numbers are right.** Not noticed are:
 
 - a text that takes only another merchant's charges, at a similar amount
 - small amounts, because a difference up to 25.00 a payment is not mentioned
@@ -59,7 +61,7 @@ Each figure has the doubts of figures.js for its own period. Further doubts are:
 
 ## Where the older arithmetic can move a figure
 
-Kept as it was. The app calculates in floating point, so an exact half cent, or two sides of a limit that are exactly equal, can fall either way.
+Kept: floating point, so an exact half cent, or two sides of a limit that are exactly equal, can fall either way.
 
 | Place | Example |
 |---|---|
@@ -71,7 +73,7 @@ Kept as it was. The app calculates in floating point, so an exact half cent, or 
 
 ## Open notes on the older rules
 
-For the owner to decide. Nothing was changed.
+For the owner to decide.
 
 | Rule | What it does |
 |---|---|
@@ -83,7 +85,7 @@ For the owner to decide. Nothing was changed.
 | A usual payment day that does not exist in the next month, such as the 31st | Makes the payment missed as soon as that month is over, without the 7 days |
 | A payment paid twice in one month | Covers the month after |
 
-Two answers are different on purpose. A row without a real date is left out, with a doubt, because the older code can stop with an error on it. The color of a category is not in the budget. Slow patterns for text in brackets were written again with the same answers.
+Different on purpose: a row without a real date is left out with a doubt, as the older code can fail on it, and the budget has no category color. Slow patterns for bracketed text were rewritten with the same answers.
 
 ## The day on Today
 

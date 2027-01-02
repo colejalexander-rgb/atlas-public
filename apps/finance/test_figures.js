@@ -310,3 +310,14 @@ test("TRAVEL-1 and TRAVEL-2 what the travel rule leaves out, and what it counts 
   assert.equal(after.lastMonth.value.headline - before.lastMonth.value.headline, 210.5); assert.deepEqual(after.accounts, before.accounts); assert.deepEqual(after.netWorth, before.netWorth);
   assert.equal(work(set({ rows }), without("profile.autoWorkTravel")).travel, null);
 });
+
+test("SPEED-1 held records give the same figures, are read once and are not changed", () => {
+  const { parts } = require("./figures.js"), { plan } = require("./plan.js"), records = set(), owner = copy(OWNER), now = new Date(NOW);
+  const alone = [figures(records, owner, { now }), plan(records, owner, { now })];
+  freeze(records); freeze(owner);
+  parts.hold(records, owner, { now });
+  const before = parts.reads(), held = [figures(records, owner, { now }), plan(records, owner, { now })];
+  assert.equal(parts.reads(), before); assert.deepEqual(held, alone);
+  assert.equal(plan(records, owner, { now }), held[1]);
+  figures(records, owner, { now: new Date(NOW) }); assert.equal(parts.reads(), before + 1);
+});

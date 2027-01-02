@@ -12,8 +12,8 @@ function finPace(f,newest,work){
   // After the newest posted row nothing is known, also when a purchase is pending on a later day.
   const days=(p.daily.value?.days||[]).map(d=>d.date>newest?{...d,waiting:true,spent:null,everyday:null,bills:null}:d)
   work.paceReview={left,first,day:days.at(-1)}
-  return [finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age),finByMonth(own,now,age)]
- }catch(e){return [finCard('Run rate and daily spending',el('p','These could not be worked out. '+finPlain(e.message)))]}
+  return {top:[finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age)],month:()=>[finByMonth(own,now,age)]}
+ }catch(e){return {top:[finCard('Run rate and daily spending',el('p','These could not be worked out. '+finPlain(e.message)))],month:()=>[]}}
 }
 // As on the cards for bills and budget: the headline, one line on what it is, why it can be wrong and how old it is. Then the detail.
 function finPaceCard(title,part,age,show){

@@ -24,16 +24,6 @@
   const dollars = (n) => n / 100;
   const total = (list, of) => list.reduce((sum, entry) => sum + of(entry), 0);
 
-  // The page asks for both figures with the same three things. Held only as long as the records are.
-  const ready = new WeakMap();
-  function prepared(records, owner, now) {
-    const last = isRecord(records) ? ready.get(records) : null;
-    if (last && now && last.owner === owner && last.now === now) return last.base;
-    const base = prepare(records, owner, { now });
-    if (isRecord(records)) ready.set(records, { owner, now, base });
-    return base;
-  }
-
   // ---- Every row once ----
 
   const near = (n, item) => Math.abs(n - item.amount * 100) <= Math.max(SAME_AMOUNT * 100, item.amount * SAME_SHARE * 100);
@@ -292,7 +282,7 @@
    * Each figure has the same form as there. Never show a value without its doubts.
    */
   function pace(records, owner, { now } = {}) {
-    const base = prepared(records, owner, now);
+    const base = prepare(records, owner, { now });
     const { today, transactions, accounts, old, tooMany, accountGaps, unknownSpending } = base;
     const settings = isRecord(records["analysis-settings"]) ? records["analysis-settings"] : {}, rawRunway = isRecord(settings.runway) ? settings.runway : {}, budget = isRecord(records["budget-settings"]) ? records["budget-settings"] : {};
     const runway = sanitizeRunway(rawRunway), { items } = runway, bills = sanitizeManualBills(settings.manualBills);
@@ -385,7 +375,7 @@
 
   /** The record by month. The same three things as pace(), and one figure of the same form. */
   function record(records, owner, { now } = {}) {
-    const base = prepared(records, owner, now);
+    const base = prepare(records, owner, { now });
     const { today, transactions, accounts, old, tooMany, accountGaps, unknownSpending } = base;
     const settings = isRecord(records["analysis-settings"]) ? records["analysis-settings"] : {}, rawItems = isRecord(settings.runway) ? settings.runway.items : undefined;
     const { items } = sanitizeRunway(isRecord(settings.runway) ? settings.runway : {});
@@ -414,6 +404,5 @@
     return [...(holes.length ? [issue("empty_period", `No posted transaction is in ${holes.join(", ")}. The months beside are not counted as whole.`)] : []), ...runRateDoubts(spans.filter((month) => month.why !== "empty"), rows, items, { named, most: 3, open })];
   }
 
-  // loans.js starts from the same reading of the records.
-  return { pace, record, parts: { prepared } };
+  return { pace, record };
 }));
