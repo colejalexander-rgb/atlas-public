@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-These rules hold for every assistant and agent, whichever company makes it. A provider's own file, such as CLAUDE.md or codex.md, only points here. A new standing rule from Cole for assistants goes into this file, not only into a chat, project settings or a provider's memory.
+These rules hold for every assistant and agent. Provider files such as CLAUDE.md or codex.md only point here. A new standing rule from Cole for assistants goes into this file, not only into a chat, project settings or a provider's memory.
 
 ## In this order
 
@@ -28,9 +28,10 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 ## Documents
 
 - Every document lies in docs: docs/human holds what Cole reads, in plain words, and docs/ai the rest. Outside docs a folder has at most a short README.md that says what it holds ([DOCS-02](docs/ai/specs/DOCS-02.md)).
+- Push files made for the work to GitHub, never only into a chat, within [these limits](#never-in-this-repository) (Cole, 1 January 2027).
 - One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec and run `python tools/status.py --write`. Nothing else repeats it.
 - A pull request also corrects every page it makes wrong, the owner's guides in docs/human included.
-- Every Markdown file shows its date under the title, because Cole cannot see Git's dates. After changing one run `python tools/dates.py --write`. A note carries the date in its name.
+- Cole cannot see Git's dates, so after changing a Markdown file run `python tools/dates.py --write`. A note carries the date in its name.
 - `python tools/docs.py` finds a broken link, a lost file or button name and a page over its word limit. After a change to a Compose file run it with `--write`. Shorten before you raise a limit.
 
 ## Never in this repository
@@ -80,7 +81,7 @@ Use the latest suitable version, and adjust for ability, availability and usage 
 
 ## Independent review
 
-The implementer finishes and checks the work. A separate reader compares the actual diff with the spec and reaches their own conclusions. Confirmed findings are fixed and the affected checks run again. A second Claude is the default, and any frontier AI may do it. Record which model reviewed, and say when it was the author's own. For every change recheck permissions, repeated requests, restore and separation where they apply. Look at correctness, regressions, failures, security and permissions, data integrity and separation, repeated requests, restore, performance, maintainability, tests and the user's experience.
+The implementer finishes and checks the work. A separate reader compares the actual diff with the spec and reaches their own conclusions. Confirmed findings are fixed and the affected checks run again. A second Claude is the default, and any frontier AI may do it. Record which model reviewed, and say when it was the author's own. For every change look, where they apply, at correctness, regressions, failures, security and permissions, data integrity and separation, repeated requests, restore, performance, maintainability, tests and the user's experience.
 
 Claude is the main development environment. ChatGPT and Codex complement it with second opinions, audits and hard debugging. When one would clearly help, give Cole a short handoff. Do not have two providers build the same thing without a clear benefit.
 
