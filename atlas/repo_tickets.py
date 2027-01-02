@@ -135,10 +135,11 @@ def read():
     except (KeyError,TypeError,ValueError,AttributeError): raise Trouble("broken") from None
     return dict(tickets=[tickets[n] for n in sorted(tickets)],closed=sorted(closed,key=lambda t:t["number"]),changes=[changes[n] for n in sorted(changes)],since=since,done_since=done_since,others=len(others),more=more)
 
-def refresh(live,most=0):
-    """Read GitHub when that is due. most: do not try again sooner than this after the last try, whatever came of it."""
+def refresh(live,most=0,force=False):
+    """Read GitHub when that is due. most: do not try again sooner than this after the last try, whatever came of it. force: ask
+    although the last reading is still current, but not before the wait after a failure is over."""
     with _lock:
-        if live and due(core.now()) and not (most and _held["tried"] is not None and 0<=core.now()-_held["tried"]<most):
+        if live and (due(core.now()) or force and not _held["trouble"]) and not (most and _held["tried"] is not None and 0<=core.now()-_held["tried"]<most):
             try: found = read(); _held.update(found,read=core.now(),tried=core.now(),trouble=None)
             except Trouble as e: _held.update(tried=core.now(),trouble=str(e))
 

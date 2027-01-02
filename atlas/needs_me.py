@@ -108,13 +108,12 @@ def current(fresh=False):
     """What waits now, by source. None for a source that could not be read whole. fresh: do not go by an earlier reading."""
     import repo_tickets
     with store(False) as c: parts = recorded(c)
-    live = repo_tickets.asking()
-    if fresh:
-        with repo_tickets._lock: repo_tickets._held["read"] = None
-    repo_tickets.refresh(live,0 if fresh else BACKGROUND)
+    live,asked = repo_tickets.asking(),core.now()
+    repo_tickets.refresh(live,0 if fresh else BACKGROUND,fresh)
     with repo_tickets._lock:
         at = repo_tickets._held["read"]
         good = live and not repo_tickets._held["trouble"] and not repo_tickets._held["more"] and at is not None and 0<=core.now()-at<BACKGROUND+repo_tickets.FRESH
+        if fresh: good = good and at>=asked      # only a reading made now says what already waits
         waiting = pulls(repo_tickets._held["changes"],None) if good else None
     return dict(parts,github=waiting)
 
@@ -151,7 +150,8 @@ def tick(fresh=False):
                     kept = held()
                     if not kept or not kept.get("on"): return
                     before,seen,new = compared(kept,now)
-                    c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,'needs',?)",(core.now(),json.dumps(words(new))))
+                    # The switch may have started anew meanwhile, and then nothing is new.
+                    if new: c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,'needs',?)",(core.now(),json.dumps(words(new))))
                     keep(seen=seen)
         except Exception:
             if before is not None:

@@ -96,6 +96,19 @@ class NeedsMe(Case):
         self.clock += needs_me.BACKGROUND; needs_me.tick()
         self.assertEqual([],self.told())
 
+    def test_a_failed_reading_at_the_press_keeps_the_last_list_and_its_time(self):
+        import httpx
+        self.answers = [[issue(1)]]; read = self.list()["read_at"]
+        self.answers = [httpx.Response(500)]; self.switch(True)
+        d = self.list(); self.assertEqual((read,"unknown",[1]),(d["read_at"],d["state"],[t["number"] for t in d["tickets"]]))
+
+    def test_a_look_that_finds_nothing_new_any_more_stores_nothing(self):
+        self.switch(True); self.review("a")
+        first = needs_me.compared
+        answers = iter([lambda k,n:first(k,n),lambda k,n:first(dict(k,seen={}),n)])
+        with patch.object(needs_me,"compared",lambda k,n:next(answers)(k,n)): needs_me.tick()
+        with store(False) as c: self.assertEqual(0,c.execute("SELECT count(*) FROM notices").fetchone()[0])
+
     def test_a_failed_reading_is_not_tried_again_for_half_an_hour(self):
         import httpx
         self.switch(True); self.answers = [httpx.Response(500)]; self.clock += needs_me.BACKGROUND; needs_me.tick()
