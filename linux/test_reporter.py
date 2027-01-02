@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 TOOL = HERE/"reporter.py"
 OWNER = "reporter-owner-token-"*2
+AT = "@"      # in a unit's name, and never written whole, or it reads as an address
 
 @unittest.skipIf(sys.platform=="win32","Linux host tool")
 class Reporter(unittest.TestCase):
@@ -67,6 +68,48 @@ class Reporter(unittest.TestCase):
         self.assertEqual((p["condition"],p["memory_pct"],p["temp_c"],p["uptime_s"]),("up",25.0,51.0,900))
         self.assertTrue(0<=p["disk_pct"]<=100)
         self.assertIsNone(p["cpu_pct"],"Two identical counters say nothing about load")
+
+    def groups(self):
+        """A made-up cgroup tree: one service, one stopped slice, a container and the group of those signed in."""
+        self.put("proc/stat","cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 0 0 0\ncpu1 1 0 0 0\n")
+        self.put("sys/fs/cgroup/cgroup.controllers","cpu memory\n")
+        box = "docker-"+"a"*64+".scope"
+        for name,memory in (("system.slice/docker.service",900),("system.slice/system-getty.slice/getty"+AT+"tty1.service",300),("system.slice/"+box,5000),("user.slice",700)):
+            at = "sys/fs/cgroup/"+name+"/"
+            self.put(at+"cpu.stat","usage_usec 4000\nuser_usec 3000\n")
+            self.put(at+"memory.current",f"{memory}\n"); self.put(at+"memory.stat","anon 10\ninactive_file 100\nactive_file 50\n")
+        self.put("sys/fs/cgroup/system.slice/"+box+"/cgroup.procs","7\n8\n9\n")
+        for pid,held,name in ((7,10,"docker-init"),(8,500,"python3 -m"),(9,20,"sh")):
+            self.put(f"proc/{pid}/statm",f"1000 {held} 0\n"); self.put(f"proc/{pid}/comm",name+"\n")
+            self.put(f"proc/{pid}/cmdline","SECRET-ARGUMENT")
+        return box
+    def test_what_each_service_uses(self):
+        box = self.groups()
+        self.put("sys/fs/cgroup/system.slice/docker.service/memory.stat","inactive_file 100\nactive_file 50\nslab_reclaimable 50\n")
+        u = self.show()["payload"]["usage"]
+        tick = os.sysconf("SC_CLK_TCK")
+        self.assertEqual((900.55,2,200*1_000_000//tick,2000000*1024),(u["at"],u["cores"],u["busy_us"],u["memory_used"]))
+        self.assertEqual({box:(4000,4850,"python3_-m"),"docker.service":(4000,700,None),"getty"+AT+".service":(4000,150,None),"user.slice":(4000,550,None)},
+            {x["name"]:(x["cpu_us"],x["memory"],x.get("program")) for x in u["units"]})
+        self.assertNotIn("SECRET-ARGUMENT",json.dumps(u),"only the program's short name is read")
+        # A figure that cannot be read is missing, and the rest of the row stays.
+        (self.root/"sys/fs/cgroup/system.slice/docker.service/memory.current").unlink()
+        docker = next(x for x in self.show()["payload"]["usage"]["units"] if x["name"]=="docker.service")
+        self.assertEqual((4000,None),(docker["cpu_us"],docker["memory"]))
+    def test_an_atlas_that_knows_all_but_the_newest_words_still_gets_the_rest(self):
+        import reporter
+        sent = []
+        def send(base,token,body):
+            sent.append(json.loads(json.dumps(body["reading"]["payload"])))
+            if "usage" in sent[-1]: raise reporter.Refused("Atlas refused the reading: 422")
+        self.groups(); self.put("sys/class/power_supply/ADP/type","Mains\n"); self.put("sys/class/power_supply/ADP/online","0\n")
+        with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root)]): reporter.main()
+        self.assertEqual([(True,"battery"),(False,"battery")],[("usage" in p,p.get("power")) for p in sent])
+    def test_atlas_takes_the_figures_per_service(self):
+        self.groups(); self.run_tool()
+        c, = [c for c in self.api("status/units")["computers"] if c["source"]=="box"]
+        self.assertEqual("ok",c["state"])
+        self.assertIn("Docker",[r["name"] for r in c["rows"]])
 
     def test_missing_sources_are_unknown_not_zero(self):
         for name in ("proc/uptime","proc/meminfo","proc/stat","sys/class/hwmon/hwmon0/temp1_input","sys/class/hwmon/hwmon1/temp1_input"): (self.root/name).unlink()
@@ -160,6 +203,7 @@ class Reporter(unittest.TestCase):
         self.run_tool("--units",self.dir/"u","--compare",other)
         self.assertRegex((self.dir/"u/atlas-reporter.service").read_text(),rf"(?m)^ExecStart=.* --compare {other.resolve()}$")
     def test_an_older_atlas_still_gets_the_rest(self):
+        self.groups()
         import reporter
         sent = []
         def send(base,token,body):
@@ -169,8 +213,9 @@ class Reporter(unittest.TestCase):
         status = self.dir/"status.json"
         status.write_text(json.dumps(dict(last_attempt="success",last_success_at=None,restore=None,sign_in=dict(ends_at=None,ended=True))))
         with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root),"--compare",str(other),"--backup-status",str(status)]): reporter.main()
-        self.assertEqual([True,False],["reporter_old" in p for p in sent])
-        self.assertNotIn("sign_in_ended",sent[1]["backup"])
+        self.assertEqual([True,True,False],["reporter_old" in p for p in sent])
+        self.assertEqual([True,False,False],["usage" in p for p in sent],"an older Atlas gets the rest")
+        self.assertNotIn("sign_in_ended",sent[-1]["backup"])
         self.assertIn("not allowed",self.run_tool("--units",self.dir/"bad","--compare",self.dir/"a b.py",ok=False))
     def test_the_drive_and_the_power_are_said_when_known(self):
         self.assertFalse({"drive","power"}&set(self.show()["payload"]))

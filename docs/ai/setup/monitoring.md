@@ -10,7 +10,7 @@ How readings, graphs, services and notices work in Atlas, and what every change 
 - **Atlas only reads.** It starts, stops and restarts nothing, and calls no service. Something outside sends the readings, with a sign-in that can only report. One bad or silent source holds up no other.
 - **Sample and real readings never mix.** Real ones are refused until `ATLAS_LIVE_STATUS=on`.
 - **A reading counts once.** A repeat changes nothing, an older one is refused, and only the reporter that started a service may continue it.
-- **No names leave.** Readings hold no serial number, device name, file name, address, amount or error text. A reason is one of a few fixed sentences.
+- **No names leave.** Readings hold no serial number, device name, file name, address, amount or error text. Only services and containers' programs are named, to the owner. A reason is one of a few fixed sentences.
 - **After a restore** the history stays and the current state is forgotten.
 
 ## The computer
@@ -20,6 +20,7 @@ How readings, graphs, services and notices work in Atlas, and what every change 
 | Live figures, four times a second | Atlas's own container, which sees the computer's processor, memory, temperature and drives (atlas/live.py) | In memory for one hour, for the views of 10 minutes and 1 hour |
 | Network | linux/network_reader.py, once a second. Real cards only, so nothing counts twice | The same hour |
 | The longer graphs | linux/reporter.py, once a minute | Five-minute figures for two days, hourly ones for 400 days |
+| Each service and container | linux/reporter.py, from the kernel's groups. Memory without file cache | Two days by five minutes, 31 by hour, 400 by day |
 | The drive | linux/drive_reader.py, a program of its own, because it needs the administrator | With the reading |
 
 The short views exist only for the computer Atlas runs on, which the two starting times prove. Network speeds come from two readings of the same cards. A count that started over or a pause of more than three seconds gives unknown. A time without a reading is a gap in a graph. Planned shutdowns do not count against the share of time up.
@@ -68,7 +69,7 @@ It prints a line only after three checks in a row agree, and exits with code 1 w
 
 ## The old prototype
 
-home/monitoring/dashboard.html is the first draft of Status, on made-up data, and opens as a local file. Its cards for the power grid, utility and weather exist only there. Before one becomes real: one signed-in writer for each source, no all-clear while a source is silent, regional grid news never shown as the power at the house, and never the only way to hear of a weather warning. `node --test test.mjs` in that folder checks it.
+home/monitoring/dashboard.html is a made-up first draft of Status. Before its power and weather cards become real: one signed-in writer for each source, no all-clear while a source is silent, regional grid news never shown as the power at the house, and never the only way to hear of a weather warning. `node --test test.mjs` in that folder checks it.
 
 ## Phone alerts (ALERT-01)
 

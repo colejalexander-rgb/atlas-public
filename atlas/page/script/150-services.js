@@ -1,6 +1,7 @@
 // A list that cannot be read is replaced, never left standing as if it were current. An open history keeps its place.
 async function loadServices(){
  const current=session,owner=overview.identity.scopes.includes('owner')
+ loadHostUse()
  const mine=++listed,old=()=>current!==session||mine!==listed
  let d
  if(!servicesBox.children.length)servicesBox.replaceChildren(el('p','Loading services…'))
@@ -93,4 +94,4 @@ function serviceForm(known){
  }))
  return box
 }
-function forgetServices(){listed++;formFor='';servicesBox.replaceChildren();serviceFormBox.replaceChildren();histories.clear()}
+function forgetServices(){listed++;formFor='';forgetHostUse();servicesBox.replaceChildren();serviceFormBox.replaceChildren();histories.clear()}

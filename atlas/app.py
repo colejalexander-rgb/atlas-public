@@ -18,7 +18,7 @@ import base64, hashlib, re
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. Give a new area a line of its own, so that branches do not collide. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = tuple("""
-    worker_api briefs work_list pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
+    worker_api briefs work_list pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics hostuse
     appviews usage radio compare projects resolver
     features feature_steps walkthrough voice services changes repo_tickets
     crew crewmap checks versions opinions
