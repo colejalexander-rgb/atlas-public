@@ -19,3 +19,5 @@
 .jobstrip.compact{grid-template-columns:minmax(0,1fr);gap:0}@container jobs (min-width:900px){.jobstrip.compact>.jobgo{justify-content:flex-end}}
 .job-search-rules>summary{align-content:center}
 .job-search-rules .joblooks{margin-top:8px}
+.jobroles summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.jobrole{padding:10px 12px;margin-top:10px;min-width:0;overflow-wrap:anywhere}.jobrole ul.roleposts{list-style:none;padding:0;display:grid;gap:6px;justify-items:start}.jobrole h4{margin:0}.jobrole ul{margin:6px 0;padding-left:18px}.jobrole li button{text-align:left;height:auto}.jobrole .limitadd select{min-height:44px;min-width:0}
+.gaplist{list-style:none;padding:0;display:grid;gap:10px}.gaplist b{overflow-wrap:anywhere}.gaplist .chips button{text-align:left;height:auto;overflow-wrap:anywhere}
