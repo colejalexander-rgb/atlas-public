@@ -63,8 +63,9 @@ def spending(c,today):
     rules = [(" ".join(str(m).split()).casefold(),v) for m,v in c.execute("SELECT match,value FROM ledger_rules WHERE part='rules' ORDER BY seq") if m]
     out = []
     for cents,description,who,renamed,mark,category,given in rows:
-        words = " ".join(str(x) for x in (description,who,renamed) if x).casefold()
-        said = mark or next((v for m,v in rules if m in words),None)
+        words = " ".join(" ".join(str(x) for x in (description,who,renamed) if x).split()).casefold()
+        searched = " ".join(f"{words} {category or given or ''}".split()).casefold()      # a rule looks at the category too
+        said = mark or next((v for m,v in rules if m in searched),None)
         left = said in NOT_SPENT if said else (category or given) in NOT_SPENT or PAYMENTS.search(words)
         if cents is not None and not left: out.append((-cents,words))      # money out is negative in Atlas
     return out
@@ -76,6 +77,9 @@ def spent(entries,shop):
     return dict(cents=sum(mine),entries=len(mine))
 
 # ─── What the page reads ─────────────────────────────────────────────────────
+def current_names(shops):
+    """What a shop was or is called, to what it is called now."""
+    return {old.casefold():s["name"] for s in shops for old in json.loads(s["was"])} | {s["name"].casefold():s["name"] for s in shops}
 def view(c,today):
     kitchen = food.view(c,today); foods = {f["id"]:f for f in kitchen["foods"]}
     entries = spending(c,today)
@@ -84,9 +88,13 @@ def view(c,today):
     paid = {}
     for p in food.every(c,"shop_prices","ORDER BY day,at,id"): paid.setdefault(p["key"],[]).append(p)
     names = {f["name"].casefold():f["id"] for f in foods.values()}
-    now = {old.casefold():s["name"] for s in shops for old in json.loads(s.pop("was"))} | {s["name"].casefold():s["name"] for s in shops}
-    renamed = lambda p: p and dict(p,store=now.get(p["store"].casefold(),p["store"]))      # Food's rows stay as they are
-    for f in foods.values(): f["price"],f["best"] = renamed(f["price"]),renamed(f["best"])
+    now = current_names(shops)      # Food's rows stay as they are, and are read under the shop's name of today
+    known = food.foods(c)
+    for id,rows in food.prices(c,today).items():
+        if id not in foods: continue
+        rows = [dict(p,store=now.get(p["store"].casefold(),p["store"])) for p in rows]
+        foods[id]["price"],foods[id]["best"] = food.shown_price(rows[-1],known[id]),food.shown_price(food_sums.best_store(rows),known[id])
+    for s in shops: del s["was"]
     items,twins = [],{}
     for i in food.every(c,"shop_items","ORDER BY at,id"):
         price = standing(paid[k],today) if (k := food_receipt.key(i["name"])) in paid else None
@@ -98,7 +106,9 @@ def view(c,today):
     wanted = []
     for id in [*kitchen["shopping"],*(t for t in twins if t not in kitchen["shopping"])]:
         f,twin = foods[id],twins.get(id,{}); best = f["best"] or f["price"]
-        shop = placed.get(id) if placed.get(id) in by_id else twin.get("shop") or (by_name.get(best["store"].casefold(),"") if best else "")
+        # What the owner chose counts, also "no shop".
+        if id in placed: shop = placed[id] if placed[id] in by_id else ""
+        else: shop = twin.get("shop") or (by_name.get(best["store"].casefold(),"") if best else "")
         wanted.append(dict(id=id,name=f["name"],shop=shop,wanted=f["wanted"],staple=f["staple"],have=f["have"],item=twin.get("id"),note=twin.get("note",""),
             price=dict(last=f["price"],best=f["best"]) if f["price"] else twin.get("price")))
     things = [dict(name=rows[-1]["name"],**standing(rows,today),rows=[{k:p[k] for k in ("id","cents","size","store","day")} for p in reversed(rows[-20:])])
@@ -209,8 +219,7 @@ def place(req:Move,authorization:str|None=Header(None)):
         shop = shop_of(c,req.shop)["name"] if req.shop else "no shop"
         if req.food:
             name = food.food(food.foods(c),req.id)["name"]
-            if req.shop: change.put("shop_food",req.id,shop=req.shop)
-            else: change.drop("shop_food",req.id)
+            change.put("shop_food",req.id,shop=req.shop)
         else:
             name = (food.row(c,"shop_items",req.id) or fail(404,"No longer on the list"))["name"]
             change.put("shop_items",req.id,shop=req.shop)
@@ -257,7 +266,7 @@ def add_prices(req:Prices,authorization:str|None=Header(None)):
         known,at = named(c),stamp()
         more = sum(r.name.casefold() not in known for r in req.rows)
         if more and c.execute("SELECT count(*) FROM shop_prices").fetchone()[0]+more>MOST_PRICES: fail(409,f"Atlas holds at most {MOST_PRICES} prices here")
-        where = next((s["name"] for s in food.every(c,"shop_places") if s["name"].casefold()==req.store.casefold()),req.store)
+        where = current_names(food.every(c,"shop_places")).get(req.store.casefold(),req.store)
         for n,r in enumerate(req.rows):
             if f := known.get(r.name.casefold()):
                 amount,assumed = food.amount_of(r.size,f)

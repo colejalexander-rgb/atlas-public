@@ -192,4 +192,4 @@ function buySettings(){
  const box=el('div','');box.append(atlasSettingsLink('Shopping'),foodHost('What the figures mean',el('p','Prices are your own. Cheapest compares the same kind of size over the last year.'),el('p','Spent this month adds up this month’s bank entries that name the shop, without transfers, card payments and hidden entries. Finance’s own figures may differ.'),el('p','Atlas asks no shop, buys nothing and signs in nowhere. A link opens only when you press it.')))
  return {box,draw:()=>{}}
 }
-function forgetBuy(){buy.asked++;buyBox.replaceChildren();Object.assign(buy,{shown:false,view:'List',data:null,lost:'',views:null,open:new Set(),queue:Promise.resolve(),foodUndo:null,price:null})}
+function forgetBuy(){buy.asked++;buyBox.replaceChildren();Object.assign(buy,{shown:false,view:'List',data:null,lost:'',views:null,open:new Set(),queue:Promise.resolve(),foodUndo:null,undoing:false,price:null})}

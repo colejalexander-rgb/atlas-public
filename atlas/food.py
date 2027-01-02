@@ -372,7 +372,7 @@ def undo(req:Undo,authorization:str|None=Header(None)):
         rows = json.loads(last[2]); undone = {i for t,i,_ in rows if t=="food_prices"}
         for table,id,before in rows:
             # Shopping keeps prices of foods too. One kept since would lose its food, or be read in another unit.
-            if table=="food_foods" and (not before or before["base"]!=(row(c,table,id) or before)["base"]) and any(p not in undone for p, in c.execute("SELECT id FROM food_prices WHERE food=?",(id,))):
+            if table=="food_foods" and id not in BOOK and (not before or before["base"]!=(row(c,table,id) or before)["base"]) and any(p not in undone for p, in c.execute("SELECT id FROM food_prices WHERE food=?",(id,))):
                 fail(409,"A price was kept for this food since. Take that back first")
         for table,id,before in rows:
             if table not in TABLES: continue

@@ -60,6 +60,21 @@ class Shops(Case):
         self.send("shops/undo",seq=self.view()["undo"]["seq"]); self.send("food/undo",seq=seq)
         self.assertIsNone(self.view()["food_undo"])
 
+    def test_foods_undo_of_a_built_in_food_stays(self):
+        self.paid("p","North",[("Milk",300,"1 gal")]); self.send("food/foods",id="milk",name="Milk",place="freezer")
+        self.send("food/undo",seq=self.get("owner","food?today="+TODAY)["undo"]["seq"])
+
+    def test_cheapest_after_a_rename(self):
+        """SHOP-4."""
+        self.shop("a","Old Mart"); self.paid("p","Old Mart",[("Milk",200,"1 gal")],day="2026-11-01")
+        self.send("shops/shop",id="a",new=False,name="New Mart",kind="local")
+        self.paid("q","old mart",[("Milk",500,"1 gal")]); self.paid("r","Depot",[("Milk",400,"1 gal")])
+        self.send("food/mark",food="milk",what="wanted")
+        price = self.view()["food"][0]["price"]
+        self.assertEqual((400,"Depot"),(price["best"]["cents"],price["best"]["store"]))
+        self.assertNotIn("old mart",[s.casefold() for s in self.view()["stores"]])
+        self.send("shops/place",id="milk",food=True,shop=""); self.assertEqual("",self.view()["food"][0]["shop"],"No shop stays no shop")
+
     def test_one_list_with_food(self):
         """SHOP-2."""
         self.shop("a","Sample Market")
@@ -73,10 +88,11 @@ class Shops(Case):
         self.send("food/mark",food="milk",what="wanted"); self.send("shops/place",id="milk",food=True,shop="")
         self.assertEqual("",self.view()["food"][0]["shop"])
         # Without a say of its own a food stands under the shop it was cheapest at.
-        self.paid("p","sample market",[("Milk",300,"1 gal")])
+        self.send("food/have",food="milk",have=True); self.send("food/mark",food="eggs",what="wanted")
+        self.paid("p","sample market",[("Eggs",300,"12")])
         v = self.view(); self.assertEqual("a",v["food"][0]["shop"]); self.assertEqual(("Sample Market",TODAY),(v["food"][0]["price"]["last"]["store"],v["food"][0]["price"]["last"]["day"]))
         self.assertEqual([],v["things"],"A food's price is kept with Food's and not here")
-        self.assertEqual(300,next(f for f in self.get("owner","food?today="+TODAY)["foods"] if f["id"]=="milk")["price"]["cents"])
+        self.assertEqual(300,next(f for f in self.get("owner","food?today="+TODAY)["foods"] if f["id"]=="eggs")["price"]["cents"])
 
     def test_no_request_leaves(self):
         """SHOP-3."""
