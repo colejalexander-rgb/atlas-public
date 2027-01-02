@@ -1,8 +1,8 @@
 # Load boards inside Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-*State: off. Waits for the owner to switch it on and check a real board.*
+*State: installed. Waits for the owner to check a real board.*
 
 ## BURBLE-06 v1
 
