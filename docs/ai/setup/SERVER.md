@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-For the server that takes over from the desktop ([SAFE-05](../specs/SAFE-05.md)). The copies and the Status reading are set up by [SETUP.md](SETUP.md), "Hourly copies in Google Drive". This page is four other programs. **Switch none of them on while the desktop still runs its own,** and only after the desktop's data is restored here, because a restore signs these sign-ins out.
+For the server that takes over from the desktop ([SAFE-05](../specs/SAFE-05.md)). The copies and the Status reading are set up by [SETUP.md](SETUP.md), "Hourly copies in Google Drive". This page is four other programs, and [network activity](#network-activity). **Switch none of them on while the desktop still runs its own,** and only after the desktop's data is restored here, because a restore signs these sign-ins out.
 
 Run the lines as the person's own user, in Atlas's folder, which is /srv/atlas below.
 
@@ -65,3 +65,19 @@ The same two lines with `changes`, `updater` and `allowance`. The logs are `log.
 To switch one off: `sudo systemctl disable --now atlas-server-NAME.timer`.
 
 **Not covered.** Setting up agents (HOST.md section 15) writes Atlas's settings and needs Docker, and has no tried way on this server yet. The program under [/usr/local/lib/atlas-drive](SETUP.md) that sends the copies does not follow the updater. Run its copy line again when it changes.
+
+## Network activity
+
+For **Status** ([MON-01 v4](../specs/MON-01.md#mon-01-v4)). Atlas's container cannot see the computer's network, so a small program keeps running beside it. It has no administrator rights and uses the reporter's sign-in, which can only report. This one needs no account of the person's and may run at any time after [the reporter](SETUP.md#13-show-the-servers-status-in-atlas), whose file and sign-in it uses. First look, which sends nothing:
+
+    python3 linux/network_reader.py --print
+
+It must name your network cards. Install it:
+
+    sudo install -D -m 644 linux/network_reader.py /usr/local/lib/atlas/network_reader.py
+    sudo python3 /usr/local/lib/atlas/network_reader.py --units /etc/systemd/system
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now atlas-network-reader.service
+    systemctl status atlas-network-reader.service
+
+The last line must say **active (running)**, and **Status** shows download and upload within a few seconds. If not, `journalctl -u atlas-network-reader` says why. After the program changes, run the first `install` line again, then `sudo systemctl restart atlas-network-reader.service`. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.

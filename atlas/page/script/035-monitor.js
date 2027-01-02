@@ -65,7 +65,7 @@ function graph(points,key,unit,note,of,missing){
 }
 function tile(name,now,history,key,unit){
  // Figures of another range than the chosen one are never drawn under its name.
- const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':!right?'Loading…':history.elsewhere?'Only for the computer Atlas runs on':history.unsure?'Needs a current reading from this computer':FINE.includes(of)&&key==='disk'?'Changes too slowly. Pick 12 h or more':'No history yet'
+ const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':!right?'Loading…':history.elsewhere?'Only for the computer Atlas runs on':history.unsure?'Needs a current reading from this computer':FINE.includes(of)&&(key==='received'||key==='sent')?'Network program not installed or not running':FINE.includes(of)&&key==='disk'?'Changes too slowly. Pick 12 h or more':'No history yet'
  const box=el('div',''),points=right&&!(key==='disk'&&FINE.includes(of))&&history.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
  // The scale follows the line, which is averages, or one busy moment would flatten the rest. A single reading above it is said so.
  const drawn=points.map(p=>p[key]).filter(v=>v!=null),peak=peaks.length?Math.max(...peaks):null
@@ -101,7 +101,7 @@ function monitorCard(h){
  // The last minutes show what the drives are doing in place of how full they are, which hardly moves in that time.
  // Only a figure of the last few steps is one of now.
  const newest=k=>g.now?.points?.slice(-3).findLast(p=>p[k]!=null)?.[k]
- if(FINE.includes(span)&&g.now?.range===span&&g.now.here)tiles.append(tile('Disk reads',newest('read'),g.now,'read','B/s'),tile('Disk writes',newest('write'),g.now,'write','B/s'))
+ if(FINE.includes(span)&&g.now?.range===span&&g.now.here)tiles.append(...[['Disk reads','read'],['Disk writes','write'],['Download','received'],['Upload','sent']].map(([name,key])=>tile(name,newest(key),g.now,key,'B/s')))
  else tiles.append(tile('Disk',h.disk_pct,g.now,'disk','%'))
  const drive=el('div',''),bar=el('div',''),fill=el('i',''),copies=el('div','')
  drive.className=copies.className='panel';bar.className='meter';fill.style.width=(h.disk_pct||0)+'%';bar.append(fill)

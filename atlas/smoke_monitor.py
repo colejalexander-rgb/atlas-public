@@ -1,7 +1,7 @@
 """MON-6 in Chromium: Status with a week of made-up readings. Graphs, uptime, drive, copies, ranges and the services under them."""
 import json, sqlite3, sys, tempfile, time, urllib.request
 from datetime import datetime, timezone
-from browser_case import CHECK, TOKEN, browser, looks, picture, section, server, sign_in
+from browser_case import CHECK, TOKEN, browser, comes, looks, network, picture, section, server, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for want in ("11%","58%","52 °C","23%","Drive temperature","38 °C","reports healthy","Transfer errors","on mains","docker","Uptime, last 30 days","restart"):
         expect(want in words,f"the card does not say {want}: {words}")
     # Pointing at a graph names the value there, and a gap is said to be one.
-    plot = card.locator(".plot svg").first; box = plot.bounding_box()
+    plot = card.locator(".plot svg").first; plot.scroll_into_view_if_needed(); box = plot.bounding_box()
     page.mouse.move(box["x"]+box["width"]-1,box["y"]+30); note = card.locator(".plot-note").first.inner_text()
     expect(":" in note and "%" in note,"pointing at a graph says nothing: "+note)
     # Every graph has figures at its side, fitted to what it shows, and times under it.
@@ -52,11 +52,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     held = card.locator("svg[aria-label^='10 minutes']")
     page.get_by_role("button",name="10 minutes").click(); held.first.wait_for(timeout=30000)
     names = lambda:card.locator(".tile>small:first-child").all_inner_texts()
-    expect(names()[:3]==["CPU","Memory","Temperature"] and names()[3:]==["Disk reads","Disk writes"],f"tiles of ten minutes: {names()}")
+    expect(names()[:3]==["CPU","Memory","Temperature"] and names()[3:]==["Disk reads","Disk writes","Download","Upload"],f"tiles of ten minutes: {names()}")
     expect(card.locator(".tile",has_text="Disk writes").locator("strong").inner_text().endswith("B/s"),"no speed of the writes")
+    # MON-13. Without the network program download and upload are unknown, never zero, and say why.
+    down = card.locator(".tile",has_text="Download")
+    expect(down.locator("strong").inner_text()=="unknown" and "not installed or not running" in down.inner_text() and down.locator(".plot svg").count()==0,"without the program: "+down.inner_text())
+    sent = network(url); page.wait_for_timeout(11000)
+    expect(comes(lambda:down.locator("strong").inner_text().endswith("B/s"),True),"no download after the program sends: "+down.inner_text())
     for width,theme in looks(page):
         problems.extend(f"{width} {theme}: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"monitor-minutes-{width}-{theme}")
     page.set_viewport_size(dict(width=1200,height=800))
+    sent.set()
     said = page.evaluate("[[0,'B/s'],[1500,'B/s'],[12340000,'B/s']].map(a=>figure(...a))+' '+plotScale([3],'B/s')+' '+speed(1250000,true)")
     expect(said=="0 B/s,1.5 KB/s,12 MB/s 0,100000 1.25M",f"speeds: {said}")
     page.get_by_role("button",name="1 hour").click(); card.locator("svg[aria-label^='1 hour']").first.wait_for()

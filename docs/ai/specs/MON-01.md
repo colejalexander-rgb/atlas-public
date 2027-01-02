@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: installed. Waits for the owner's look at the page.*
+*State: installed. Waits for the network program's install and the owner's look at the page.*
 
 ## MON-01 v1
 

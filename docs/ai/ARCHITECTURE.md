@@ -29,7 +29,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 | Allowance reader | install/allowance_reader.py, every 20 minutes | A short log | Reports for one named provider. Asks Claude Code and Codex, never opens a sign-in file | The fuel gauge holds agents back after an hour, where it is on |
 | NextDNS reader | install/nextdns_reporter.py, every hour | A log beside its key | Its NextDNS key could change that account | Unknown after three hours |
 | Check-in | install/desktop_checkin.py, every five minutes. linux/checkin.py on Linux | A short log | Its outside address is secret. Healthchecks.io | That service sends an email |
-| Linux reporters | linux/reporter.py (host), linux/dns_reporter.py (Pi-hole), linux/service_reporter.py (listed apps), on timers | Nothing | The Pi-hole password and the apps' addresses stay there | Unknown after a few minutes |
+| Linux reporters | linux/reporter.py (host), linux/dns_reporter.py (Pi-hole), linux/service_reporter.py (listed apps) and linux/network_reader.py | Nothing | The Pi-hole password and the apps' addresses stay there | Unknown after a few minutes |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Read by the service reporter | Opens and errors read unknown |
 | Encrypted backup, Linux | linux/backup.py on two timers | restic copies and status.json | Runs as root. Needs restic, Docker and a disk or share | The last good date is flagged after 48 hours |
 | Outside watcher | home/monitoring/watch.py, on another machine | A small state file | Reads the public health address | Nobody is told that Atlas is silent |
