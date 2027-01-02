@@ -1,8 +1,8 @@
 # Bills, budget and runway
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. The arithmetic is the older finance app's own, so the answers are equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance (FIN-04). The missed payments are listed by figures.js in its attention list, so the page only counts them beside it.
+plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. The arithmetic is the older finance app's own, so the answers are equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. The missed payments are listed by figures.js in its attention list, so the page only counts them beside it.
 
 `plan(records, owner, { now })` takes the same three things as `figures` and gives four figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 
@@ -79,10 +79,6 @@ For the owner to decide. Nothing was changed.
 | The 62 days | Are counted from the UTC day, all else from the local day. In the evening the first of them can fall away |
 | Rows dated ahead, and rows neither pending nor posted | Count for the bills, and nowhere else. A doubt says so |
 | The runway starts from | Cash less the cards, without savings kept elsewhere, and without loans |
-| A payment due today or before | Is not counted by the runway, as if it were paid. A doubt says so when it was not seen |
-| A commitment with a next date | Counts from that date on only, however far off. A doubt says so |
-| A cancelled commitment | Stops counting at once, also when its last day is still to come. A doubt says so |
-| A closed account | Its last balance counts. A doubt says so |
 | Expected income | Is spread evenly over the days, not on paydays |
 | A usual payment day that does not exist in the next month, such as the 31st | Makes the payment missed as soon as that month is over, without the 7 days |
 | A payment paid twice in one month | Covers the month after |
@@ -91,6 +87,8 @@ Two answers are different on purpose. A row without a real date is left out, wit
 
 ## The day on Today
 
-endday.js ([FIN-17](../specs/FIN-17.md)) takes the day from the runway as it is, and works it out once more as of a week ago. Payments that came early or late, the balance against what was planned, income, bills and loans, and everyday spending then change one after the other. The order decides each one's days, not the sum.
+endday.js shows on Today the same day as the runway, what moved it since 7 to 14 days ago, and whether to trust it. It works the runway out again from the cash, rows and settings of then, and changes one thing at a time: late or early payments, balance, income, bills and loans, everyday spending and a bill without a next date. The order decides each one's days, not their sum.
 
-The spec lists when the date is marked as not to be counted on. The day on which the owner last said that income and fixed costs are right is `runway.checkedOn`.
+- Nothing is stored by looking. Without what the comparison needs, such as an old bank balance, it says that what moved the day is not known, never zero.
+- A change of more than 25.00 that no known payment explains is said as unknown, because an account or payments may be missing.
+- The date is marked as not to be counted on when income or a bill cannot be read or is missing, when no or under half of a month's income came in for 35 days, when ended pay still counts, when a counted balance is old, when a late or early bill or loan is worth 7 days or more, or when the owner has not confirmed income and fixed costs in 31 days (`runway.checkedOn`).

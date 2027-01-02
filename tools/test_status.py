@@ -19,7 +19,7 @@ class Status(unittest.TestCase):
 
     def test_every_spec_of_the_repository_says_its_state(self):
         self.assertEqual([],status.problems())
-        self.assertIn("| [DOCS-01](docs/ai/specs/DOCS-01.md) |",status.built())
+        self.assertIn("| [DEV-01](docs/ai/specs/DEV-01.md) |",status.built())
 
     def test_a_row_says_what_waits(self):
         self.spec("*State: off. Waits for the owner's key.*")

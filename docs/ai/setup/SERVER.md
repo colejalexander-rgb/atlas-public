@@ -1,33 +1,38 @@
-# What runs beside Atlas on a Linux server
+# What runs beside Atlas on the server
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-For the server that takes over from the desktop ([SAFE-05](../specs/SAFE-05.md)). The copies and the Status reading are set up by [SETUP.md](SETUP.md), "Hourly copies in Google Drive". This page is four other programs, and [network activity](#network-activity). **Switch none of them on while the desktop still runs its own,** and only after the desktop's data is restored here, because a restore signs these sign-ins out.
+Small programs outside Atlas's container. Each can only report, apart from the updater. [SETUP.md](SETUP.md) sets up the copies and the Status reading first. What each one does is in [HOST.md](../HOST.md), from section 8 on.
 
-Run the lines as the person's own user, in Atlas's folder, which is /srv/atlas below.
+| Timer or service | Runs as | Set up |
+|---|---|---|
+| atlas-drive-copy, atlas-drive-drill | root | [SETUP.md](SETUP.md#hourly-copies-in-google-drive) |
+| atlas-reporter, atlas-drive-reader | no rights, and root | [SETUP.md](SETUP.md#13-show-the-servers-status-in-atlas) |
+| atlas-network-reader | no rights | [Below](#network-activity) |
+| atlas-server-updater | atlas-updater, with Docker | Here |
+| atlas-server-checkin, -changes and -allowance | you, without Docker | Here |
+
+Run the lines as your own user in /srv/atlas. Make sign-ins only after any restore, because a restore ends them. **Never run one of these while another computer runs its twin.**
+
+**What stays so.** The check-in and the two readers never run as root, as the updater's account or with Docker. Only the updater gets Docker. The timer files are written only when asked, start nothing by themselves, and are refused while other accounts can open atlas/.env or change the folder the updater runs from.
 
 ## The updater's account
 
-The updater needs Docker, which amounts to full rights over the server. So it gets an account of its own that nobody signs in to, and that account takes Atlas's folder. Your own user can then read the folder but not change it, and gains no rights.
+The updater needs Docker, which amounts to full rights over the server. So it has an account of its own that nobody signs in to, and that account owns Atlas's folder. Your own user can read the folder but not change it.
 
     sudo useradd --system --create-home --home-dir /var/lib/atlas-updater --shell /usr/sbin/nologin atlas-updater
     sudo chown -R atlas-updater:atlas-updater /srv/atlas && sudo chmod -R go-w /srv/atlas && sudo chmod 755 /srv/atlas
     sudo -u atlas-updater install -d -m 700 /var/lib/atlas-updater/AtlasUpdater /var/lib/atlas-updater/AtlasUpdater/backups
-
-The settings file atlas/.env holds the owner key. Keep it readable by its owner alone:
-
     sudo chmod 600 /srv/atlas/atlas/.env
 
-`server_timers.py` writes its files only then. Where [SETUP.md](SETUP.md) reads or adds to it, use `sudo`, or do that step first. From now on Git in that folder runs as the account, such as `sudo -u atlas-updater git -C /srv/atlas pull --ff-only`, and [the copy line for the Drive program](SETUP.md) starts with `sudo -u atlas-updater git -C /srv/atlas`. Atlas itself keeps running.
+From now on Git in that folder runs as the account, such as `sudo -u atlas-updater git -C /srv/atlas status`. Run Python there as root only with `-B`, so that it leaves no files of root's behind.
 
-**The way back** removes the copies made before updates with the account, so move any you want first. Switch the updater's timer off, then `sudo chown -R "$USER":root /srv/atlas && sudo chmod 750 /srv/atlas && sudo userdel --remove atlas-updater`.
+**To undo it** move any copies made before updates that you want, and switch the updater's timer off. Then `sudo chown -R "$USER":root /srv/atlas && sudo chmod 750 /srv/atlas && sudo userdel --remove atlas-updater`.
 
 ## The files
 
-    sudo python3 install/server_timers.py /etc/systemd/system
+    sudo python3 -B install/server_timers.py /etc/systemd/system
     sudo systemctl daemon-reload
-
-This writes `atlas-server-checkin`, `-updater`, `-changes` and `-allowance` and starts none. The updater's runs as atlas-updater with Docker, the others as you, without it.
 
 ## Their sign-ins
 
@@ -38,9 +43,9 @@ This writes `atlas-server-checkin`, `-updater`, `-changes` and `-allowance` and 
     save pull-request-reader-server-1 ~/AtlasReader/token
     new updater-server-1 | sudo -u atlas-updater sh -c 'umask 077; f=/var/lib/atlas-updater/AtlasUpdater/token; cat > $f.new && [ -s $f.new ] && mv $f.new $f'
 
-A name works once. For a lost token or after a restore use the next number, and revoke the old name in Atlas.
+A name works once. For a lost token or after a restore use the next number, and revoke the old name in Atlas. The updater's name must start with `updater-`.
 
-The check-in needs the address of a check at [Healthchecks.io](https://healthchecks.io), free: a second check beside the desktop's, **Period** 5 minutes and **Grace Time** 20 minutes. This server stays on, so any silence sends an email. The address is a secret and stays hidden:
+The check-in needs the address of a check at [Healthchecks.io](https://healthchecks.io), free, with **Period** 5 minutes and **Grace Time** 20 minutes. It is a secret and stays hidden:
 
     read -r -s -p "Paste the check's address: " A; printf 'server=%s\n' "$A" > ~/AtlasCheckin/address; unset A
 
@@ -53,26 +58,32 @@ The allowance reader needs Claude Code signed in for your user (`claude auth log
 
 ## Switching on
 
-Before the updater, both of these must work: `sudo -u atlas-updater git -C /srv/atlas remote get-url origin` shows the https address at github.com, and `sudo docker compose config -q` in atlas/ says nothing. A `COMPOSE_FILE` line copied from Windows needs `:` where it has `;`.
+Before the updater, both of these must work: `sudo -u atlas-updater git -C /srv/atlas remote get-url origin` shows the https address at github.com, and `sudo docker compose config -q` in atlas/ says nothing.
 
 Try each once, then switch its timer on. `status=0/SUCCESS` must show.
 
-    sudo systemctl start atlas-server-checkin && systemctl status atlas-server-checkin
+    sudo systemctl start atlas-server-checkin; systemctl status atlas-server-checkin
     sudo systemctl enable --now atlas-server-checkin.timer
 
-The same two lines with `changes`, `updater` and `allowance`. The logs are `log.txt` in each folder above and in the updater's. The updater installs nothing until you ask in Atlas. Then switch off the desktop's **Atlas check-in** task, and after that pause its check at Healthchecks.io.
+The same two lines with `changes`, `updater` and `allowance`. The logs are `log.txt` in each folder above and in the updater's. The updater installs nothing until you ask in Atlas.
 
 To switch one off: `sudo systemctl disable --now atlas-server-NAME.timer`.
 
-**Not covered.** Setting up agents (HOST.md section 15) writes Atlas's settings and needs Docker, and has no tried way on this server yet. The program under [/usr/local/lib/atlas-drive](SETUP.md) that sends the copies does not follow the updater. Run its copy line again when it changes.
+## After an update
+
+The updater renews /srv/atlas. These copies, which run without its rights or as root, it does not:
+
+| Changed | Do |
+|---|---|
+| Anything the Drive copies use | Step 1's `rm` and `git archive` lines in [SETUP.md](SETUP.md#hourly-copies-in-google-drive) |
+| linux/reporter.py | Its `install` line. Status says when the copy is old |
+| linux/drive_reader.py, linux/network_reader.py | Its `install` line, then restart the service |
+
+Renew them after Atlas itself. When you go back to an older Atlas, put them back first.
 
 ## Network activity
 
-For **Status** ([MON-01 v4](../specs/MON-01.md#mon-01-v4)). Atlas's container cannot see the computer's network, so a small program keeps running beside it. It has no administrator rights and uses the reporter's sign-in, which can only report. This one needs no account of the person's and may run at any time after [the reporter](SETUP.md#13-show-the-servers-status-in-atlas), whose file and sign-in it uses. First look, which sends nothing:
-
-    python3 linux/network_reader.py --print
-
-It must name your network cards. Install it:
+Atlas's container cannot see the computer's network, so this small program keeps running beside it. It uses the reporter's sign-in and file, so do [the reporter](SETUP.md#13-show-the-servers-status-in-atlas) first. `python3 linux/network_reader.py --print` sends nothing and must name your network cards. Install it:
 
     sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
     sudo install -D -m 644 linux/network_reader.py /usr/local/lib/atlas/network_reader.py
@@ -81,4 +92,4 @@ It must name your network cards. Install it:
     sudo systemctl enable --now atlas-network-reader.service
     systemctl status atlas-network-reader.service
 
-The last line must say **active (running)**, and **Status** shows download and upload within a few seconds. If not, `journalctl -u atlas-network-reader` says why. If it cannot reach Atlas while Atlas runs, check that Docker's `userland-proxy` has not been turned off. After either program changes, run both `install` lines again, then `sudo systemctl restart atlas-network-reader.service`. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.
+The last line must say **active (running)**, and **Status** shows download and upload within a few seconds. If not, `journalctl -u atlas-network-reader` says why. If it cannot reach Atlas while Atlas runs, check that Docker's `userland-proxy` has not been turned off. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.

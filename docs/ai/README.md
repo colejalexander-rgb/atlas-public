@@ -1,20 +1,19 @@
 # What assistants work from
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 The rules come first, in [AGENTS.md](../../AGENTS.md).
 
 | What you need | Where |
 |---|---|
-| Start, close and save a session | [MEMORY.md](MEMORY.md), for the owner's private notes [SHARED-MEMORY.md](SHARED-MEMORY.md) |
+| Start, close and save a session | [MEMORY.md](MEMORY.md), private notes [SHARED-MEMORY.md](SHARED-MEMORY.md) |
 | How a change is made and checked | [DEVELOPMENT.md](DEVELOPMENT.md) |
-| How Atlas is built | [ARCHITECTURE.md](ARCHITECTURE.md), the portal in [atlas.md](atlas.md) |
+| How Atlas is built | [ARCHITECTURE.md](ARCHITECTURE.md), [atlas.md](atlas.md) |
 | How a screen looks | [DESIGN.md](DESIGN.md) |
-| What was agreed | [SPEC.md](SPEC.md) and [specs](specs), plans for tickets in [designs](designs) |
-| What is built and what it waits for | `python tools/status.py` |
-| The owner's computer | [HOST.md](HOST.md), its [switches](SWITCHES.md), and [ACTIVATION.md](ACTIVATION.md) for real AI |
-| One app | Its page in [areas](../human/areas/README.md): purpose, next steps and the owner's decisions. Then [apps](apps) for the details |
-| A part of the setup, or another computer | [setup](setup) |
+| What was agreed | [SPEC.md](SPEC.md), [specs](specs), ticket plans in [designs](designs) |
+| What is built and waiting | `python tools/status.py` |
+| The computer Atlas runs on | [HOST.md](HOST.md), [SERVER.md](setup/SERVER.md), [switches](SWITCHES.md), real AI in [ACTIVATION.md](ACTIVATION.md) |
+| One app | [Its area page](../human/areas/README.md), then [apps](apps) |
+| Setup of one part | [setup](setup) |
 | Open-source choices | [reuse.md](reuse.md) |
-| Work with a next step still open | [handoffs](handoffs) |
-| Finished notes and old pages | Deleted. Git's history keeps them |
+| Open work | [handoffs](handoffs) |

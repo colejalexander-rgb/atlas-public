@@ -91,6 +91,31 @@ class Docs(unittest.TestCase):
         self.assertEqual([],self.wrong(".github/a.yml",""))
         self.assertIn("1 more than its limit of 8",self.wrong("another/a.py","")[0])
 
+    def test_all_of_docs_has_one_budget(self):
+        with mock.patch.object(docs,"TOTAL",100):
+            self.assertIn("more than its budget of 100",self.wrong("docs/ai/a.md","word "*200)[0])
+
+    def test_a_spec_of_a_live_feature_is_to_be_deleted(self):
+        self.assertIn("is live",self.wrong("docs/ai/specs/A-1.md","# A\n\n*State: installed.*\n")[0])
+        self.assertEqual([],self.wrong("docs/ai/specs/A-1.md","# A\n\n*State: off.*\n\n## A-1 v1\n\n*State: installed.*\n"))
+
+    def test_a_spec_may_still_link_to_a_deleted_spec(self):
+        self.assertEqual([],self.wrong("docs/ai/specs/A-1.md","[x](B-2.md) [y](../specs/C-3.md#c)"))
+        self.assertIn("B-2.md",self.wrong("docs/ai/a.md","[x](specs/B-2.md)")[0])
+
+    def test_no_folder_for_old_pages(self):
+        self.assertIn("folder for old pages",self.wrong("docs/ai/history/a.md","# A\n")[0])
+
+    def test_nothing_retired_is_called_current(self):
+        said = "Atlas runs on the owner's Windows desktop. The older app still reads it."
+        self.assertEqual(2,len(self.wrong("docs/ai/a.md",said)))
+        (self.root/"docs/ai/a.md").unlink()
+        self.assertEqual([],self.wrong("docs/ai/setup/WAY-BACK.md",said))
+
+    def test_code_without_its_page_is_named(self):
+        self.assertIn("atlas/food.py",next(docs.unsaid(["atlas/food.py"])))
+        self.assertEqual([],list(docs.unsaid(["atlas/food.py","docs/ai/apps/FOOD.md","atlas/test_food.py","atlas/app.py"])))
+
     def test_the_switches_follow_the_compose_files(self):
         text = docs.switches(self.root)
         self.assertIn('| ATLAS_CHAT | "on" lets the chat ask | off in compose.yaml |',text)

@@ -1,8 +1,10 @@
 # Subscriptions and price rises
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
 subscriptions.js finds the charges that come again and again, the ones that cost more than a year ago and the ones that are easy to have forgotten. The rules are Atlas's own. In a page load figures.js and plan.js first. Run `node test_subscriptions.js` for the checks. atlas/page/script/217-subscriptions.js shows it on the Finance page.
+
+The card marks a charge seen twice as a guess, says Atlas cannot see whether something is used, and says when a list is empty. "Not a repeating charge" uses the bill change of [RECORDS.md](RECORDS.md). Atlas cancels nothing and contacts no company.
 
 `subscriptions(records, owner, { now })` takes the same three things as `figures` and gives one figure, `subscriptions`, with `value`, `unknown`, `doubts` and `complete` as in [FIGURES.md](FIGURES.md). **Never show the value without its doubts.**
 

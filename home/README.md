@@ -1,8 +1,8 @@
 # Home
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-Programs for the home. None runs with Atlas itself. Their documents are in [docs/ai/setup](../docs/ai/setup).
+Programs for the home. None is installed yet, apart from the watch over the copies in Google Drive. Their documents are in [docs/ai/setup](../docs/ai/setup).
 
 | Folder | What it holds |
 |---|---|

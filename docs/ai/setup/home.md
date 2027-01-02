@@ -1,8 +1,8 @@
 # Atlas home, voice and media pilot
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-An offline lighting simulation and a rollout plan for tracks V, M and H of roadmap v9. Nothing here touches live systems, and it is not part of the installed Atlas. The simulated entities never switch power or send TV commands. Home Assistant and Jellyfin have Compose entries, off by default. **They have never been started.** Only their syntax was checked.
+An offline lighting simulation and a rollout plan for tracks V, M and H of roadmap v9. It is not part of the installed Atlas, and nothing here touches live systems. Home Assistant and Jellyfin have Compose entries, off by default. **They have never been started.** Only their syntax was checked.
 
 ## Open the prototype
 
@@ -22,7 +22,7 @@ The tests do not prove that Home Assistant accepts these files. Stop on a checke
 | Stage | Do | Pass when |
 |---|---|---|
 | V1 | Note the Fire TV model and standby options. List fixtures and switches per room with socket, dimmer, enclosure, rating and manual override | The list names one compatible pilot candidate. No purchase needed |
-| V2 | Try existing Apple Home and Siri hardware first. Back up the config. Use a separate instance and check discovery on the home network (IPv4, IPv6, mDNS). Matter needs its own server: prefer Home Assistant OS with the Matter Server app, since the standalone server container is not officially supported. Use a virtual machine only if the desktop has room beside games, and protect the existing system and data | One real light or plug does on, off, dimming, temperature and power-cut recovery, and meter kWh matches observed readings |
+| V2 | Try existing Apple Home and Siri hardware first. Back up the config. Use a separate instance and check discovery on the home network (IPv4, IPv6, mDNS). Matter needs its own server: prefer Home Assistant OS with the Matter Server app, since the standalone server container is not officially supported. Use a virtual machine only if the server has room, and protect the existing system and data | One real light or plug does on, off, dimming, temperature and power-cut recovery, and meter kWh matches observed readings |
 | V3 | Install the Companion app on iPhone, set up a local Assist pipeline and map the Action Button to Assist, following Apple device Assist directions. Test a harmless light or helper first | Acknowledged and confirmed on home Wi-Fi and on cellular |
 | V4 | The Fire TV worksheet below | A result and time for each command |
 | V5 | No microphone purchase yet, test on iPhone first. For a room satellite use local speech-to-text (Speech-to-Phrase or Whisper) and Piper, exposing safe light scripts only | Five tries per room, door open and closed, TV playing. Log wrong room, duplicates and delay |
@@ -32,7 +32,7 @@ The tests do not prove that Home Assistant accepts these files. Stop on a checke
 
 ### Private remote access
 
-After local setup works, join the desktop and iPhone to the existing Tailscale network. No router forwarding, public admin port, exit node or shared account. Keep Home Assistant sign-in on, and do not loosen network rules to fix discovery or cloud assistant access. Matter setup stays on the home network. Test on the home network and on cellular with Wi-Fi off. Revoke a temporary test identity and confirm it cannot reconnect. With the desktop off, wall switches and the TV remote must still work. After local control works, unplug the internet and check that local scenes and voice still do.
+Use the existing Tailscale network. No router forwarding, public admin port, exit node or shared account. Keep Home Assistant's sign-in on, and do not loosen network rules to fix discovery. Test at home, then on cellular with Wi-Fi off. With the server off, wall switches and the TV remote must still work, and with the internet unplugged local scenes and voice should too.
 
 ### Fire TV capability worksheet
 
@@ -66,55 +66,47 @@ Never put modem, desktop or network power into Goodnight, Leaving or Vacation.
 
 ## Run Home Assistant and Jellyfin
 
-Both would run on the Windows desktop and stop when it is off, so every light needs a switch that works without them and the TV keeps its remote. Prefer devices that also work directly. If something must run around the clock, look at another computer rather than keeping the desktop awake.
+Both would run on the home server and stop when it is off, so every light needs a switch that works without them and the TV keeps its remote. Prefer devices that also work directly.
 
-Do this at home, after Atlas, its backups and the 48-hour observation pass. Start one service, watch it for a day, then add the other. Run these in `home/home-assistant`. In the top folder, they would also start a second, empty Atlas wanting the installed one's address.
+Start one, watch it for a day, then add the other. Use a clone of its own, not /srv/atlas, and run these in its `home/home-assistant`. In the top folder, they would also start a second, empty Atlas.
 
 | Command | Result |
 |---|---|
-| `docker compose --profile home up -d` | Home Assistant at `http://127.0.0.1:8123` on the desktop |
-| `docker compose --profile media up -d` | Jellyfin at `http://127.0.0.1:8096` on the desktop |
-| `docker compose --profile home stop home-assistant` | Stops it and keeps its data |
+| `sudo docker compose --profile home up -d` | Home Assistant at `http://127.0.0.1:8123` on the server |
+| `sudo docker compose --profile media up -d` | Jellyfin at `http://127.0.0.1:8096` on the server |
+| `sudo docker compose --profile home stop home-assistant` | Stops it and keeps its data |
 
 Settings go in `home/home-assistant/.env`, which Git ignores:
 
 - `ATLAS_TZ`: your time zone, such as `Europe/Paris`.
-- `ATLAS_MEDIA_DIR`: the folder of films, mounted read-only. The default `/srv/media` is a Linux path, so on Windows give the full path and share it in Docker Desktop if asked. Jellyfin does not start if it is missing.
-- `ATLAS_JELLYFIN_BIND`: the address Jellyfin answers on, this computer only by default. A Fire TV needs the desktop's home network address. Then everyone at home reaches the sign-in page, so create the account first. Never use `0.0.0.0` or forward the port on the router.
+- `ATLAS_MEDIA_DIR`: the folder of films, mounted read-only. The default is `/srv/media`. Jellyfin does not start if it is missing.
+- `ATLAS_JELLYFIN_BIND`: the address Jellyfin answers on, this computer only by default. A Fire TV needs the server's home network address. Then everyone at home reaches the sign-in page, so create the account first. Never use `0.0.0.0` or forward the port on the router.
 
 ### Memory
 
-Planning figures until the 48-hour observation measures real use. Docker stops and restarts a service that passes its limit.
-
-| Part | Limit | Set in |
-|---|---|---|
-| Atlas on the desktop | 384 MiB | `atlas/compose.desktop.yaml` |
-| Home Assistant | 1 GB | `home/home-assistant/compose.yaml` |
-| Jellyfin, enough for direct playback | 2 GB | `home/home-assistant/compose.yaml` |
-
-On Windows these share Docker Desktop's memory limit, so compare it with what already runs first. An 8 GB Linux computer fits both beside Atlas, a 4 GB one neither or one. Video conversion, Whisper and local AI wait while a game runs.
+Atlas may use 384 MB, Home Assistant 1 GB and Jellyfin 2 GB, enough for direct playback. Docker stops and restarts a service that passes its limit. An 8 GB server fits both beside Atlas, a 4 GB one neither or one. Video conversion, Whisper and local AI are not planned for there.
 
 ### Known limits
 
 - The Home Assistant container has no add-ons, so the Matter Server app needs Home Assistant OS (V2).
 - It runs on Docker's private network and may not discover devices, so add the first by its address. Host networking would open it to the whole home network. Decide that at home.
-- `install/desktop_backup.py` saves Atlas's database only. On Linux, `linux/backup.py` also saves folders named under `include` ([SETUP.md](SETUP.md#the-first-backup)). Back up the `home-assistant` and `jellyfin-config` volumes before relying on either service.
+- The hourly copies save Atlas's database only. `linux/backup.py` also saves folders named under `include` ([SETUP.md](SETUP.md#the-first-backup)). Back up the `home-assistant` and `jellyfin-config` volumes before relying on either service.
 
 ## M and H: Jellyfin, files, recovery
 
-1. **No migration yet.** Check storage health first (roadmap C), and trust no suspect disk with unique files. Keep originals and use a small sample you may use. A backup on an internal drive does not survive loss of the PC.
+1. **No migration yet.** Check storage health first (roadmap C), and trust no suspect disk with unique files. Keep originals and use a small sample you may use. A backup on an internal drive does not survive loss of the computer.
 2. Jellyfin is the first choice. Try free Plex only if Jellyfin fails on the Fire TV, check its current terms before remote use and stop at any paywall. Mount only a sample folder read-only, keep server data in its own volume, keep credentials out of shared notes and allow no public access.
 3. File share pilot: a separate test folder, a restricted local user with read only, no guest share. Copy to the phone over the private network, compare hashes, and check that nobody can write or delete.
 4. Try one video of your own that fits the client (such as MP4 with H.264 and AAC), without and with subtitles. Note Direct Play, Direct Stream or Transcode, CPU load, quality, dropped frames and throughput, first at home and then over cellular. This proves nothing about hardware acceleration. Prefer compatible files to transcoding, and buy no hardware.
-5. Test a desktop restart, playback during a game and no internet. With the desktop off, check what works by hand. Log what needs the internet.
+5. Test a server restart and no internet. With the server off, check what works by hand. Log what needs the internet.
 6. Back up the config and database apart from media, stopping the server if needed. Never put a backup inside its source. Use encrypted independent storage, keep 7 daily and 4 weekly if space allows, and restore into an isolated place to compare a file hash and record count. Never restore onto the live volume.
 7. Watch normal use for 48 hours: storage growth, memory, CPU, temperature, uptime, missed jobs, backups and iPhone connection. Consider a UPS, KVM or cloud host only after that.
 
 ## What has passed
 
-Only the simulation: nine lighting profiles, the short morning ramp, no physical commands, the same state after a repeated request, manual override and no hidden schedule. Everything that needs home is untested: Home Assistant itself, Matter, Tailscale on cellular, Fire TV, voice, the real fixture list, Jellyfin, backups and restore, and the 48 hours.
+Only the simulation: nine lighting profiles, the short morning ramp, no physical commands, the same state after a repeated request, manual override and no hidden schedule. Everything that needs home is untested.
 
-Rehearse one daily routine from phone and desktop, then with no AI provider, then with the desktop asleep, and find the local control that still works. Add voice last. Read [HOME](../../human/HOME.md) before real setup.
+Rehearse one daily routine from phone and desktop, then with no AI provider, then with the server off, and find the local control that still works. Add voice last.
 
 ## Official references
 

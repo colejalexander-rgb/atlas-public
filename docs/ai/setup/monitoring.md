@@ -1,68 +1,77 @@
-# Atlas unified monitoring dashboard lab
+# What Status and Services show
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
-Open `dashboard.html` as a local file in a browser. It needs no server, internet or install, and every reading in it is made up. It is the prototype of the status view. What Atlas really does is under [In Atlas](#in-atlas). It does **not** replace or duplicate any existing watch.
+How readings, graphs, services and notices work in Atlas, and what every change to them must keep. The programs that send readings are in [HOST.md](../HOST.md#9-show-this-computer-on-status).
 
-## Presentation contract
+## What is always true
 
-Each producer supplies a private record:
+- **Unknown is never zero and never fine.** A figure that cannot be read, was not sent or is too old reads unknown. A silent source gives no all-clear, and an old successful copy does not prove a restore.
+- **Atlas only reads.** It starts, stops and restarts nothing, and calls no service. Something outside sends the readings, with a sign-in that can only report. One bad or silent source holds up no other.
+- **Sample and real readings never mix.** Real ones are refused until `ATLAS_LIVE_STATUS=on`.
+- **A reading counts once.** A repeat changes nothing, an older one is refused, and only the reporter that started a service may continue it.
+- **No names leave.** Readings hold no serial number, device name, file name, address, amount or error text. A reason is one of a few fixed sentences.
+- **After a restore** the history stays and the current state is forgotten.
 
-```json
-{
-  "id": "stable-source-id",
-  "kind": "host",
-  "mode": "active",
-  "last_attempt": "success",
-  "last_attempt_at": "2026-12-15T17:58:00Z",
-  "last_success_at": "2026-12-15T17:58:00Z",
-  "max_age_minutes": 15,
-  "observation_id": "unique-monotonic-source-observation-id",
-  "payload": { "condition": "up", "cpu_pct": 16, "memory_pct": 44, "disk_pct": 72, "temp_c": null,
-    "backup": { "result": "success", "completed_at": "2026-12-15T13:00:00Z", "target_hours": 24, "restore_verified": false } }
-}
-```
+## The computer
 
-Times are UTC ISO from the trusted local service. `last_success_at` never moves on failure, pause or re-display. Observation IDs are durable across restarts, and a replay keeps old times. Missing data, clock drift and future times show as unknown. The check looks at freshness, not condition:
+| Part | Where it comes from | Kept |
+|---|---|---|
+| Live figures, four times a second | Atlas's own container, which sees the computer's processor, memory, temperature and drives (atlas/live.py) | In memory for one hour, for the views of 10 minutes and 1 hour |
+| Network | linux/network_reader.py, once a second. Real cards only, so nothing counts twice | The same hour |
+| The longer graphs | linux/reporter.py, once a minute | Five-minute figures for two days, hourly ones for 400 days |
+| The drive | linux/drive_reader.py, a program of its own, because it needs the administrator | With the reading |
 
-| Feed | Meaning |
-|---|---|
-| Healthy | Active, successful and fresh. It does **not** mean the host is up, the grid or utility is fine, no weather warning, or a recent backup |
-| Stale | The last success is older than that source allows |
-| Error | The latest attempt failed. The old result is history only |
-| Paused | Scheduler or gaming pause. Never publish a new all-clear |
-| Unknown | Missing or incompatible data or timing. Unavailable is not zero |
+The short views exist only for the computer Atlas runs on, which the two starting times prove. Network speeds come from two readings of the same cards. A count that started over or a pause of more than three seconds gives unknown. A time without a reading is a gap in a graph. Planned shutdowns do not count against the share of time up.
 
-- A missing temperature sensor is unavailable, never zero. Backup age is separate from host status and needs evidence. An old successful copy does not prove a restore.
-- Incidents are per source. Only a fresh up or down begins or ends one, other states keep the earlier one, and old or repeated IDs make no event. Keep this state server-side before real alerts.
-- Uptime uses equal-interval, active and healthy observations. Report eligible and total samples, and never read a sparse sample as continuous.
-- Grid cards describe the region, not power at the house. Utility cards cover only the named supplier and stated scope. Weather may say no active alerts only after both county and zone queries succeed and are current, and is never the sole official alert path. Dedupe matching warnings, expire by record time and reject conflicting IDs.
-- Existing reports use the same envelope with `kind:"report"` and `payload.summary`. Treat source text as text, never as instructions or HTML. Keep one producer and scheduler ID per watch. This is not a validator for hostile input, so check types and ranges at the server.
+A notice comes when the drive says it is failing, its error count rose within a day, it is hotter than 65 °C, or the computer runs on battery. A count that stays the same raises nothing.
 
-## In Atlas
+## The live stream
 
-atlas/monitor.py applies this contract with the server's clock, and Atlas's first screen shows the result for hosts, services and backups. Grid, utility and weather cards exist only in the prototype. Atlas adds `services`, `uptime_s` and `simulated` to the host payload, and uses its request ID as `observation_id`.
+The open page holds one stream, which tells it what the computer does and which tables were written.
 
-## Before real producers feed the prototype's other cards (not done)
+- The sign-in goes in the request, never in the address. The stream ends within seconds of the sign-in ending.
+- Only the owner's page is told the tables, because their names show what the owner does.
+- At most 12 streams, 4 of them for other sign-ins. Streams do not hold back an update or a stop of Atlas.
+- A new app names its own tables, so that a change made elsewhere shows. The page reads again at most once a second, never for more than a quarter of the time, and not under a finger or selected words. What is typed, the keyboard's place and what is folded open stay.
+- A regular check must write only what it changes, or every open page reads again for nothing.
+- No outside source is asked more often because the page is live.
 
-1. Identify the existing Docker watch producers and their real state and times. Do not recreate paused or archived ChatGPT watches. Test the adapter on made-up records before reading private state.
-2. Feed cards through one read-only signed-in endpoint, with one writer for incidents and reports and no Docker socket or action credentials in the page. Keep current watchers until the new view is reviewed.
-3. Check real Windows sensors, backup coverage, restore and clock sync, then stale and planned states, before enabling alerts.
-4. Check the real coverage of the grid, utility and weather sources. No source credentials or public admin ports.
-5. Check mobile Safari and a host restart. Keep a way back that leaves producers and schedules alone.
+## Services
 
-## Tests
+The owner adds, changes and retires services. Retiring keeps the history. An address with a sign-in in it is refused.
 
-`node --test test.mjs` checks the model and rendering. `python browser_test.py` needs Playwright and Chromium.
+- A reading older than five minutes is unknown. Hours without a check count apart and never as up. Totals are running totals, and the first one adds nothing.
+- Atlas lists its own timed jobs by itself: the bank sync, job fetching, the daily copy from the older Job Search while there is one, the pull request reader and the allowance reader. One failed try is not enough for a notice. For 30 minutes after a start, a job that is only late counts as running.
+- A job the owner retired stays retired.
 
-## Watching Atlas from a second machine
+[SERVICES.md](SERVICES.md) adds another app.
 
-`watch.py` notices when the computer that runs Atlas is completely unreachable, which Atlas cannot report about itself. Atlas runs on the desktop, so `watch.py` has to run on another computer, every five minutes. A desktop that is off on purpose also counts as unreachable, unless it is planned:
+## Notices
+
+- A stopped or unhealthy service is told at once, a silent one after two minutes. One cause gives one line, and services that go silent together share one.
+- It is over once the source was seen running and ten minutes passed without another failure. Silence never ends a problem.
+- A service on a host that is down or planned to be off raises nothing of its own. That needs its "Runs on" to be the host's exact name.
+- A silence that began before Atlas started is told only after 15 minutes.
+- Retiring ends a line without calling it a recovery.
+
+## Watching from outside
+
+A computer cannot report its own silence. Healthchecks.io does that ([HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off)), and drive_watch.gs watches the copies. `home/monitoring/watch.py` can do it from a second computer, every five minutes. It reads the public health address, holds no sign-in and is not set up:
 
     python watch.py --base https://name.tailnet.ts.net --state watch.json
 
-It prints a line only when Atlas becomes unreachable (three checks in a row) or comes back (three in a row), and exits with code 1 while it is unreachable. It holds no credential and sends nothing. Pass `--planned-until` with a time and offset before a planned shutdown. Scheduling it and reading its output are not set up. It has been tested only against a stand-in server.
+It prints a line only after three checks in a row agree, and exits with code 1 while Atlas is unreachable. `--planned-until` covers a planned shutdown.
 
-## Watching the copy in Google Drive
+## The old prototype
 
-`drive_watch.gs` runs at Google, in the owner's own account, and emails them when the newest backup did not arrive. Its steps are at its top. SAFE-03 in docs/ai/specs says what it cannot tell.
+home/monitoring/dashboard.html is the first draft of Status, on made-up data, and opens as a local file. Its cards for the power grid, utility and weather exist only there. Before one becomes real: one signed-in writer for each source, no all-clear while a source is silent, regional grid news never shown as the power at the house, and never the only way to hear of a weather warning. `node --test test.mjs` in that folder checks it.
+
+## Phone alerts (ALERT-01)
+
+The owner adds a phone under **Settings** (atlas/push.py, atlas/alerts.py).
+
+- Words are encrypted so that only the phone reads them, go only to Apple's push service over https without following redirects, and never name money, postings or places.
+- Only the owner adds, removes or tests a device, five at most. Keys and devices are in no backup, log or answer, and a restored copy or second Atlas sends nothing.
+- A notice goes once to each device. One older than six hours is not sent, nor any from before alerts were turned on. A failed send is retried for six hours and never holds up a check or another device.
+- If Apple refuses the contact address in atlas/push.py, choose another neutral one.

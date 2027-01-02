@@ -1,6 +1,6 @@
 # Job Search
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 ## What it is for
 
@@ -9,7 +9,7 @@ Find jobs worth applying to, help you decide, prepare each application and keep 
 **What good looks like**
 
 - Atlas finds postings itself and misses nothing wanted that the older app found.
-- You use it instead of the older app for a normal week, and accept it.
+- You use it for a normal week in place of the older app, and accept it.
 
 Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approved.
 
@@ -32,14 +32,21 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 - Drafts for an application, which use the closest resume whose text Atlas has, and the weekly look at where the search is going. No draft is made until your name is filled in, and a street address is taken out only when you list it under contact details.
 - The Product Owner, an agent that proposes improvements.
 
-Each feature's page in the [specs folder](../../ai/specs) says at its top what it waits for.
+**Waits for you**
+
+- Your own use of the decisions, limits, applying, interviews, results, towns and employer pages, and a week with your own records.
+- A first look at the sources and features not yet seen working on your lists: every fetch source, Rippling and iCIMS, a link added from the real sites, the public employer list, and LinkedIn and Indeed.
+- A yes to the rating settings, after a look.
+- A paid service for Workday employers stays off unless you say yes to paying.
+
+[Drafts](../../ai/specs/JOB-24.md), the [weekly look](../../ai/specs/JOB-25.md) and the [paid service](../../ai/specs/JOB-28.md) say at their top what they wait for.
 
 ## What is next, in order
 
 1. Drafts switched on, once you have read what would be sent and said yes.
 2. The weekly look switched on, with its own yes.
 3. Form filling that stops before Submit, for Greenhouse, Lever and Ashby. It gets built only if the drafts help and at least a third of the jobs you pick use those three.
-4. A week beside the older app with nothing wanted missed. Then you decide whether that app goes.
+4. A week on Atlas alone with nothing wanted missed. The older app is switched off and kept only as the way back.
 
 ## What you decided
 
@@ -61,4 +68,4 @@ Each feature's page in the [specs folder](../../ai/specs) says at its top what i
 
 - What would still have to change before you call it "there"?
 
-For the technical side, see [the rules and records](../../ai/apps/jobs.md).
+For the technical side, see [the postings and ratings](../../ai/apps/jobs.md) and [the page and records](../../ai/apps/jobs-screen.md).

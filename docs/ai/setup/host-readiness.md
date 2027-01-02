@@ -1,12 +1,14 @@
 # Read what is on a Windows computer
 
-*Last edited 31 December 2026.*
+*Last edited 2 January 2027.*
 
-`Collect-AtlasHostReadiness.ps1` lists what a Windows computer has and runs. It prints JSON and changes nothing: it installs, starts and stops nothing, writes no file and connects to no other computer. For a plan that says what to fix first, use [docs/ai/setup/install.md](install.md), which runs this collector itself. For the order of all steps follow [HOME.md](../../human/HOME.md).
+**Only for the way back or a second computer.** Atlas runs on [the home server](../HOST.md), and the desktop is [the way back](WAY-BACK.md).
+
+`Collect-AtlasHostReadiness.ps1` lists what a Windows computer has and runs. It prints JSON and changes nothing: it installs, starts and stops nothing, writes no file and connects to no other computer. For a plan that says what to fix first, use [docs/ai/setup/install.md](install.md), which runs this collector itself.
 
 ## Run it
 
-Use the checkout from HOME.md, outside active repositories, in an ordinary Windows PowerShell window:
+Use a new clone outside active repositories, here in C:\Atlas-check, in an ordinary Windows PowerShell window:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Atlas-check\install\host-readiness'

@@ -3,6 +3,10 @@
   python tools/docs.py          say what is wrong. Exit code 1 if anything is
   python tools/docs.py --write  build docs/ai/SWITCHES.md again
 
+It also keeps old text from piling up again (issue 206): all of docs has one word budget, a spec of a live
+feature is deleted, no history folder comes back, and nothing retired is called current. A change to code
+whose page was left alone is only warned about.
+
 A bold name inside a sentence of the owner's guides is a button or section of the page, and the check looks it up there.
 For a part that changes write three dots: **Try version ...**. Bold at the start of a line is a small heading and is not looked up.
 """
@@ -55,6 +59,27 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "docs/ai/setup/PIHOLE.md":2150,
     "docs/human/2-Using-Atlas.md":1700,
 }
+# Words in all of docs together. Raise it only on purpose, with the reason in the pull request.
+TOTAL = 98000
+# What was retired, as text that would call it current. Retiring something adds a line.
+RETIRED = (
+    (r"\bruns?\b[^.\n]{0,30}\bon (the owner's |your |a |the )?Windows (desktop|computer|PC)\b","Atlas runs on the Linux server. The Windows desktop is only the way back"),
+    (r"\b(is a container|hosted|installed|running)\b[^.\n]{0,30}\bon (the owner's |your |a |the )?Windows (desktop|computer|PC)\b","Atlas runs on the Linux server. The Windows desktop is only the way back"),
+    (r"\bolder (Job Search )?apps? (are still |still |keeps? )(run|read|fetch|bring)","every older app is switched off"),
+)
+# Pages that may speak of the desktop: the way back and a second computer.
+WAY_BACK = {f"docs/ai/setup/{n}.md" for n in ("WAY-BACK","install","host-readiness","migration")}
+PAST = re.compile(r"(?i)(^|/)(history|archive)/")
+# Code, and the pages that describe it. A change to the first without the second is a warning, never a failure.
+DESCRIBES = {
+    ("apps/jobs/","atlas/job_"):("docs/ai/apps/jobs.md","docs/ai/apps/jobs-screen.md"),
+    ("apps/finance/","atlas/ledger","atlas/bank"):("docs/ai/apps/RECORDS.md","docs/ai/apps/PLAN.md","docs/ai/apps/PACE.md","docs/ai/apps/LOANS.md","docs/ai/apps/FIGURES.md","docs/ai/apps/SUBSCRIPTIONS.md"),
+    ("apps/experiments/","atlas/income","atlas/resale","atlas/auctions","atlas/strategy_lab","atlas/lab_engine"):("docs/ai/apps/experiments.md",),
+    ("atlas/food",):("docs/ai/apps/FOOD.md",),
+    ("atlas/burble",):("docs/ai/apps/burble.md",),
+    ("linux/","install/"):("docs/ai/HOST.md","docs/ai/setup/SERVER.md","docs/ai/setup/SETUP.md","docs/ai/setup/monitoring.md"),
+}
+
 # What a value means where the Compose file has no comment beside it.
 MEANS = {"ATLAS_OWNER_TOKEN":"The owner's key. Without it nothing can be changed","ATLAS_OTHER_TOKEN":"The owner's key of a second Atlas, to try a rebuild",
          "ATLAS_TS_HOST":"The private Tailscale address Atlas answers at","ATLAS_JELLYFIN_BIND":"The address Jellyfin listens at","ATLAS_MEDIA_DIR":"The folder with films and music",
@@ -165,18 +190,55 @@ def crowd(files):
     if len(top)>FOLDERS: yield f"The repository has {len(top)} folders at the top, {len(top)-FOLDERS} more than its limit of {FOLDERS}. Put a new one inside: "+", ".join(sorted(top))
 
 
+def live(name,text):
+    if name.startswith("docs/ai/specs/") and re.search(r"(?m)^\*State: installed\.",text.partition("\n## ")[0]):
+        yield f"{name} says its feature is live. Move the rules that still bind to its app's page and delete it"
+
+
+def retired(name,text):
+    for pattern,now in RETIRED:
+        for found in re.finditer(pattern,text,re.I): yield f"{name} says \"{found[0]}\", but {now}"
+
+
+def unsaid(changed):
+    """Pages that may have fallen behind the code."""
+    changed = [f for f in changed if not re.search(r"(^|/)(test_|smoke_)[^/]*$",f)]
+    for code,pages in DESCRIBES.items():
+        touched = [f for f in changed if f.startswith(code)]
+        if touched and not set(pages)&set(changed): yield f"{touched[0]} changed and {' or '.join(pages)} did not. Correct the page, or say in the pull request why it stays"
+
+
+def changed(root=ROOT):
+    """What this branch changes, or nothing where Git cannot tell."""
+    def git(*args): return subprocess.run(["git",*args],cwd=root,capture_output=True,text=True,encoding="utf8")
+    base = git("merge-base","origin/main","HEAD")
+    return [] if base.returncode else git("diff","--name-only",base.stdout.strip()).stdout.split("\n")
+
+
 def problems(root=ROOT):
     files = names(root)
     words,wrong = page(files,root),[*crowd(files)]
-    for name in (f for f in files if f.casefold().endswith(MARKDOWN)): wrong += place(name,(root/name).read_text("utf8"))
+    total = 0
+    for name in (f for f in files if f.casefold().endswith(MARKDOWN)):
+        text = (root/name).read_text("utf8")
+        wrong += place(name,text)
+        if name.startswith("docs/"): total += len(text.split())
+        if PAST.search(name): wrong.append(f"{name} lies in a folder for old pages. Delete it: Git keeps it")
+    if total>TOTAL: wrong.append(f"docs has {total} words, {total-TOTAL} more than its budget of {TOTAL}. Delete what is finished or repeated")
     for name in (f for f in files if f.endswith(".md") and not f.startswith(ELSEWHERE_LINKS)):
         text = (root/name).read_text("utf8")
         if name.startswith(CLOSED): continue
-        wrong += links(name,text,files,root)
+        found = links(name,text,files,root)
+        # A spec keeps its agreed words, so its link to a spec deleted later stays.
+        if name.startswith(FIXED[0]): found = (f for f in found if not re.search(r" links to (?:\.\./specs/)?[A-Z]+-\d+\.md(#\S+)?, ",f))
+        wrong += found
+        wrong += live(name,text)
         if name.startswith(FIXED) or name in BUILT: continue
         # The agreed sections of SPEC.md keep the folder names of their day.
         wrong += paths(name,re.sub(r"(?ms)^## [^\n]* v\d.*?(?=^## |\Z)","",text) if name==SPEC else text,files)
         wrong += limit(name,text)
+        # The agreed sections of SPEC.md speak of their day.
+        if name not in WAY_BACK: wrong += retired(name,re.sub(r"(?ms)^## [^\n]* v\d.*?(?=^## |\Z)","",text) if name==SPEC else text)
         if GUIDES.fullmatch(name): wrong += buttons(name,text,words)
     try:
         if not same(root,switches(root,files)): wrong.append(f"{SWITCHES} is out of date. Run python tools/docs.py --write")
@@ -189,6 +251,7 @@ def problems(root=ROOT):
 if __name__=="__main__":
     if sys.argv[1:]==["--write"] and not same(ROOT,new:=switches()):
         (ROOT/SWITCHES).write_text(new.replace("\n\n",f"\n\n{shown(date.today())}\n\n",1),"utf8",newline="\n")
+    for said in unsaid(changed()): print(f"::warning::{said}")
     wrong = problems()
     print("\n".join(wrong) or "The documents agree with the repository")
     sys.exit(bool(wrong))
