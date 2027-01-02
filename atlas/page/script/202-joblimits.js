@@ -133,8 +133,9 @@ async function saveLimits(back){
   const late=failed.status===409&&now?.limits&&limitKey(now.limits)===earlier
   if(now?.limits)limitHeld(now)
   if(failed.lost){lim.unsure=limitKey(t.limits);lim.undoing=!!back}
-  limitButtons();limitSay(late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too, or Put back to see what Atlas holds.':failed.lost?'Atlas did not answer. Your limits may be saved or not. Press '+(back?'Undo':'Save')+' again, it counts once.':failed.status===409&&now?.limits?'The limits were changed elsewhere, so yours are not saved. Press Save to put yours in their place, or Put back to see what Atlas holds.':'Not saved. '+failed.message);return
+  limitButtons();limitSay(late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too, or Put back to see what Atlas holds.':failed.lost?'Atlas did not answer. Your limits may be saved or not. Press '+(back?'Undo':'Save')+' again, it counts once.':failed.status===409&&now?.limits?'The limits were changed elsewhere, so yours are not saved. Press Save to put yours in their place, or Put back to see what Atlas holds.':'Not saved. '+failed.message);if(!failed.lost)roleWanted();return
  }
- lim.before=back||!before.limits.title_rules?null:before;limitHeld(now);fillLimits();if(!read)limitTry();limitSay(back?'Undone. Your limits are as they were before.':'Saved. The picks follow these limits now.');loadJobs()
+ const want=roles.want;roles.want=null      // a title pressed during the save goes in after the save is said, so that “Saved” never seems to cover it
+ lim.before=back||!before.limits.title_rules?null:before;limitHeld(now);fillLimits();if(!read)limitTry();limitSay(back?'Undone. Your limits are as they were before.':'Saved. The picks follow these limits now.');roles.want=want;roleWanted();loadJobs()
 }
 function forgetLimits(){clearTimeout(lim.timer);const asked=(lim.asked||0)+1,tried=(lim.tried||0)+1;lim.box?.replaceChildren();for(const k in lim)delete lim[k];Object.assign(lim,{asked,tried})}

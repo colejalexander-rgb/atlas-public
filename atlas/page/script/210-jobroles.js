@@ -33,7 +33,7 @@ function roleRow(r,kinds){
 function roleWanted(){
  if(!roles.want||!lim.draft||jobs.view!=='settings'||jobs.part!=='limits'||lim.busy)return      // during a save it waits: the form is filled again after
  const [kind,role]=roles.want,add=lim.adds.find(a=>a.field.key==='field Add a title to '+kind);if(!add)return
- roles.want=null;add.field.value=role;add();const fold=add.field.closest('details');if(fold)fold.open=true
- limitSay('“'+role+'” is added to '+kind+'. Press Save to keep it, or Put back.');add.field.focus()
+ roles.want=null;const said=lim.said.textContent;add.field.value=role;add();const fold=add.field.closest('details');if(fold)fold.open=true
+ limitSay((said?said+' ':'')+'“'+role+'” is added to '+kind+'. Press Save to keep it, or Put back.');add.field.focus()
 }
 function forgetRoles(){const asked=roles.asked+1;roles.box?.replaceChildren();for(const k in roles)delete roles[k];Object.assign(roles,{data:null,lost:'',asked,open:false,want:null,kinds:{}})}

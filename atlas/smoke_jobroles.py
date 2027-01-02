@@ -41,7 +41,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # ROLE-4. The press changes nothing until Save.
     before = held(); box.get_by_label("Kind of work for fern tender").select_option("grounds"); box.locator(".jobrole",has_text="fern tender").get_by_role("button",name="Add to titles searched").click()
     says("“fern tender” is added to grounds. Press Save to keep it, or Put back."); expect(held()==before,"ROLE-4 saved without Save"); expect(box.get_by_role("button",name="Take away fern tender").is_visible(),"ROLE-4 not in the form"); every("added")
-    box.locator(".limitbar").get_by_role("button",name="Save").click(); says("Saved."); expect("fern tender" in held()["grounds"],"ROLE-4 not saved")
+    held_up = []; hold = lambda r:held_up.append(r) if r.request.method=="POST" else r.continue_(); page.route("**/v1/job-search/limits",hold)
+    box.locator(".limitbar").get_by_role("button",name="Save").click(); expect(comes(lambda:len(held_up),1)==1,"ROLE-4 no save")
+    # A press while the save is under way goes in after it, and is not said to be saved.
+    tab("Jobs").click(); box.locator(".jobrole",has_text="bark tender").get_by_role("button",name="Add to titles searched").click(); held_up[0].continue_()
+    says("Saved. The picks follow these limits now. “bark tender” is added to plants. Press Save to keep it"); expect("fern tender" in held()["grounds"],"ROLE-4 not saved"); expect("bark tender" not in held()["plants"],"ROLE-4 saved without Save"); page.unroute("**/v1/job-search/limits",hold)
+    box.locator(".limitbar").get_by_role("button",name="Put back").click()
     tab("Jobs").click(); expect(comes(lambda:roles.locator("summary").inner_text(),"Titles you could add (1)")=="Titles you could add (1)","ROLE-4 a saved title stays")
     page.route("**/job-search/roles",lambda r:r.abort()); page.evaluate("loadRoles()"); says("Not updated."); expect("bark tender" in text(),"ROLE-8 lost data"); page.unroute("**/job-search/roles")
     sign_out(page); expect(page.evaluate("!roles.data&&!roles.box"),"ROLE-8 outlives the sign-in"); expect(not errors,"page errors: "+str(errors[:3]))
