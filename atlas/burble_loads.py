@@ -49,11 +49,15 @@ def recovered():
 def on():
     try: return file().read_text("utf-8")==recovered()
     except (OSError,ValueError): return False
+def drop(b):
+    """A failed board keeps saying so while Atlas waits."""
+    b.cookies,b.config,b.loads = None,None,None
+    if not b.fails: b.state = "waiting"
 def forget():
     """What was read goes. The minute, the longer waits and a refusal stay."""
     with _guard:
         _turn[0] += 1
-        for b in _boards.values(): b.cookies,b.config,b.loads,b.state = None,None,None,"waiting"
+        for b in _boards.values(): drop(b)
 
 # ─── Asking Burble ───────────────────────────────────────────────────────────
 def allowed(url):
@@ -168,7 +172,9 @@ def fetch(dz,b,now,turn):
         if turn!=_turn[0]: raise Stopped()
     b.tried,b.due = now,now+EVERY
     try: loads,error = outside.wait(ask(go,dz,b),LONGEST),None
-    except Stopped: return
+    except Stopped:
+        with _guard: drop(b)
+        return
     except (TimeoutError,httpx.HTTPError,httpx.InvalidURL,OSError,ValueError,RecursionError,Failed) as raised: loads,error = None,raised
     with _guard:
         if error:
@@ -178,7 +184,7 @@ def fetch(dz,b,now,turn):
             if b.state!="failed": b.cookies = None
             if b.state in ("none","unreadable"): b.loads = None
         else: b.state,b.fails = "ok",0
-        if turn!=_turn[0]: b.cookies,b.config,b.loads,b.state = None,None,None,"waiting"; return
+        if turn!=_turn[0]: drop(b); return
         if error: return
         b.loads,b.at = loads,now
     timer = threading.Timer(NAMES,unname,(b,now)); timer.daemon = True; timer.start()

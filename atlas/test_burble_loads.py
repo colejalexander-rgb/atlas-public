@@ -101,7 +101,8 @@ class Loads(ApiCase):
     def test_switching_off_forgets_but_keeps_the_waits(self):
         self.switch(); self.read(); self.assertTrue(b.on()); self.switch(False); self.assertEqual((None,None),(b._boards[DZ].loads,b._boards[DZ].cookies)); self.read(code=409)
         self.switch(); n = len(self.asked); got = self.read(); self.assertEqual((n,"waiting",None,60),(len(self.asked),got["state"],got["loads"],got["wait"]))
-        self.later(); self.data = lambda r:answer(403); self.read(); self.switch(False); self.switch(); self.later(3600); n = len(self.asked); self.assertEqual("refused",self.read()["state"]); self.assertEqual(n,len(self.asked))
+        self.later(); self.data = lambda r:answer(500); self.read(); self.switch(False); self.switch(); self.assertEqual("failed",self.read()["state"])
+        self.later(121); self.data = lambda r:answer(403); self.read(); self.switch(False); self.switch(); self.later(3600); n = len(self.asked); self.assertEqual("refused",self.read()["state"]); self.assertEqual(n,len(self.asked))
     def test_a_restored_atlas_starts_with_it_off(self):
         self.switch(); self.sql("INSERT INTO audit(at,actor,action,result) VALUES('2027-01-02T00:00:00','recovery','recover','{}')")
         self.assertFalse(b.on()); self.read(code=409); self.switch(); self.assertTrue(b.on())
