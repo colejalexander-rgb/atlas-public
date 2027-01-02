@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off, so nothing essential at home may depend on Atlas. It must be able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](../human/HOME.md#moving-to-another-computer)). `python tools/status.py` says which parts are installed. What the installed copy holds is in the private notes.
 
