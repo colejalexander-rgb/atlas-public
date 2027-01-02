@@ -6,7 +6,7 @@ function finPace(f,newest,work){
   const p=work.pace=FinancePace.pace(fin.files,own,{now})
   const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.'
   // As for the budget: a month the records do not reach is not a month with its whole limit left.
-  const first=f.transactions.reduce((least,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<least?r.date:least,p.today)
+  const first=Object.values(fin.files['finance-data'].transactions).reduce((least,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<least?r.date:least,p.today)
   const month=p.today.slice(0,7),gap=newest<month?'The records end before '+monthText(month)+'.':first>month+'-01'?'The records start on '+dayText(first)+', after this month began.':''
   const left=p.left.value&&gap?{value:null,doubts:[],unknown:[gap]}:p.left
   // After the newest posted row nothing is known, also when a purchase is pending on a later day.
@@ -92,12 +92,13 @@ function finBars(f,v,all){
  if(v.month)plot.append(drawing('line',{class:'bar-mean',x1:0,x2:W,y1:round(y(v.month.perDay)),y2:round(y(v.month.perDay))}))
  const parts=d=>[...(d.waiting?['nothing posted yet']:d.before?['before the first record']:[dollars(d.everyday)+' everyday',d.bills&&dollars(d.bills)+' commitments']),d.pending&&dollars(d.pending)+' pending'].filter(Boolean).join(' · ')
  const read=el('p',''),bought=finFold('Purchases of that day');read.className='reading'
- const byId=new Map(f.transactions.map(r=>[r.id,r])),fold=bought.children?.[0],toggled=bought.ontoggle
+ // f.transactions classifies every row, so it is asked only once the list is open.
+ let byId;const fold=bought.children?.[0],toggled=bought.ontoggle
  const last=Math.max(0,days.findLastIndex(d=>!d.waiting||d.ids.length)),at=()=>{const i=days.findIndex(d=>d.date===fin.barAt);return i<0?last:i}
  let shown=-1
  // The rows are drawn only while the list is open, so a hidden one is not found twice by a search in the browser.
  const list=()=>{
-  const d=days[shown],rows=bought.open?d.ids.map(id=>byId.get(id)).filter(Boolean):[]
+  const d=days[shown],rows=bought.open?d.ids.map(id=>(byId||=new Map(f.transactions.map(r=>[r.id,r]))).get(id)).filter(Boolean):[]
   bought.replaceChildren(fold,...(rows.length?rows.map(r=>finItem(r.text||'No name',dollars(r.amount),[r.account||'account not in this copy',f.labels[r.category]||r.category,r.status==='pending'&&'pending'])):bought.open?[el('p',d.waiting||d.before?'Nothing posted for this day is here.':'No purchase is in the records of this day.')]:[]))
  }
  bought.ontoggle=()=>{toggled();list()}

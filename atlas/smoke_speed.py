@@ -1,4 +1,4 @@
-"""SPEED-04 in Chromium: how fast each app is useful with years of made-up records, and what may not grow (issue 236).
+"""SPEED-04 in Chromium: how fast each app is useful with years of made-up records, what may not grow, and the page the browser keeps (issue 236).
 
 Strict: the records are read once, the top cards come first, no hidden list is asked for and no answer is over its size.
 Loose: on a phone profile each app is useful within LIMIT, tried twice, because GitHub's computers differ."""
@@ -6,6 +6,7 @@ import contextlib, gzip, io, json, os, sys, tempfile, time, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from browser_case import TOKEN, browser, comes, server, sign_in, section, open_app
+from playwright.sync_api import TimeoutError
 import job_records, ledger_import, ledger_settings
 
 OWNER = Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"
@@ -103,7 +104,32 @@ def timed(b,url,app):
     expect(not errors,str(errors)); context.close()
     return took
 
-with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
+def kept_page(url):
+    """OPEN-1. The browser keeps the page and asks whether it changed. Nothing of the owner's stays behind when it is left."""
+    for whole in (True,False):
+        with browser(whole=whole) as b:
+            page = b.new_page(bypass_csp=True); answers = []; errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
+            # Each time the page is asked for: the tag of the kept copy, which Atlas answers 304 when it is still the same (test_hardening).
+            page.on("request",lambda r:answers.append(r.all_headers().get("if-none-match","")) if r.url.rstrip("/")==url else None)
+            private = lambda:page.evaluate("document.body.textContent.includes('Market Lane')||document.body.textContent.includes('Bicycle')")
+            def opened():
+                sign_in(page,url); page.wait_for_function("()=>daily.money!==null",timeout=60000); section(page,"Apps"); open_app(page,"Finance")
+                comes(private,True,60)
+            opened(); answers.clear(); page.reload(); expect(len(answers)==1 and answers[0].startswith('"'),f"OPEN-1 a reload does not ask about the kept page: {answers}")
+            expect(not private() and page.is_visible("#signin"),"OPEN-1 the records are there after a reload")
+            opened(); page.goto(url+"/manifest.webmanifest"); answers.clear(); page.go_back(wait_until="commit")
+            # Back shows the kept page without asking Atlas, which may have a newer one. So the page loads itself again.
+            try: page.wait_for_function("()=>document.readyState==='complete'&&performance.getEntriesByType('navigation')[0].type==='reload'",timeout=30000)
+            except TimeoutError: expect(False,f"OPEN-1 Back shows the kept page and does not ask, with the page kept whole: {whole}")
+            page.wait_for_selector("#signin")
+            expect(not private(),f"OPEN-1 Back shows the records, with the page kept whole: {whole}")
+            if whole:      # what is frozen to come back to holds nothing
+                opened(); page.evaluate("()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
+                expect(not private() and page.evaluate("credential===''"),"OPEN-1 a page that is left whole keeps the records")
+            expect(not errors,str(errors))
+
+with tempfile.TemporaryDirectory() as d, server(d) as url:
+  with browser() as b:
     os.environ["ATLAS_OWNER_TOKEN"] = TOKEN
     fill(url,Path(d)); sizes(url); finance_once(b,url)
     for app in USEFUL:
@@ -111,5 +137,6 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         if took>LIMIT: took = min(took,timed(b,url,app))
         print(f"{app}: useful in {took:.0f} ms on the phone profile, limit {LIMIT:.0f}")
         expect(took<=LIMIT,f"SPEED-4 {app} takes {took:.0f} ms, over {LIMIT:.0f}")
+  kept_page(url)
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("The apps are useful in time with years of made-up records")
