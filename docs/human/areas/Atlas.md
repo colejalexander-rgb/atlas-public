@@ -56,6 +56,7 @@ Finance and Job Search take about a second or more to open ([issue 236](https://
 - Text that looks like it carries a credential is refused in shared notes.
 - A restored copy comes back with sign-ins removed, and each new table is listed as reset or kept.
 - The installed page shows only real things: practice parts are left out when ATLAS_PRACTICE is off.
+- What each service uses (SERV-06) is read without rights and shown to the owner only. A name loses its part after @, history takes 200 names a day, five-minutely for two days, hourly for 31 and daily for 400, and stays in backups. Containers' names and disk use need the owner's yes to a program run as administrator.
 - A merge to main is a deployment. A change the owner can see adds a note in atlas/whats-new.
 - The repository is public: no host data, credentials, personal exports or facts about the owner.
 
