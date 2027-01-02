@@ -164,6 +164,33 @@ class ClosedLists(Case):
         d = self.list(); self.assertEqual(repo_tickets.DEEPEST,len(self.pulls_asked())); self.assertEqual(("unknown",[]),(d["tickets"][0]["state"],d["missing"]))
         self.every.clear(); self.clock += repo_tickets.FRESH; self.list(); self.assertEqual(1,len(self.pulls_asked()))
 
+class Shared(Case):
+    """The hour's requests are shared at home, so the closed lists leave some."""
+    def test_two_restarts_leave_requests_for_the_others(self):
+        left = [60]
+        def counted(found):
+            left[0] -= 1
+            return httpx.Response(200,json=found,headers={"x-ratelimit-remaining":str(left[0])})
+        every = [pull(1000-n,"Nothing","2027-01-01T00:00:00Z",updated_at="2027-01-01T00:00:00Z") for n in range(300)]
+        self.pulls = lambda r:counted(every[(int(r.url.params["page"])-1)*25:][:25])
+        self.closed = lambda r:counted([])
+        for restart in range(5):
+            repo_tickets.reset()
+            self.answers = [counted([issue(1,created_at="2026-01-01T00:00:00Z")])]
+            d = self.list()
+            self.assertEqual(("current",[1]),(d["state"],[t["number"] for t in d["tickets"]]))
+        self.assertGreaterEqual(left[0],repo_tickets.SPARE-3)      # after that a restart costs its open list alone
+        self.assertTrue(d["missing"])
+    def test_what_is_new_is_still_looked_for_when_a_long_read_is_not(self):
+        self.answers = [[issue(1)]]; self.pulls = [pull(40,"Issue 1","2026-12-31T10:00:00Z")]
+        self.list()
+        self.answers = [httpx.Response(200,json=[issue(1)],headers={"x-ratelimit-remaining":str(repo_tickets.SPARE)})]
+        self.every.clear(); self.clock += repo_tickets.FRESH
+        self.assertEqual([],self.list()["missing"]); self.assertEqual(3,len(self.every))
+        self.answers = [httpx.Response(200,json=[issue(1)],headers={"x-ratelimit-remaining":str(repo_tickets.LAST)})]
+        self.every.clear(); self.clock += repo_tickets.FRESH
+        self.assertEqual(2,len(self.list()["missing"])); self.assertEqual(1,len(self.every))
+
 class Honest(Case):
     def test_a_failed_read_is_unknown_and_keeps_the_last_list(self):
         for given,why in ((httpx.ConnectError("x"),"unreachable"),(httpx.Response(500),"unreachable"),(httpx.Response(404),"refused"),

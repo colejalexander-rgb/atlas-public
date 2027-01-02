@@ -25,6 +25,9 @@ AGAIN,WAIT = 2*60,10*60        # after GitHub was not reached, and after an answ
 WHOLE,EACH = 8,3               # seconds for all pages, so that the page's own wait of 10 does not run out, and for one step
 LARGEST,PAGES = 12<<20,3       # bytes in one answer, and answers of up to 100 issues and pull requests
 SMALL,DEEPEST = 25,8           # closed entries in one page, as one of 100 is megabytes, and pages in one read-through
+# GitHub's 60 an hour are shared with the updater and the pull request reader, and it says how many are left. A long read of
+# the closed lists stops at the first number, and the short look for what is new at the second. The open tickets always ask.
+SPARE,LAST = 30,10
 DONE = 14*86400                # how long a ticket that was closed as done is still listed
 NO_AREA = "No area named"
 AREAS = [*APPS.values(),NO_AREA]
@@ -39,7 +42,7 @@ _lock = threading.Lock()
 def empty_list():
     """One closed list, kept between reads. mark: the newest change read. reach: how far back it was read. job: where an unfinished read goes on."""
     return dict(items={},mark=None,reach=None,asked=None,etag=None,job=None,trouble=None)
-def empty(): return dict(read=None,tried=None,trouble=None,tickets=[],changes=[],others=0,more=False,soon=False,issues=empty_list(),pulls=empty_list())
+def empty(): return dict(left=None,read=None,tried=None,trouble=None,tickets=[],changes=[],others=0,more=False,soon=False,issues=empty_list(),pulls=empty_list())
 _held = empty()
 def reset(): _held.update(empty())
 
@@ -73,6 +76,7 @@ def ask(client,path,until,etag=None,**params):
     data = bytearray()
     try:
         with client.stream("GET",f"{API}/repos/{REPO}/{path}",params=params,headers={"If-None-Match":etag} if etag else None,timeout=max(.5,min(EACH,until-core.now()))) as r:
+            if (left := r.headers.get("x-ratelimit-remaining","")).isdecimal(): _held["left"] = int(left)
             if etag and r.status_code==304: return None,etag
             if r.status_code==429 or r.status_code==403 and (r.headers.get("x-ratelimit-remaining")=="0" or "retry-after" in r.headers): raise Trouble("limit")
             if r.status_code!=200: raise Trouble("unreachable" if r.status_code>=500 else "refused")
@@ -146,6 +150,7 @@ def follow_list(client,until,held,path,floor,keep):
     try:
         while True:
             if core.now()>=until: raise Trouble("unreachable")
+            if _held["left"] is not None and _held["left"]<=(SPARE if job["deep"] else LAST): raise Trouble("spare")
             found,etag = ask(client,path,until,held["etag"] if job["page"]==1 and not job["deep"] else None,
                 state="closed",sort="updated",direction="desc",page=job["page"],per_page=SMALL)
             if found is None: break
@@ -170,7 +175,7 @@ def follow_list(client,until,held,path,floor,keep):
         held["trouble"] = str(e)
         if str(e)=="broken": held["job"] = None
     if held["job"]: held["job"]["got"] = got
-    return bool(got) and held["job"] is not None and held["trouble"]!="limit"
+    return bool(got) and held["job"] is not None and held["trouble"] not in ("limit","spare")
 
 def read_closed(client,until):
     """The closed lists. What they fail to give never hides the open tickets."""
