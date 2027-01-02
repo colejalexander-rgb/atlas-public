@@ -136,18 +136,19 @@ function dnsHistory(r){
  all.append(el('summary',title),...out);return [all]
 }
 // NET-02. What NextDNS's card says when it has nothing to show, or less than it should.
-const dnsWhy=r=>!r.fresh?'No reading in over 3 hours. Check the server\'s hourly timer and ~/AtlasNextDNS/log.txt.':r.api!=='ok'?'NextDNS gave no counts. ~/AtlasNextDNS/log.txt on the server says why.':r.queries_total==null?'NextDNS keeps no counts for this profile.':''
+const dnsWhy=r=>!r.fresh?'No reading in over 3 hours. Check the server\'s hourly timer and ~/AtlasNextDNS/log.txt.':r.api!=='ok'?'NextDNS gave no counts. ~/AtlasNextDNS/log.txt on the server says why.':r.queries_total==null?'NextDNS gave no count for these 24 hours. It may keep none for this profile.':''
 function dnsCard(r){
  const box=el('div',''),head=el('h3',r.name+(r.simulated?' · sample data':'')),why=dnsWhy(r);box.className='panel'
  box.append(head,el('p',!r.fresh?'unknown (stale)':r.api==='ok'?'counts are current':'counts could not be read'))
- if(!r.days){box.append(el('p','Totals are shown only to the owner'));return box}
+ if(!r.days){box.append(el('p','Totals are shown only to the owner'),el('small','Last heard from '+new Date(r.heard_at).toLocaleString()));return box}
  if(why)box.append(el('p',why))
  const tiles=el('div','');tiles.className='tiles'
  for(const [title,value] of [['Lookups, 24 hours',count(r.queries_total)],['Blocked, 24 hours',count(r.queries_blocked)],['Share blocked',r.blocked_pct==null?'unknown':r.blocked_pct+'%'],['Lookups this month',count(r.queries_month)]]){
   const tile=el('div','');tile.className='tile';tile.append(el('small',title),el('strong',value));tiles.append(tile)
  }
  box.append(tiles,el('small','The month counts this profile alone. The free plan covers 300,000 lookups a month for the whole account, then stops blocking.'))
- if(r.days.length)box.append(...dnsGraph(r))
+ if(r.days.some(d=>d.queries_total!=null))box.append(...dnsGraph(r))
+ box.append(el('small','Last heard from '+new Date(r.heard_at).toLocaleString()))
  return box
 }
 // One slot a day, oldest left. A day without counts is a dashed gap, never a bar of zero.
@@ -160,7 +161,7 @@ function dnsGraph(r){
   else{bar('bar-none',d.queries_total);bar('bar',d.queries_blocked||0)}
  }
  const box=el('div','');box.className='bars dns-days';box.append(plot)
- return [box,el('small',days[0].date+' to '+days.at(-1).date+' (UTC). Full bar: lookups. Bright part: blocked. Dashed: no counts. Tallest: '+count(Math.max(0,...days.map(d=>d.queries_total||0)))+'.')]
+ return [box,el('small',days[0].date+' to '+days.at(-1).date+' (UTC). Full bar: lookups. Coloured part: blocked. Dashed: no counts. Tallest: '+count(Math.max(0,...days.map(d=>d.queries_total||0)))+'.')]
 }
 function dnsReadings(d,owner){
  const kinds=[d.resolvers.some(r=>!nextdns(r))&&'Pi-hole',d.resolvers.some(nextdns)&&'NextDNS'].filter(Boolean)

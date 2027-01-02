@@ -74,6 +74,12 @@ class Page(ApiCase):
         self.ok("owner","dns/report",resolver="nextdns",kind="nextdns",answering=True,api_ok=False)
         network("owner",["counts could not be read","NextDNS gave no counts","unknown"],["counts are current"])
         self.clock += 4*3600; network("owner",["unknown (stale)","No reading in over 3 hours"],["counts are current","NextDNS gave no counts"])
+        # NEXT-6: a first reading that failed draws no graph, and nothing on it reads as zero.
+        view = self.get("owner","overview"); r0 = view["dns"]["resolvers"][0]
+        for day in r0["days"]: day.update(queries_total=None,queries_blocked=None,blocked_pct=None)
+        view["dns"] = dict(view["dns"],resolvers=[r0])
+        r = subprocess.run(["node","render.cjs"],cwd=HERE,input=json.dumps(owners|dict(overview=view,expect=["Home DNS · NextDNS","Last heard from"],absent=["Full bar","Tallest"])),capture_output=True,text=True,timeout=60)
+        self.assertEqual(r.returncode,0,r.stderr)
         # NEXT-7: before any reading the owner is told what is missing. Nothing reads as zero.
         view = self.get("owner","overview"); view["dns"] = dict(view["dns"],resolvers=[])
         r = subprocess.run(["node","render.cjs"],cwd=HERE,input=json.dumps(owners|dict(overview=view,expect=["NextDNS counts: unknown","needs a NextDNS key","not bytes"],absent=["Lookups this month","No resolver has reported"])),capture_output=True,text=True,timeout=60)

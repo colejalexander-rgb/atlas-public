@@ -271,9 +271,9 @@ install/nextdns_reporter.py asks NextDNS how many names it looked up and blocked
 
 **The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the account. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or a command line.
 
-1. Make a key under **API** on [NextDNS's account page](https://my.nextdns.io/account) and put it into that file: `umask 077; mkdir -p ~/AtlasNextDNS; nano ~/AtlasNextDNS/key`.
-2. `python3 install/nextdns_reporter.py --print` shows what it would send. With several profiles add `--profile` and the ID.
-3. Paste the first four lines of [SERVER.md](setup/SERVER.md#their-sign-ins), then `save nextdns-reader-server-1 ~/AtlasNextDNS/token; umask 022`.
+1. In /srv/atlas throughout. Make a key under **API** on [NextDNS's account page](https://my.nextdns.io/account) and put it into that file: `umask 077; mkdir -p ~/AtlasNextDNS; nano ~/AtlasNextDNS/key`.
+2. `python3 install/nextdns_reporter.py --print` shows what it would send. With several profiles put the ID into ~/AtlasNextDNS/profile.
+3. Paste the first four lines of [SERVER.md](setup/SERVER.md#their-sign-ins), then `save nextdns-reader-server-1 ~/AtlasNextDNS/token; umask 022`. A used name needs the next number.
 4. `sudo python3 -B install/server_timers.py /etc/systemd/system nextdns && sudo systemctl daemon-reload && sudo systemctl enable --now atlas-server-nextdns.timer && sudo systemctl start atlas-server-nextdns`.
 
 The counts read unknown when the last reading is over three hours old, and a notice follows if they stay so. A day's count covers the 24 hours before its last reading, so days cannot be added up. To undo it `sudo systemctl disable --now atlas-server-nextdns.timer`, delete the key at NextDNS and the folder, revoke the sign-in and press **Forget nextdns**.
