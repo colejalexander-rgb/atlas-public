@@ -10,20 +10,13 @@ Ways of earning money, tried cheaply and honestly. An experiment starts on paper
 | One small, useful tool or guide | waiting | Starts after the first result, if Cole approves a page for it |
 | Grok Bot templates | parked | Read the terms again in March 2027 |
 
-Why this order: [IDEAS.md](IDEAS.md). The exact rules: [register.json](../../../apps/experiments/register.json).
+Sources: [IDEAS.md](IDEAS.md). The exact rules: [register.json](../../../apps/experiments/register.json).
 
 ## The first test: 20 items on paper
 
-Would buying discounted goods in shops and reselling them pay a fair hourly rate? You can find out without buying anything, on **Apps > Income experiments > Retail arbitrage** in Atlas. 
+Would buying discounted goods in shops and reselling them pay a fair hourly rate? **Apps > Income experiments > Retail arbitrage** finds out without buying anything: set the usual costs once (0 for none, empty means not known), then check items the owner could really buy, bad-looking ones too. The owner looks each sold price up, because eBay bans automated tools, and types a low recent price with shipping for the same condition.
 
-1. Set your usual costs once: sales tax percent, shipping, packaging, travel, return allowance and handling minutes. Type 0 for none. Empty means not known, and the item waits.
-2. Pick a clearance item you could really buy today. Include ones that look bad, or the answer is too rosy.
-3. Press **Check an item** and type its name, condition, shop and price.
-4. Press **See what it sold for**. It opens eBay's sold items and keeps the item unfinished, in case the phone reloads Atlas. Look yourself, because eBay bans automated tools without permission.
-5. Type a low recent price for the same condition with shipping included, not an asking price. Then how many sold in the last 14 days.
-6. Press **Save item**. Change any cost that differs for this item, and correct the lookup minutes if the clock ran while you did something else.
-
-Or use a sheet: copy `arbitrage.csv` to `my-arbitrage.csv` (Git ignores it), fill a row per item and run `python lab.py my-arbitrage.csv` in apps/experiments. The page and a sheet do not share items.
+Or copy `arbitrage.csv` to `my-arbitrage.csv` (Git ignores it) and run `python lab.py my-arbitrage.csv` in apps/experiments. Sheet and page share no items.
 
 An item passes when at least $10.00 is left after every cost, something is left if it sells for 15% less, and at least 3 sold in the last 14 days.
 
@@ -39,12 +32,7 @@ Paper prices are not sales: the test shows no waiting time or returns. The fee r
 
 ## Who does what
 
-| An assistant may | Only Cole |
-|---|---|
-| Research public pages and note source and date | Spend money or open an account |
-| Do the sums and record the result | Publish, list or post anything |
-| Draft text for Cole to read | Contact people |
-| Say when a stop rule is met | Take payments and give refunds |
+An assistant researches, does sums and drafts. Only Cole spends, opens accounts, publishes, contacts people, takes payments or refunds.
 
 ## Rules for every experiment
 
@@ -68,6 +56,10 @@ After a paper success comes one tiny real trial with its own limit.
 - Progress that is not known is never shown as zero.
 
 For the resale page (atlas/resale.py): it gives the same sums and verdict as lab.py, takes no empty field as zero, sends nothing to any marketplace, and counts the first 20 finished items, also ones taken out. Only the owner decides to buy.
+
+## The comparison
+
+`/v1/income/compare` holds an experiment, gig work and an idea (INCOME-08). An hourly figure needs name, evidence, stop rule, money, costs and time. A failed stop rule blocks. Gig work with no typed money reads GigCheck's last 56 days.
 
 ## Surplus auctions
 

@@ -14,6 +14,7 @@ In your words: "a platform and eventually persistent agent for running various t
 ## What works today
 
 - **Your own experiments:** write the question and the rules, add results, and Atlas says keep going, stop or promising.
+- **Compare:** an experiment, gig work and one idea side by side: evidence, time, costs, a stop rule. An hourly amount shows only when they hold. Try one in Finance's what-if.
 - **Retail arbitrage:** the 20-item test on paper, with costs, fees and your time counted. No real item is in it yet.
 
 **Built**
@@ -62,7 +63,7 @@ The strategy lab runs. It uses no real money.
 
 **Which file does what**
 
-- `atlas/income.py` keeps the experiments, their limits, records and verdict.
+- `atlas/income.py` keeps the experiments, their limits, records, verdict and the comparison (`197-compare.js`).
 - `apps/experiments/shared.py` holds what every experiment shares: limits, a mark of its rules, records and one verdict.
 - `atlas/resale.py` is the retail arbitrage test, and `apps/experiments/lab.py` works out each item.
 - `atlas/auctions.py` reads public surplus auctions and makes a shortlist by plain rules.

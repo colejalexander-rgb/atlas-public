@@ -125,7 +125,7 @@ function drawPosting(body,d){
  body.replaceChildren(el('h3',o.title),el('p',o.company+' · '+(o.location||'place unknown')),el('p',industryGuess(p)),original(o.url),el('p',listing(p)),
   facts([['Your status',stage(p)],['Pay',p.pay],...(p.posted_pay&&p.posted_pay!==p.pay?[['Pay as posted',p.posted_pay]]:[]),['Rating',ratingOf(p)],['Found',dayOf(o.first_seen)],['Posted',/^\d{4}-\d\d-\d\d/.exec(o.posted_at||'')?.[0]||o.posted_at||'unknown'],['Commute',minutes==null?'unknown':many(minutes,'minute')],['Years asked for',r?.yoe==null?'unknown':r.yoe]]),...sourceLines(d),
   ...also.map(([name,i])=>{const b=el('button',name);b.type='button';b.onclick=()=>openPosting(i);return b}),
-  huntDecision(d),
+  huntDecision(d),tryPay(o,p),
   ...part('Rating',el('p',d.fetched?'Not rated. Atlas fetched this posting. '+(seek.data?.unrated?flat(seek.data.unrated)+'.':'Atlas rates its own postings when it fetches.'):p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':p.by==='atlas'?ratingOf({...p,by:null})+'. Atlas rated it on '+dayOf(p.rated)+' by fixed rules, without AI.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[]),...(p.rank!=null&&!p.dropped?jobScore(p,'all'):[])),
   ...(p.dropped?list('Why it was dropped',p.flags):[...list('For',p.why),...list('Against',p.why_not),...list('Missing',p.gaps),...list(NOTED,p.noted||[]),...list('Remarks',p.flags)]),
   ...part('What the posting said',o.text?said(o.text):el('p',d.fetched||p.by==='atlas'?'Atlas got no text for this posting.':'The older app saved no text for this posting.')))
