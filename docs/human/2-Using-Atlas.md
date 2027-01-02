@@ -85,7 +85,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 ## Development
 
-Five tiles at the top say what needs you, or **unknown**. Press one to go there. **Lines of code** opens the graph: drag, pinch or turn the wheel to zoom. **Work and usage** shows, by model, each week’s or month’s pull requests and what is left of them. Below, press a line for the rest.
+Five tiles at the top say what needs you, or **unknown**. Press one to go there. **Lines of code** opens the graph: drag, pinch or turn the wheel to zoom. **Work and usage** shows what each model did. Below, press a line for the rest.
 
 - **Atlas's own version**: see [Updates](3-At-Home.md#updates).
 - **Accepted work** can open a pull request that anyone can read. Nothing is merged.
