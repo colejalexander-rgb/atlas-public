@@ -26,7 +26,7 @@ function forgetLive(){live.stream?.abort();live.stream=null;live.heard=live.trie
 // Each app's own tables, and how it is read again (LIVE-01 step 2). Only the app on the screen is read: another is read when opened.
 const liveApps=[
  // While a fetch runs, its own look every few seconds reads the list again at the end, and not at each posting that comes in.
- [()=>tab==='Apps'&&hunt.shown&&!seek.data?.running,/^(job_|draft_|owner|tickets$|providers$|advisor_questions$|crew$)/,()=>Promise.all([loadHunt(false,true),loadJobs(),loadOwner(),loadFetch()])],
+ [()=>tab==='Apps'&&hunt.shown,/^(job_|draft_|owner|tickets$|providers$|advisor_questions$|crew$)/,()=>Promise.all([...(seek.data?.running?[]:[loadHunt(false,true),loadJobs()]),loadOwner(),loadFetch()])],
  [()=>tab==='Apps'&&fin.shown,/^ledger_/,()=>{fin.keep=true;return Promise.all([loadBank(),loadFin()])}],
  [()=>tab==='Apps'&&bur.shown,/^burble_/,()=>loadBur(true)],
  [()=>tab==='Apps'&&eat.shown,/^food_/,()=>loadFood()],
@@ -35,26 +35,50 @@ const liveApps=[
  [()=>tab==='Chat',/^(chat|providers$|controls$)/,()=>loadChat()]
 ]
 // A reading draws parts of the page anew. The keyboard, the caret, what was folded open and the line being read stay where they
-// were. A control is found again by its kind and words, without the numbers in them, which a new reading may change.
-const liveMark=n=>[n.tagName,n.key||n.posting||'',n.ariaLabel||n.name||n.labels?.[0]?.textContent||String(n.textContent).replace(/\d+/g,'')].join('|')
+// were. A control is found again only where that is certain: by the record it names, by the words of its row, or as the only one
+// of its kind before and after. Else it is not guessed, since the next press would act on another record.
+const liveMark=n=>[n.tagName,n.ariaLabel||n.name||n.labels?.[0]?.textContent||String(n.textContent).replace(/\d+/g,'')].join('|')
 async function keepView(read){
  const all=(which='button,a,summary,input,select,textarea,[tabindex]')=>[...appsBox.querySelectorAll(which)]
- const spot=n=>{const key=liveMark(n);return {n,key,nth:all().filter(m=>liveMark(m)===key).indexOf(n),top:n.getBoundingClientRect().top}}
- const found=({n,key,nth})=>{if(n.isConnected&&n.checkVisibility())return n;const same=all().filter(m=>liveMark(m)===key&&m.checkVisibility());return same[nth]||same[0]}
- const was=document.activeElement,held=appsBox.contains(was)?spot(was):null,caret=held&&was.selectionStart!=null?[was.selectionStart,was.selectionEnd]:null
+ const alike=key=>all().filter(n=>liveMark(n)===key&&(n.checkVisibility()||n.closest('details')))
+ // Its row: the row or card it is in, else the largest part around it that holds no other control of its kind and words.
+ const row=(n,list)=>{const own=n.closest('li,article,tr,.item,.card,.plan,.job-row');if(own&&appsBox.contains(own))return own.textContent;while(n.parentElement&&n.parentElement!==appsBox&&list.filter(m=>n.parentElement.contains(m)).length===1)n=n.parentElement;return n.textContent}
+ const spot=n=>{const key=liveMark(n),list=alike(key);return {n,key,id:n.key||n.posting,row:row(n,list),nth:list.indexOf(n),alone:list.length===1,top:n.getBoundingClientRect().top}}
+ // nth: by its place, for a fold only. Opening the wrong one changes nothing.
+ const found=(s,nth)=>{
+  if(s.n.isConnected)return s.n
+  const list=alike(s.key),one=l=>l.length===1?l[0]:undefined
+  return (s.id&&one(list.filter(n=>(n.key||n.posting)===s.id)))||one(list.filter(n=>row(n,list)===s.row))||(s.alone?one(list):undefined)||(nth?list[s.nth]:undefined)
+ }
+ const was=document.activeElement,held=appsBox.contains(was)?spot(was):null
  const seen=n=>{const r=n.getBoundingClientRect();return r.height>0&&r.top>=0&&r.top<innerHeight}
  // What stays at the top as the page scrolls says nothing about the line being read.
  const stuck=n=>{for(;n&&n!==appsBox;n=n.parentElement)if(/sticky|fixed/.test(getComputedStyle(n).position))return true;return false}
  const first=held&&seen(was)&&!stuck(was)?was:all().find(n=>seen(n)&&!stuck(n)),line=scrollY>0&&first?spot(first):null
- const open=all('details[open]>summary').map(spot),began=Date.now()
- await read()
- for(const s of open){const n=found(s)||all('summary').filter(m=>liveMark(m)===s.key)[s.nth];if(n&&!n.parentElement.open)n.parentElement.open=true}
- if(usedAt>began)return      // somebody is at it again
- if(held){
-  const to=document.activeElement===document.body?found(held):document.activeElement
-  if(to&&liveMark(to)===held.key){to.focus({preventScroll:true});if(caret)try{to.setSelectionRange(...caret)}catch{}}
+ const open=all('details[open]>summary').map(spot),shut=new Set(),began=Date.now()
+ let last=held,caret=null,drawn=false,moved=false
+ const mark=()=>{const n=document.activeElement;caret=n===last?.n&&n.selectionStart!=null?[n.selectionStart,n.selectionEnd]:null}
+ // Folds first: what has the keyboard may be inside one.
+ const unfold=()=>{for(const f of open){if(f.n.isConnected||shut.has(f.n.parentElement))continue;const n=found(f,true);if(n&&!n.parentElement.open)n.parentElement.open=true}}
+ // At once when the keyboard's place is drawn anew, before the next key: a digit with no field to go to opens another page.
+ const back=()=>{
+  unfold()
+  if(!last||document.activeElement!==document.body)return
+  const to=found(last);if(!to?.checkVisibility())return
+  to.focus({preventScroll:true});if(caret)try{to.setSelectionRange(...caret)}catch{}
  }
- const now=line&&found(line)
+ // What the person does meanwhile stands.
+ const here={focusin:e=>{const same=last&&liveMark(e.target)===last.key;last=spot(e.target);if(!same)mark()},input:mark,keyup:mark,pointerup:mark,toggle:e=>{if(!e.target.open)shut.add(e.target)},
+  pointerdown:e=>{if(!e.target.closest('button,a,summary,input,select,textarea,label,[tabindex]'))last=null}}
+ const scrolled=()=>{if(!drawn)moved=true},watch=new MutationObserver(()=>{drawn=true;back()})
+ mark()
+ for(const [kind,on] of Object.entries(here))appsBox.addEventListener(kind,on,true)
+ addEventListener('scroll',scrolled);watch.observe(appsBox,{childList:true,subtree:true})
+ try{await read()}
+ finally{watch.disconnect();removeEventListener('scroll',scrolled);for(const [kind,on] of Object.entries(here))appsBox.removeEventListener(kind,on,true)}
+ back()
+ if(caret&&document.activeElement===last?.n)try{last.n.setSelectionRange(...caret)}catch{}
+ const now=line&&!moved&&usedAt<=began&&found(line)
  if(now)scrollBy(0,now.getBoundingClientRect().top-line.top)
 }
 // Not under somebody's finger or selected words, which a redraw would take away.
@@ -63,7 +87,7 @@ async function unused(){while(Date.now()-usedAt<1500||globalThis.getSelection?.(
 async function readApp(tables,missed){
  for(const [open,own,read] of liveApps)if(open()&&(missed||tables.some(t=>own.test(t)))){
   await unused()
-  if(open())await (tab==='Apps'?keepView(read):read())
+  if(open()&&credential&&!document.hidden)await (tab==='Apps'?keepView(read):read())
  }
 }
 // One read at a time, at most one a second, and one more for what was written meanwhile. live.read is when the next may start.
