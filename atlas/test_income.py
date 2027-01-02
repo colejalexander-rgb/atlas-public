@@ -146,4 +146,60 @@ class Income(ApiCase):
         self.assertEqual(401,self.http.get(f"/v1/income?today={TODAY}").status_code)
         first,again = (self.post("owner",f"income/a/records?today={TODAY}",rid="same",id="r3",**HIT).json() for _ in range(2)); self.assertEqual(first,again)
 
+IDEA = dict(name="Made-up service",demand="Two made-up requests",stop_if="No sale in 20 tries",money=30000,costs=6000,minutes=600)
+
+class Comparison(ApiCase):
+    def setUp(self): super().setUp(); self.clock = datetime.fromisoformat(TODAY+"T12:00:00+00:00").timestamp()
+    def places(self,today=TODAY): return {p["slot"]:p for p in self.get("owner",f"income/compare?today={today}")["slots"]}
+    def keep(self,slot="idea",code=200,revision=None,today=TODAY,**change):
+        revision = self.places()[slot]["revision"] if revision is None else revision
+        r = self.post("owner",f"income/compare/{slot}?today={today}",revision=revision,**{**IDEA,**change}); self.assertEqual(code,r.status_code,r.text); return r.json()
+
+    def test_figures_only_where_the_inputs_hold(self):
+        """COMPARE-1."""
+        self.assertEqual({"inconclusive"},{p["state"] for p in self.places().values()})
+        self.keep(); p = self.places()["idea"]
+        self.assertEqual(("comparable",24000,2400,24000),(p["state"],p["net"],p["hourly"],p["preview"]["cents"]))
+        for gap in (dict(demand=""),dict(stop_if=""),dict(money=None),dict(costs=None),dict(minutes=None),dict(minutes=0),dict(name="")):
+            with self.subTest(gap):
+                self.keep(**gap); p = self.places()["idea"]
+                self.assertEqual(("inconclusive",None,None,None),(p["state"],p["net"],p["hourly"],p["preview"])); self.assertIn("Missing",p["why"][0])
+        self.keep(money=1000); p = self.places()["idea"]; self.assertEqual((-5000,None),(p["net"],p["preview"]))      # a loss is shown and never previewed
+
+    def test_a_failed_stop_rule_blocks(self):
+        """COMPARE-2."""
+        self.keep(choice="go"); self.assertIn("cannot go on",self.keep(code=409,stop_met=True,choice="go")["detail"])
+        self.keep(stop_met=True,choice="wait"); p = self.places()["idea"]
+        self.assertEqual(("blocked",None,None,"wait"),(p["state"],p["hourly"],p["preview"],p["choice"]))
+        self.ok("owner","income",id="a",**GUESS); self.ok("owner",f"income/a/stage?today={TODAY}",revision=1,stage="paper")
+        self.keep("experiment",plan="a",name=""); p = self.places()["experiment"]
+        self.assertEqual(("comparable",GUESS["name"],"keep going"),(p["state"],p["name"],p["experiment"]["answer"])); self.assertIsNone(p["experiment"]["hourly"])
+        for n in range(2): self.ok("owner",f"income/a/records?today={TODAY}",id=f"r{n}",**{**HIT,"passed":False})
+        p = self.places()["experiment"]; self.assertEqual("blocked",p["state"]); self.assertIn("can no longer be reached",p["why"][0])
+        self.assertEqual(404,self.post("owner",f"income/compare/experiment?today={TODAY}",revision=1,**{**IDEA,"plan":"none"}).status_code)
+
+    def test_gig_work_reads_the_shift_log(self):
+        """COMPARE-3."""
+        shift = dict(id="s1",day="2026-12-29",platform="Spark",gross_cents=6000,miles100=0,minutes=120)
+        for _ in range(2): self.ok("owner","gig/shifts",**shift)
+        self.ok("owner","gig/shifts",**dict(shift,id="old",day="2026-10-01",gross_cents=100000))
+        self.keep("gig",name="Made-up deliveries",demand="",money=None,costs=None,minutes=300); p = self.places()["gig"]
+        self.assertEqual((1,3000),(p["recorded"]["shifts"],p["recorded"]["hourly"]))
+        self.assertEqual(("comparable",15000,3000,True),(p["state"],p["net"],p["hourly"],p["from_shifts"]))
+        self.keep("gig",name="Made-up deliveries",money=100,costs=0,minutes=60); self.assertEqual(100,self.places()["gig"]["net"])      # typed wins
+
+    def test_corrections_age_and_clashes(self):
+        """COMPARE-5."""
+        self.keep(); self.keep(money=10000); self.assertEqual(4000,self.places()["idea"]["preview"]["cents"])
+        self.assertIn("changed somewhere else",self.keep(code=409,revision=1,money=1)["detail"]); self.assertEqual(4000,self.places()["idea"]["net"])
+        self.assertIsNone(self.places("2027-01-29")["idea"]["old"]); self.assertEqual(31,self.places("2027-01-30")["idea"]["old"])
+        self.assertIn("date differs",self.keep(code=422,today="2026-11-01")["detail"])
+
+    def test_only_the_owner(self):
+        """COMPARE-7."""
+        self.scoped("agent","read","task","memory","report"); self.get("agent",f"income/compare?today={TODAY}",403)
+        self.assertEqual(403,self.post("agent",f"income/compare/idea?today={TODAY}",revision=0,**IDEA).status_code)
+        self.assertEqual([],self.get("owner",f"income?today={TODAY}")["experiments"][3:])      # nothing here is an experiment
+
+
 if __name__=="__main__": unittest.main()

@@ -1,0 +1,113 @@
+// Three ways to earn on paper, and the way from a role to its cash (INCOME-08). Atlas does the sums. Only a press puts
+// a figure into the Finance what-if, which keeps nothing: no hoped-for money reaches the records.
+const compareBox=el('div',''),ways={data:null,lost:'',read:'',asked:0,views:null},journey={role:null,earn:null}
+compareBox.id='compare'
+const SIDES={experiment:'An experiment you have',gig:'Temporary gig work',idea:'A service or software idea'}
+const CHOICE=[['','Not decided'],['go','Go on'],['wait','Wait'],['drop','Drop']]
+const STATE={comparable:'Comparable',inconclusive:'Inconclusive',blocked:'Blocked'}
+async function loadWays(){
+ const current=session,mine=++ways.asked,old=()=>current!==session||mine!==ways.asked
+ try{const d=await api('income/compare?today='+today(),undefined,false,10);if(old())return;if(!d.slots)throw Error('Atlas sent nothing to show.');ways.data=d;ways.lost='';ways.read=new Date().toLocaleTimeString()}
+ catch(e){if(old())return;ways.lost=e.message}
+ drawWays()
+}
+const dollarsOf=c=>c<0?'-'+usd(-c):usd(c)
+function sideShown(s){
+ const lines=[],g=s.recorded,x=s.experiment
+ if(s.state==='comparable')lines.push(el('p',dollarsOf(s.net)+' left after costs, '+dollarsOf(s.hourly)+' an hour of your time, before tax. On paper only.'))
+ lines.push(...s.why.map(t=>el('p',t)))
+ if(g)lines.push(el('p','GigCheck: '+many(g.shifts,'shift')+' since '+dayText(g.since)+', '+dollarsOf(g.hourly)+' an hour after car costs, before tax.'+(s.from_shifts?' The figures above use this.':'')))
+ if(x)lines.push(el('p','Its own record: '+x.answer+', '+x.why+'.'+(x.hourly==null?'':' '+dollarsOf(x.hourly)+' an hour on its records.')))
+ if(s.revision)lines.push(el('p','Your choice: '+CHOICE.find(([v])=>v===s.choice)[1].toLowerCase()+'.'+(s.choice==='go'&&s.state==='blocked'?' A stop rule has failed since you chose it.':'')))
+ if(s.old)lines.push(el('p','Typed '+many(s.old,'day')+' ago. Check that it still holds.'))
+ const rows=[['Evidence that someone pays',s.demand],['Days to first money',s.first_days],['Your time, minutes',s.minutes],['Money it would bring in',s.money==null?null:dollarsOf(s.money)],['Costs',s.costs==null?null:dollarsOf(s.costs)],['Uncertainty',s.uncertainty],['Next free test',s.next_test],['Stop rule',s.stop_if]]
+ if(s.revision){const more=el('details','');more.className='rules';more.append(el('summary','What is written down'),facts(rows.map(([k,v])=>[k,v===null||v===''?'not written':v])));lines.push(more)}
+ return lines
+}
+function sideCard(slot){
+ const card=el('div',''),head=el('div',''),title=el('h3',SIDES[slot]),state=el('span',''),name=el('b',''),body=el('div',''),acts=el('div',''),fold=el('details',''),sum=el('summary','')
+ card.className='host plan';fold.className='rules';head.className='head';state.className='standing';head.append(title,state);acts.className='acts'
+ let known=-1,edited=false,shown
+ const f=gigForm('Write it down','Save',async()=>{
+  const current=session,body={revision:known,stop_met:n.stop_met.checked,choice:n.choice.value}
+  for(const k of ['plan','name','demand','uncertainty','next_test','stop_if'])body[k]=n[k]?n[k].value.trim():''
+  body.first_days=wholeOf(n.first_days,3);body.minutes=wholeOf(n.minutes,6);body.money=centsOf(n.money,0);body.costs=centsOf(n.costs,0)
+  try{await resaleWithin(api('income/compare/'+slot+'?today='+today(),body))}
+  catch(e){
+   if(current!==session)return
+   if(e.lost)throw Error('Atlas did not answer. What you typed is still here. Try again.')
+   if(e.status!==409)throw e
+   await loadWays();const now=ways.data.slots.find(s=>s.slot===slot)
+   if(now.revision===known)throw e
+   known=now.revision;throw Error('This was changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
+  }
+  if(current!==session)return
+  edited=false;await loadWays();return ways.lost?'Saved. It could not be read again yet.':'Saved.'
+ }),n={},b=f.fields
+ if(slot==='experiment')n.plan=choice(b,'Which experiment',['','Choose'])
+ n.name=resaleField(b,slot==='experiment'?'Name (empty uses the experiment’s)':'Name','',120,true);n.demand=longField(b,'Evidence that someone pays')
+ n.money=resaleField(b,'Money it would bring in, $','decimal',12);n.costs=resaleField(b,'Costs, $','decimal',12);n.minutes=resaleField(b,'Your time, minutes','numeric',7);n.first_days=resaleField(b,'Days to first money','numeric',3)
+ n.uncertainty=longField(b,'What is uncertain');n.next_test=longField(b,'Next free test');n.stop_if=longField(b,'Stop rule')
+ const l=el('label',''),t=el('input','');t.type='checkbox';l.className='tick wide';l.append(t,el('span','The stop rule has been met'));b.append(l);n.stop_met=t
+ n.choice=choice(b,'Your choice',...CHOICE)
+ if(slot==='gig')b.append(el('p','Leave money and costs empty to use your GigCheck shifts.'))
+ f.end();f.box.oninput=f.box.onchange=()=>{edited=true;f.said.textContent=''}
+ fold.append(sum,f.box);card.append(head,name,body,acts,fold)
+ card.draw=(s,experiments)=>{
+  sum.textContent=s.revision?'Change: '+SIDES[slot]:'Write it down: '+SIDES[slot]
+  state.textContent=STATE[s.state];state.className='standing'+(s.state==='blocked'?' hot':s.state==='comparable'?' good':'');name.textContent=s.name||'Nothing written yet'
+  const said=JSON.stringify(s)
+  if(said!==shown){
+   shown=said;const held=card.contains?.(document.activeElement)&&document.activeElement.tagName==='BUTTON'
+   body.replaceChildren(...sideShown(s))
+   const go=s.preview&&jobButton('Preview in Finance',()=>previewCash(shownSide(slot)));if(go)go.ariaLabel='Preview in Finance: '+SIDES[slot]
+   acts.replaceChildren(...(go?[go]:[]));if(held)(go||sum).focus({preventScroll:true})
+  }
+  if(edited||s.revision===known)return
+  known=s.revision
+  if(n.plan){n.plan.replaceChildren(option('','Choose'),...experiments.map(e=>option(e.id,e.name)));n.plan.value=s.plan}
+  for(const k of ['name','demand','uncertainty','next_test','stop_if','choice'])n[k].value=s[k]
+  n.first_days.value=s.first_days??'';n.minutes.value=s.minutes??'';n.money.value=inDollars(s.money);n.costs.value=inDollars(s.costs);n.stop_met.checked=s.stop_met
+ }
+ return card
+}
+const shownSide=slot=>ways.data.slots.find(s=>s.slot===slot)
+function drawWays(){
+ const d=ways.data
+ if(!d){compareBox.replaceChildren(el('p',ways.lost?'The comparison could not be read. '+ways.lost:'Loading the comparison…'),...(ways.lost?[action('Try again',loadWays)]:[]));return}
+ let v=ways.views
+ if(!v){
+  v=ways.views={note:el('p',''),again:el('button','Read again'),back:el('div',''),cards:Object.keys(SIDES).map(sideCard)}
+  const list=el('div','');list.className='split';v.again.type='button';v.again.onclick=loadWays;list.append(...v.cards);compareBox.replaceChildren(v.note,v.again,v.back,list)
+ }
+ v.note.textContent=ways.lost?'Read at '+ways.read+'. Not updated, so this may be old. '+ways.lost:'Paper only. No hoped-for money is counted in your cash.'
+ v.again.hidden=!ways.lost
+ v.back.replaceChildren(jobRowOf(jobButton('Back to experiments',()=>goIncome('Experiments')),...(journey.role?[backToRole()]:[])))
+ d.slots.forEach((s,i)=>v.cards[i].draw(s,d.experiments))
+}
+// ─── The way from a role to its cash, and back ──────────────────────────────
+const backToRole=()=>jobButton('Back to the role: '+flat(journey.role.title),()=>goNeed({kind:'job',id:journey.role.id}))
+function openWhatIf(){goApp('Finance',()=>fin.data?.records&&fin.whatifOpen?fin.whatifOpen():null)}
+function openWays(){
+ income.view='Compare';if(income.tabs)drawIncome();loadWays()
+ goApp('Income experiments',()=>{const h=ways.views&&compareBox.querySelector('h3');if(h)h.tabIndex=-1;return h||null})
+}
+// The posting's own button. Only its pay as listed is shown in Finance, and nothing of Finance comes back.
+function tryPay(o,p){
+ const b=jobButton('Try its pay in Finance',()=>{journey.role={id:hunt.open,title:o.title,company:o.company,pay:p.pay};journey.earn=null;(fin.whatif??={}).income='pay';openWhatIf()},'try pay')
+ return b
+}
+// One earning, in place of any before it, so that a second press does not count it twice.
+function previewCash(s){
+ const when=new Date();when.setDate(when.getDate()+Math.max(1,s.preview.days??0))
+ journey.earn={name:s.name};Object.assign(fin.whatif??={},{extra:(s.preview.cents/100).toFixed(2),from:s.preview.days==null?'':localDay(when.getTime()),often:'once',last:''});openWhatIf()
+}
+// What the what-if card says about where its figures came from.
+function journeyNotes(){
+ const r=journey.role,e=journey.earn,out=[]
+ if(r)out.push(el('p','Trying pay for '+flat(r.title)+' at '+flat(r.company)+'. Pay listed: '+flat(r.pay||'not given')+'. Type what you would take home and your first payday.'))
+ if(e)out.push(el('p','Temporary earnings come from “'+flat(e.name)+'” on paper, before tax. Lower them for tax, and leave them out if that money is already in your balance or saved income.'))
+ out.push(jobRowOf(jobButton('Compare ways to earn meanwhile',openWays),...(r?[backToRole()]:[])))
+ return out
+}
+function forgetWays(){ways.asked++;Object.assign(ways,{data:null,lost:'',read:'',views:null});Object.assign(journey,{role:null,earn:null});compareBox.replaceChildren()}

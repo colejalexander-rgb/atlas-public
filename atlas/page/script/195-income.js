@@ -3,7 +3,7 @@
 const incomeBox=el('div',''),income={shown:false,view:'Experiments',tabs:null,body:null},plans={data:null,lost:'',read:'',asked:0,views:null,open:new Set(),records:new Map()},lots={data:null,lost:'',read:'',asked:0,views:null,timer:0}
 const plansBox=el('div',''),lotsBox=el('div','')
 incomeBox.id='income';plansBox.id='plans';lotsBox.id='lots'
-const INCOME={'Experiments':()=>[plansBox,drawPlans,loadPlans],'Retail arbitrage':()=>[resaleBox,drawResale,loadResale],'Surplus auctions':()=>[lotsBox,drawLots,loadLots],'Strategy lab':()=>[labBox,drawLab,loadLab],'Settings':()=>[incomeSet,drawIncomeSet,()=>Promise.all([loadResale(),loadLots()])]}
+const INCOME={'Experiments':()=>[plansBox,drawPlans,loadPlans],'Compare':()=>[compareBox,drawWays,loadWays],'Retail arbitrage':()=>[resaleBox,drawResale,loadResale],'Surplus auctions':()=>[lotsBox,drawLots,loadLots],'Strategy lab':()=>[labBox,drawLab,loadLab],'Settings':()=>[incomeSet,drawIncomeSet,()=>Promise.all([loadResale(),loadLots()])]}
 const incomeSet=el('div',''),setForms=el('div','')
 // The forms belong to the test and to the auctions. Each is made with its own page and stands here.
 function drawIncomeSet(){
@@ -16,9 +16,10 @@ function drawIncomeSet(){
 function drawIncome(){
  if(!income.tabs){
   income.tabs=el('div','');income.body=el('div','');income.tabs.className='tabs apptabs';income.tabs.role='group';income.tabs.ariaLabel='Income experiments'
-  income.tabs.append(...Object.keys(INCOME).map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>goIncome(name);return b}));incomeBox.replaceChildren(income.tabs,income.body)
+  income.tabs.append(...Object.keys(INCOME).filter(name=>name!=='Compare').map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>goIncome(name);return b}));incomeBox.replaceChildren(income.tabs,income.body)
  }
- for(const b of income.tabs.children)b.ariaCurrent=String(b.textContent===income.view)
+ // The comparison is a page of Experiments, so that the bar holds no more than fits.
+ for(const b of income.tabs.children)b.ariaCurrent=String(b.textContent===(income.view==='Compare'?'Experiments':income.view))
  const [box,draw]=INCOME[income.view]();if(income.body.firstChild!==box)income.body.replaceChildren(box);draw()
 }
 function goIncome(name){income.view=name;drawIncome();return loadIncome()}
@@ -231,7 +232,7 @@ function drawPlans(){
  if(!v){
   v=plans.views={note:el('p',''),again:el('button','Read again'),add:el('button','New experiment'),told:el('p',''),list:el('div','')};v.plan=planForm();v.record=recordForm();v.end=endForm()
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split';v.told.role='status';v.told.tabIndex=-1;v.again.type=v.add.type='button';v.again.onclick=loadPlans;v.add.className='primary check';v.add.onclick=()=>openPlan()
-  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(right,left);plansBox.replaceChildren(v.note,v.again,split)
+  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(right,left);plansBox.replaceChildren(v.note,v.again,jobRowOf(jobButton('Compare ways to earn',()=>goIncome('Compare'))),split)
  }
  v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'Paper only · No purchases'
  v.again.hidden=!plans.lost
@@ -329,7 +330,7 @@ function drawLots(){
 function forgetIncome(){
  income.shown=false;income.view='Experiments';income.tabs=income.body=null;clearTimeout(lots.timer);sheet.now=null;sheet.typed=false
  for(const box of [incomeBox,plansBox,lotsBox,incomeSet,setForms,labBox])box.replaceChildren()
- clearTimeout(lab.timer);lab.asked++;Object.assign(lab,{data:null,lost:''})
+ forgetWays();clearTimeout(lab.timer);lab.asked++;Object.assign(lab,{data:null,lost:''})
  plans.asked++;lots.asked++;Object.assign(plans,{data:null,read:'',lost:'',views:null,open:new Set(),records:new Map()});Object.assign(lots,{data:null,read:'',lost:'',views:null})
  for(const k of [...pendingWrites.keys()])if(k.startsWith('auctions/key'))pendingWrites.delete(k)
 }

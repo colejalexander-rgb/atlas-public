@@ -56,6 +56,7 @@ SPECS = {
     'docs/ai/specs/DEV-01.md': ('be231c65a972', 'DEV-01 v2', {'DEV-1','DEV-2','DEV-3','DEV-4','DEV-5','DEV-6','DEV-7','DEV-8','DEV-9'}),
     'docs/ai/specs/FIN-19.md': ('8d68db1457d2', 'FIN-19 v1', {'WHATIF-1','WHATIF-2','WHATIF-3','WHATIF-4','WHATIF-5','WHATIF-6','WHATIF-7'}),
     'docs/ai/specs/INCOME-05.md': ('970b98937c4a', 'INCOME-05 v1', {'AUCTION-1','AUCTION-2','AUCTION-3','AUCTION-4','AUCTION-5','AUCTION-6','AUCTION-7'}),
+    'docs/ai/specs/INCOME-08.md': ('15e9ca4322a9', 'INCOME-08 v1', {'COMPARE-1','COMPARE-2','COMPARE-3','COMPARE-4','COMPARE-5','COMPARE-6','COMPARE-7'}),
     'docs/ai/specs/JOB-28.md': ('28ddb36e10d1', 'JOB-28 v1', {'SERVICE-1','SERVICE-2','SERVICE-3','SERVICE-4','SERVICE-5','SERVICE-6','SERVICE-7'}),
     'docs/ai/specs/JOB-24.md': ('580521aaab79', 'JOB-24 v2', {'DRAFT-1','DRAFT-2','DRAFT-3','DRAFT-4','DRAFT-5','DRAFT-6','DRAFT-7','DRAFT-8','DRAFT-9','DRAFT-10','DRAFT-11'}),
     'docs/ai/specs/JOB-25.md': ('efeab71ec9df', 'JOB-25 v1', {'CAREER-1','CAREER-2','CAREER-3','CAREER-4','CAREER-5','CAREER-6','CAREER-7','CAREER-8'}),

@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, resale
+import core, gig, resale
 from core import Request, Rev, authenticate, fail, mutate, stamp, store
 from resale import Day, ItemId
 
@@ -38,6 +38,10 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS income_records(seq INTEGER PRIMARY KEY AUTOINCREMENT, plan TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, rules TEXT NOT NULL,
         by TEXT NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL, passed INTEGER NOT NULL, left_cents INTEGER, minutes INTEGER NOT NULL, later INTEGER NOT NULL,
         spent INTEGER NOT NULL, note TEXT NOT NULL, UNIQUE(plan,id))""")
+    # The three places of the comparison (INCOME-08). Money is in cents, and NULL is not known, which is not zero.
+    c.execute("""CREATE TABLE IF NOT EXISTS income_compare(slot TEXT PRIMARY KEY, revision INTEGER NOT NULL, plan TEXT NOT NULL, name TEXT NOT NULL, demand TEXT NOT NULL,
+        uncertainty TEXT NOT NULL, next_test TEXT NOT NULL, stop_if TEXT NOT NULL, first_days INTEGER, minutes INTEGER, money_cents INTEGER, costs_cents INTEGER,
+        stop_met INTEGER NOT NULL, choice TEXT NOT NULL, day TEXT NOT NULL)""")
 
 Words = Annotated[str,Field(max_length=400)]
 Name = Annotated[str,Field(min_length=1,max_length=120)]
@@ -124,6 +128,91 @@ def show(c,today):
             # A stopped one keeps the verdict of the day it ended.
             verdict=verdict(c,p,p["ended"] if p["stage"]=="stopped" else today) if p["started"] else None))
     return dict(today=today,experiments=out,room=dict(yours=shared.ROOM[True],alone=shared.ROOM[False]))
+
+# ---- The comparison (INCOME-08) ----
+# Three places, and what each would bring in on paper. Nothing here is money: only a press on the page puts a figure
+# into the Finance what-if, which keeps nothing either.
+SLOTS = ("experiment","gig","idea")
+SIDE = ("plan","name","demand","uncertainty","next_test","stop_if","first_days","minutes","money","costs","stop_met","choice")
+COLUMNS = tuple({"money":"money_cents","costs":"costs_cents"}.get(k,k) for k in SIDE)
+GIG_DAYS,OLD_DAYS = 56,30
+
+class Side(Request):
+    revision:Annotated[int,Field(strict=True,ge=0)]      # 0 where nothing was saved yet
+    plan:Annotated[str,Field(max_length=64)]=""
+    name:Annotated[str,Field(max_length=120)]=""
+    demand:Words=""
+    uncertainty:Words=""
+    next_test:Words=""
+    stop_if:Words=""
+    first_days:int|None=Field(default=None,strict=True,ge=0,le=730)
+    minutes:int|None=Field(default=None,strict=True,ge=0,le=100000)
+    money:int|None=Field(default=None,strict=True,ge=0,le=10**8)
+    costs:int|None=Field(default=None,strict=True,ge=0,le=10**8)
+    stop_met:Annotated[bool,Field(strict=True)]=False
+    choice:Literal["","go","wait","drop"]=""
+
+def sides(c):
+    out = {s:dict(dict.fromkeys(SIDE),revision=0,day=None,stop_met=False,plan="",name="",demand="",uncertainty="",next_test="",stop_if="",choice="") for s in SLOTS}
+    for slot,revision,day,*values in c.execute(f"SELECT slot,revision,day,{','.join(COLUMNS)} FROM income_compare"):
+        row = dict(zip(SIDE,values))
+        out[slot] = dict(row,stop_met=bool(row["stop_met"]),revision=revision,day=day)
+    return out
+
+def recorded_gig(c,today):
+    """What GigCheck's shifts of the last weeks left an hour, after its car costs and before tax."""
+    since = (date.fromisoformat(today)-timedelta(days=GIG_DAYS-1)).isoformat()
+    rows = [r for r in gig.shifts(c) if since<=r["day"]<=today]
+    net,minutes = sum(r["net_cents"] for r in rows),sum(r["minutes"] for r in rows)
+    return dict(shifts=len(rows),since=since,hourly=net*60//minutes) if minutes else None
+
+def weigh(c,slot,side,experiments,today):
+    """One place with what it comes to: blocked by a stop rule, inconclusive, or comparable."""
+    linked = next((e for e in experiments if e["id"]==side["plan"]),None) if slot=="experiment" else None
+    v = linked and linked["verdict"]
+    recorded = recorded_gig(c,today) if slot=="gig" else None
+    money,costs,demand,used = side["money"],side["costs"],side["demand"],False
+    # Only where nothing was typed, so that a typed figure always wins.
+    if recorded and money is None and costs is None and side["minutes"]:
+        money,costs,used = max(0,recorded["hourly"]*side["minutes"]//60),0,True
+        demand = demand or f"{recorded['shifts']} GigCheck shifts"
+    name = side["name"] or (linked and linked["name"]) or ""
+    lacking = [text for text,missing in (("its name",not name),("evidence that someone pays",not demand),("a stop rule",not side["stop_if"]),
+        ("the money it would bring in",money is None),("its costs",costs is None),("your time",not side["minutes"])) if missing]
+    failed = side["stop_met"] or bool(v and v["answer"]=="stop")
+    why = ([*(["You marked its stop rule as met."] if side["stop_met"] else []),*([f"The experiment stopped: {v['why']}."] if v and v["answer"]=="stop" else [])] if failed
+           else [f"Missing: {', '.join(lacking)}."] if lacking else [])
+    state = "blocked" if failed else "inconclusive" if lacking else "comparable"
+    net = money-costs if state=="comparable" else None
+    old = (date.fromisoformat(today)-date.fromisoformat(side["day"])).days if side["day"] else None
+    return dict(side,slot=slot,name=name,state=state,why=why,net=net,hourly=net*60//side["minutes"] if net is not None else None,from_shifts=used and state=="comparable",
+        preview=dict(cents=net,days=side["first_days"]) if net and net>0 else None,old=old if old is not None and old>OLD_DAYS else None,recorded=recorded,
+        experiment=v and dict(answer=v["answer"],why=v["why"],done=v["done"],hourly=v["hourly"] if v["passes"] and v["minutes"] else None))
+
+def compared(c,today):
+    experiments = show(c,today)["experiments"]
+    return dict(today=today,experiments=[dict(id=e["id"],name=e["name"]) for e in experiments],
+        slots=[weigh(c,slot,side,experiments,today) for slot,side in sides(c).items()])
+
+@router.get("/compare")
+def read_compare(today:Day,authorization:str|None=Header(None)):
+    with store(False) as c:
+        authenticate(c,authorization,"owner")
+        return compared(c,today)
+
+@router.post("/compare/{slot}")
+def save_side(slot:Literal["experiment","gig","idea"],req:Side,today:Day,authorization:str|None=Header(None)):
+    def op(c,actor):
+        near(today)
+        if sides(c)[slot]["revision"]!=req.revision: fail(409,"This changed somewhere else. Refresh first")
+        new = {k:getattr(req,k) for k in SIDE}
+        if slot!="experiment": new["plan"] = ""
+        experiments = show(c,today)["experiments"]
+        if new["plan"] and new["plan"] not in {e["id"] for e in experiments}: fail(404,"No such experiment")
+        if new["choice"]=="go" and weigh(c,slot,dict(new,day=today),experiments,today)["state"]=="blocked": fail(409,"A stop rule has failed, so it cannot go on. Choose wait or drop")
+        c.execute(f"INSERT OR REPLACE INTO income_compare(slot,revision,day,{','.join(COLUMNS)}) VALUES({','.join('?'*(len(COLUMNS)+3))})",(slot,req.revision+1,today,*new.values()))
+        return dict(slot=slot,revision=req.revision+1)
+    return mutate(authorization,"owner",f"income:compare:{slot}",req,op)
 
 @router.get("")
 def read(today:Day,authorization:str|None=Header(None)):
