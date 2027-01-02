@@ -7,15 +7,16 @@ so of all others only their number is told. No body or comment is kept. GitHub i
 while the owner's page asks and live readings are on. The list is held in memory, and an old or failed reading is
 never shown as current.
 """
-import json, re, threading
+import json, os, re, threading
 from datetime import datetime
+from pathlib import Path
 import httpx
 from fastapi import APIRouter, Header
 import core, follow, needs_me
 from app_notes import APPS
 from changes import iso, shown
 from core import authenticate, store
-from settings import setting
+from settings import database, setting
 
 router = APIRouter(prefix="/v1/repo-tickets")
 REPO = "colejalexander-rgb/atlas-public"
@@ -45,6 +46,21 @@ def empty_list():
 def empty(): return dict(left=None,read=None,tried=None,trouble=None,tickets=[],changes=[],others=0,more=False,soon=False,issues=empty_list(),pulls=empty_list())
 _held = empty()
 def reset(): _held.update(empty())
+
+# The closed lists are also written beside the database, in no backup, so that a restart does not read them all again. They
+# hold what GitHub shows anyone, and a file that cannot be read or written costs only that reading.
+def file(): return Path(database()).with_name("tickets-cache.json")
+def load():
+    try:
+        kept = json.loads(file().read_text("utf-8"))
+        found = {name:dict(empty_list(),**{k:kept[name][k] for k in ("mark","reach","asked","etag","job")},items={int(n):x for n,x in kept[name]["items"].items()}) for name in ("issues","pulls")}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError): return
+    _held.update(found)
+def save():
+    new = file().with_name("tickets-cache.new")
+    try:
+        new.write_text(json.dumps({name:_held[name] for name in ("issues","pulls")}),"utf-8"); os.replace(new,file())
+    except OSError: pass
 
 WAITS_TITLE = re.compile(r"\bwaits? for the owner\b",re.I)
 PLAN_PART = re.compile(r"^## Order\b",re.M)
@@ -199,6 +215,7 @@ def refresh(live,most=0,force=False):
     although the last reading is still current, but not before the wait after a failure is over."""
     with _lock:
         if live and (due(core.now()) or force and not _held["trouble"]) and not (most and _held["tried"] is not None and 0<=core.now()-_held["tried"]<most):
+            if _held["tried"] is None: load()
             until = core.now()+WHOLE
             headers = {"User-Agent":"atlas-tickets","Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
             with httpx.Client(headers=headers,follow_redirects=False,trust_env=False,timeout=EACH) as client:
@@ -207,6 +224,7 @@ def refresh(live,most=0,force=False):
                 else:
                     _held.update(found,read=core.now(),tried=core.now(),trouble=None)
                     _held["soon"] = read_closed(client,until)
+                    save()
 
 def installed_until(changes,commit):
     """The time of the newest merge that is installed, or None when the installed commit is none of the merges read."""

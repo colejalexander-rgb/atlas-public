@@ -68,7 +68,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 | auctions.py | The government's surplus auctions | auctions.json |
 | strategy_lab.py | The exchange's two public daily files | |
 | push.py | Apple's push service | push.json |
-| repo_tickets.py | GitHub's issues | |
+| repo_tickets.py | GitHub | tickets-cache.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
 
 ## Packages without a service

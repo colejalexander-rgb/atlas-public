@@ -87,7 +87,7 @@ class States(Case):
         now = repo_tickets.datetime.fromtimestamp(self.clock,repo_tickets.datetime.now().astimezone().tzinfo).isoformat()
         self.answers = [[]]; self.closed = [done(7,now)]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(300)]
         found,d = self.states(); self.assertEqual("unknown",found[7]); self.assertIsNone(d["done_since"])
-        repo_tickets.reset(); self.closed = [done(n,now,updated_at=now) for n in range(1,301)]
+        repo_tickets.reset(); repo_tickets.file().unlink(); self.closed = [done(n,now,updated_at=now) for n in range(1,301)]
         self.assertIsNotNone(self.states()[1]["done_since"])
 
     def test_a_change_names_its_tickets_in_set_places(self):
@@ -166,7 +166,7 @@ class ClosedLists(Case):
 
 class Shared(Case):
     """The hour's requests are shared at home, so the closed lists leave some."""
-    def test_two_restarts_leave_requests_for_the_others(self):
+    def test_a_long_read_stops_while_requests_are_left(self):
         left = [60]
         def counted(found):
             left[0] -= 1
@@ -175,12 +175,22 @@ class Shared(Case):
         self.pulls = lambda r:counted(every[(int(r.url.params["page"])-1)*25:][:25])
         self.closed = lambda r:counted([])
         for restart in range(5):
-            repo_tickets.reset()
+            repo_tickets.reset(); repo_tickets.file().unlink(missing_ok=True)      # as if nothing was kept
             self.answers = [counted([issue(1,created_at="2026-01-01T00:00:00Z")])]
             d = self.list()
             self.assertEqual(("current",[1]),(d["state"],[t["number"] for t in d["tickets"]]))
         self.assertGreaterEqual(left[0],repo_tickets.SPARE-3)      # after that a restart costs its open list alone
         self.assertTrue(d["missing"])
+    def test_a_restart_does_not_read_the_closed_lists_again(self):
+        self.answers = [[issue(1,created_at="2026-01-01T00:00:00Z")]]
+        self.pulls = [pull(1000-n,"Issue 1" if n==60 else "Nothing","2027-01-01T00:00:00Z",updated_at=f"2027-01-01T01:{(79-n)//60:02}:{(79-n)%60:02}Z") for n in range(80)]
+        before = self.list()
+        for restart in range(2):
+            repo_tickets.reset(); self.every.clear(); d = self.list()
+            self.assertEqual(3,len(self.every))
+            self.assertEqual((before["tickets"],[]),(d["tickets"],d["missing"]))
+        repo_tickets.file().write_text("{broken","utf-8"); repo_tickets.reset(); self.every.clear()
+        self.assertEqual(before["tickets"],self.list()["tickets"]); self.assertEqual(6,len(self.every))
     def test_what_is_new_is_still_looked_for_when_a_long_read_is_not(self):
         self.answers = [[issue(1)]]; self.pulls = [pull(40,"Issue 1","2026-12-31T10:00:00Z")]
         self.list()

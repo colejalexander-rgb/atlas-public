@@ -51,4 +51,4 @@
 
 ## TICK-01 v3
 
-2 January 2027. v2 stands, but the closed lists are read in pages of 25, back to the oldest ticket shown and at most 8 pages at first, and kept between reads. One that fails or is slow leaves the open tickets shown, with a line on what is missing. By GitHub's count of what is left this hour, a long read stops at 30 and a look for what is new at 10.
+2 January 2027. v2 stands, but the closed lists are read in pages of 25, back to the oldest ticket shown and at most 8 pages at first, and kept between reads and restarts in a file beside the database, in no backup. One that fails or is slow leaves the open tickets shown, with a line on what is missing. By GitHub's count of what is left this hour, a long read stops at 30 and a look for what is new at 10.
