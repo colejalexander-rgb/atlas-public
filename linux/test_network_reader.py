@@ -32,6 +32,15 @@ class Reading(unittest.TestCase):
         self.assertEqual(waits,[n.AWAY]*3+[n.REFUSED,n.EVERY,n.EVERY])
         self.assertEqual(out.getvalue().splitlines(),["The reporter cannot reach Atlas","Atlas refused the reading: 404","Sending again"])
         self.assertEqual(set(sent),{"/v1/live/network"})
+    def test_a_busy_atlas_is_asked_again_at_once_and_a_dead_sign_in_ends_the_program(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = computer(d)
+            def answered(code):
+                with patch.object(reporter,"send",side_effect=reporter.Refused(f"Atlas refused the reading: {code}")): return n.once(root,"http://127.0.0.1:8876","made-up")[1]
+            self.assertEqual([answered(c) for c in (503,409,404)],[n.EVERY,n.REFUSED,n.REFUSED])
+            for code in (401,403):
+                with self.assertRaises(SystemExit) as ended: answered(code)
+                self.assertTrue(ended.exception.code)      # not zero, so systemd starts it again, which reads the sign-in anew
     def test_unreadable_is_not_sent_as_nothing(self):
         with tempfile.TemporaryDirectory() as d, patch.object(reporter,"send") as send:
             self.assertEqual(n.once(Path(d),"http://127.0.0.1:8876","made-up"),("The network cards cannot be read",n.AWAY))

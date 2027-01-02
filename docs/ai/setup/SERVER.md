@@ -74,10 +74,11 @@ For **Status** ([MON-01 v4](../specs/MON-01.md#mon-01-v4)). Atlas's container ca
 
 It must name your network cards. Install it:
 
+    sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
     sudo install -D -m 644 linux/network_reader.py /usr/local/lib/atlas/network_reader.py
     sudo python3 /usr/local/lib/atlas/network_reader.py --units /etc/systemd/system
     sudo systemctl daemon-reload
     sudo systemctl enable --now atlas-network-reader.service
     systemctl status atlas-network-reader.service
 
-The last line must say **active (running)**, and **Status** shows download and upload within a few seconds. If not, `journalctl -u atlas-network-reader` says why. After the program changes, run the first `install` line again, then `sudo systemctl restart atlas-network-reader.service`. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.
+The last line must say **active (running)**, and **Status** shows download and upload within a few seconds. If not, `journalctl -u atlas-network-reader` says why. If it cannot reach Atlas while Atlas runs, check that Docker's `userland-proxy` has not been turned off. After either program changes, run both `install` lines again, then `sudo systemctl restart atlas-network-reader.service`. To turn it off: `sudo systemctl disable --now atlas-network-reader.service`.

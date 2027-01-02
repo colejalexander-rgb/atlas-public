@@ -27,7 +27,7 @@ CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 IPAddressDeny=any
 IPAddressAllow=localhost
-MemoryMax=64M
+MemoryMax=96M
 ExecStart=/usr/bin/python3 {tool} --token-file %d/token
 Restart=always
 RestartSec=10
@@ -53,7 +53,12 @@ def reading(root):
 def once(root,base,token):
     """Send one reading. Gives what went wrong, if anything, and how long to wait before the next."""
     try: reporter.send(base,token,reading(root),"/v1/live/network")
-    except reporter.Refused as e: return str(e),REFUSED
+    except reporter.Refused as e:
+        code = str(e).rsplit(" ",1)[-1]
+        # The sign-in was handed over when the service started. Only a new start picks up a replaced one.
+        if code in ("401","403"): sys.exit(str(e))
+        # Atlas was busy for a moment, as during much disk work, which is when the figures are wanted.
+        return str(e),EVERY if code=="503" else REFUSED
     except SystemExit as e: return str(e),AWAY
     except (OSError,ValueError,IndexError): return "The network cards cannot be read",AWAY
     return None,EVERY

@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(down.inner_text()=="unknown" and "not installed or not running" in why.inner_text(),"no word of the missing network program")
     began = time.time(); sent = network(url,every=1)
     expect(comes(lambda:down.inner_text().endswith("B/s"),True,8),"no download figure"); took = time.time()-began
+    # Two readings a second apart, and a second for a busy computer.
     expect(took<3,f"the download took {took:.1f} s to show")
     expect(comes(why.is_visible,False)==False,"the word of the missing program stays")
     # Nothing is written while nothing happens, so nothing is read again, and what the program sends is no write.

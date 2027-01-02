@@ -63,7 +63,7 @@
 
 **Exclusions.** No change to stored data: network figures are not in the graphs of 12 hours and more. Nothing is blocked, controlled or opened to another computer. Which program or device used the traffic is not read.
 
-1. MON-11. A report sign-in can send the counts. Any other sign-in, a wrong one and a computer whose start differs from Atlas's by more than 30 seconds are refused. Speeds come from two readings of the same cards. A count that started over, or a pause of more than three seconds, gives unknown. Nothing is written, and the sending does not hold back an update. Test: atlas/test_live.py.
+1. MON-11. A report sign-in, or the owner's, can send the counts. Any other sign-in, a wrong one and a computer whose start differs from Atlas's by more than 30 seconds are refused. Speeds come from two readings of the same cards. A count that started over, or a pause of more than three seconds, gives unknown. Nothing is written, and the sending does not hold back an update. Test: atlas/test_live.py.
 2. MON-12. The program sends real cards only and needs no administrator. While Atlas is away or refuses, it waits and goes on, and says so once. Test: linux/test_network_reader.py.
 3. MON-13. Status shows download and upload with the live figures and in the views of 10 minutes and 1 hour. Without figures they are unknown, never zero, and Status says the network program is not installed or not running. Test: atlas/smoke_live.py and atlas/smoke_monitor.py.
 
