@@ -4,7 +4,7 @@
 
 *State: development. Waits for the first weekly read and the owner's look at the result.*
 
-Since 2 January 2027 the list of DOC-1 and the joined guide are built on demand and not committed (issue 216).
+Since 1 January 2027 the list of DOC-1 and the joined guide are built on demand and not committed (issue 216).
 
 ## DOCS-01 v1
 

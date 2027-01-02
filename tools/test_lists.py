@@ -70,6 +70,7 @@ class Guide(unittest.TestCase):
     def test_the_built_pages_stay_out_of_git(self):
         ignored = (ROOT/'.gitignore').read_text('utf8').splitlines()
         for name in ('/docs/human/Complete-Guide.html','/docs/ai/STATUS.md'): self.assertIn(name,ignored)
+        self.assertTrue(verify.said('atlas',['python','x.py'],[],b'Skipped, so unverified: x','',0)[0].endswith('\n    Skipped, so unverified: x'))
 
     def test_whatever_is_not_built_again_is_noticed(self):
         self.assertEqual([],self.late())

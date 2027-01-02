@@ -152,7 +152,8 @@ def listing(authorization:str|None=Header(None)):
             tried,trouble,at,reading,old = row or (None,)*5
             fresh = not old and current(at,now)
             reading = json.loads(reading) if reading else None
-            projects.append(dict(p,url=f"https://github.com/{repo}",read_at=iso(at),stale=at is not None and not fresh,tried_at=iso(tried),trouble=trouble,
+            projects.append(dict(p,url=f"https://github.com/{repo}",read_at=iso(at),stale=at is not None and not fresh,
+                silent=tried is not None and not current(tried,now),tried_at=iso(tried),trouble=trouble,
                 open=len(reading["changes"]) if reading else None,more=bool(reading and reading["more"])))
             if reading: changes += [dict(show(c,repo,x,fresh,now),simulated=p["simulated"],stale=not fresh) for x in reading["changes"]]
         changes.sort(key=lambda x:(NEEDS.index(x["need"]),x["created_at"],x["repo"],x["number"]))

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDES = re.compile(r"docs/human/(README|\d-[^/]+)\.md")     # what is written about the page, so its buttons are looked up
 SWITCHES = "docs/ai/SWITCHES.md"
 BUILT = (SWITCHES,)
+ON_DEMAND = ("docs/human/Complete-Guide.html","docs/ai/STATUS.md")     # built when somebody wants them, never committed
 SPEC = "docs/ai/SPEC.md"
 FIXED = ("docs/ai/specs/","docs/ai/handoffs/","docs/ai/history/")   # true on their day, so at most their links are looked at
 CLOSED = FIXED[1:]                                             # not even those: a note may not be edited when a file moves
@@ -181,6 +182,7 @@ def problems(root=ROOT):
     try:
         if not same(root,switches(root,files)): wrong.append(f"{SWITCHES} is out of date. Run python tools/docs.py --write")
     except ValueError as error: wrong.append(str(error))
+    wrong += [f"{name} is built on demand. Take it out of Git: git rm --cached {name}" for name in ON_DEMAND if name in files]
     wrong += [f"tools/docs.py has a limit for {name}, which is not there" for name in LIMITS if name not in files]
     return wrong
 

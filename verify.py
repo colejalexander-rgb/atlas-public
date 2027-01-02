@@ -147,11 +147,12 @@ def said(folder,cmd,extra,output,problem,took):
     """What one gate has to say. A pass is one line with its counts. A failure is shown without the tests that passed."""
     text = output.decode(errors="replace")
     ran = sum(map(int,re.findall(r"(?m)^Ran (\d+) tests? in ",text)))
-    skipped = sum(map(int,re.findall(r"(?m)^OK \(.*?skipped=(\d+)",text)))
+    skipped = sum(map(int,re.findall(r"(?m)^(?:OK|FAILED) \(.*?skipped=(\d+)",text)))
     words = [w for w in cmd[1:] if w not in ("-B","-m","unittest","-v")]
     name = " ".join([folder,*words[:3],*([f"and {len(words)-3} more"] if len(words)>3 else []),*(extra[0] if extra else {})])
     line = f"{'FAILED' if problem else 'ok'}  {name}  {took:.0f}s"+(f"  {ran} tests" if ran else "")+(f", {skipped} skipped" if skipped else "")
-    if problem:
+    if not problem: line += "".join("\n    "+l for l in text.splitlines() if l.startswith("Skipped, so unverified"))   # Never hidden.
+    else:
         full = " ".join([*(f"{k}={v}" for k,v in (extra[0] if extra else {}).items()),*cmd])
         line += "\n"+problem+" in "+folder+": "+full+"\n"+"\n".join(l for l in text.splitlines() if not DONE.search(l))
     return line, ran, skipped

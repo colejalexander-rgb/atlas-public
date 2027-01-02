@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     report(trouble="unreachable"); check(page,"unreachable-now",["GitHub cannot be reached","not updated","The list below is from","Ready for your decision · 1"],["All is well"])
     report(*everything); c = sqlite3.connect(d+"/test.db")
     with c: c.execute("UPDATE change_latest SET at=at-3600,tried=tried-3600")
-    c.close(); check(page,"old",["No reader has reported on it lately.","unknown (was: checks passed)","unknown (was: checks failed)"],["All is well","Ready for your decision","Checks failed ·"])
+    c.close(); check(page,"old",["reader stopped","Nothing new arrives, so this list stands still.","Last report from the reader:","unknown (was: checks passed)","unknown (was: checks failed)"],["All is well","Ready for your decision","Checks failed ·"])
     # Back from GitHub after a while: the old list cannot be read until Atlas answers, an answer from before does not count, and the place stays.
     # Without the live stream from here: this counts the requests, and a reading for what was just written would be one more (LIVE-01).
     page.route("**/v1/live",lambda r:r.abort()); page.evaluate("forgetLive()")

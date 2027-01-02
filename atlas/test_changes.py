@@ -96,7 +96,8 @@ class Readings(Case):
         self.send(self.change()); read = self.project()["read_at"]
         for why in changes.TROUBLE:
             self.trouble(why); p = self.project(); self.assertEqual((1,read,why),(p["open"],p["read_at"],p["trouble"])); self.assertEqual("passed",self.one()["state"])
-        self.clock += changes.MAX_AGE; self.trouble(); self.assertTrue(self.project()["stale"]); self.assertEqual("unknown",self.one()["state"])
+        self.clock += changes.MAX_AGE; self.assertEqual(False,self.project()["silent"]); self.clock += 1; self.assertEqual(True,self.project()["silent"])      # no report of any kind for half an hour
+        self.trouble(); self.assertEqual((True,False),(self.project()["stale"],self.project()["silent"])); self.assertEqual("unknown",self.one()["state"])
         self.send(); p = self.project(); self.assertEqual((0,None,False),(p["open"],p["trouble"],p["stale"]))
     def test_nonsense_is_refused_and_the_last_reading_stays(self):
         self.send(self.change()); before = self.sql("SELECT * FROM change_latest")
@@ -149,7 +150,7 @@ class Copies(Case):
     def test_a_restored_copy_reads_as_old_until_it_is_asked_again(self):
         self.add(); self.send(self.change()); copy = self.path+".copy"; recovery.check(self.path,copy); os.environ["ATLAS_DB"] = copy
         p = self.project(); x = self.one(); self.assertEqual((True,"unknown","passed"),(p["stale"],x["state"],x["last_state"]))
-        self.scoped("next","report"); self.clock += 1; b = self.body(trouble="limit"); del b["changes"]; self.ok("next","changes/report",**b); self.assertTrue(self.project()["stale"])
+        self.scoped("next","report"); self.clock += 1; b = self.body(trouble="limit"); del b["changes"]; self.ok("next","changes/report",**b); p = self.project(); self.assertEqual((True,False),(p["stale"],p["silent"]))      # it reports again, so it is not stopped
         self.send(self.change(),who="next"); self.assertEqual("passed",self.one()["state"])
 
 LINUX = Path(__file__).resolve().parent.parent/"linux"
