@@ -17,6 +17,7 @@ function plotScale(values,unit){
  const low=Math.min(...values),high=Math.max(...values)
  if(unit==='B/s')return [0,codeTop(Math.max(1e5,high))]      // at least 100 KB/s, so that a trickle does not look like a load
  if(unit==='%')return [0,Math.min(100,codeTop(Math.max(10,high)))]
+ if(unit===' MB')return [0,codeTop(Math.max(10,high))]
  let from=Math.floor(low/5)*5,to=Math.ceil(high/5)*5
  if(to-from<10)to+=5
  if(to-from<10)from-=5
@@ -31,7 +32,7 @@ function ruled(svg){
  svg.append(drawing('line',{x1:0,x2:200,y1:4,y2:4,class:'plot-grid'}),drawing('line',{x1:0,x2:200,y1:33,y2:33,class:'plot-grid'}),drawing('line',{x1:0,x2:200,y1:62,y2:62,class:'plot-base'}))
  frame.append(side,svg)
  // Top, middle, foot. Written only when it differs, since the live graphs come here four times a second.
- const figures=(from,to,unit)=>[to,(from+to)/2,from].forEach((v,i)=>{const words=from==null?'':unit==='B/s'?speed(v,true):+v.toFixed(1)+(unit==='%'?'%':'°');if(marks[i].textContent!==words)marks[i].textContent=words})
+ const figures=(from,to,unit)=>[to,(from+to)/2,from].forEach((v,i)=>{const words=from==null?'':unit==='B/s'?speed(v,true):+v.toFixed(1)+(unit==='%'?'%':unit===' MB'?'':'°');if(marks[i].textContent!==words)marks[i].textContent=words})
  const times=words=>axis.replaceChildren(...words.map(w=>el('small',w)))
  return {frame,axis,figures,times}
 }
@@ -122,7 +123,7 @@ function monitorCard(h){
 // The range for every graph on the page. Made once, so a redraw keeps the keyboard on it.
 const spanBar=el('div','')
 spanBar.className='spans';spanBar.role='group';spanBar.ariaLabel='Time shown in the graphs'
-spanBar.append(...TIMES.map(([key,name,short])=>{const b=el('button',short);b.ariaLabel=name;b.ariaPressed=String(key===span);b.onclick=()=>{span=key;for(const n of spanBar.children)n.ariaPressed=String(n===b);graphAt.clear();hostsDrawn?.draw();loadMonitor()};return b}))
+spanBar.append(...TIMES.map(([key,name,short])=>{const b=el('button',short);b.ariaLabel=name;b.ariaPressed=String(key===span);b.onclick=()=>{span=key;for(const n of spanBar.children)n.ariaPressed=String(n===b);graphAt.clear();hostsDrawn?.draw();loadMonitor();loadHostUse()};return b}))
 function drawHosts(cards){
  const held=[...spanBar.children].find(n=>n===document.activeElement)
  $('#hosts').replaceChildren(...(cards.some(c=>c.monitorId)?[spanBar]:[]),...cards)

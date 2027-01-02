@@ -85,7 +85,7 @@ async function again(b){
 function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,why);forgetFound()
- servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why);lostTickets(why);lostUpdates(why);lostSent(why);loseDock(why)
+ servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostHostUse(why);lostAgents(why);lostChanges(why);lostTickets(why);lostUpdates(why);lostSent(why);loseDock(why)
  wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures(true);drawOld();if(tab==='Today')drawToday()
 }
 // A page left open must not keep an old all-clear on screen.
