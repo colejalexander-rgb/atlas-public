@@ -138,7 +138,8 @@ function drawFin(staged){
   const r=finRead(d);({f,refused}=r)
   fin.files=r.files;fin.work=work={own:r.own,now:r.now}   // the same three for every part, so that what one has read serves the next
  }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+finPlain(e.message)));return}
- const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
+ // From the records themselves, which hold the same days: f.transactions classifies every row, and the top cards do not wait for that.
+ const data=fin.files['finance-data'],newest=Object.values(data.transactions).reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
  const rejected=refused?[el('p','Your private settings are not used, because one of them cannot be read. What needs them is not known.')]:[]
