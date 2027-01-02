@@ -4,6 +4,7 @@ The page is public. Atlas shows it and hands it to its agents, and never writes 
 before that. It is shown and still handed to builders, and only the owner sets it aside or deletes it. Statements that Atlas
 itself wrote stay stored and are read by nobody.
 """
+import hashlib
 from pathlib import Path
 from fastapi import APIRouter, Header
 import advisors, core, screen
@@ -28,7 +29,15 @@ def page(app):
     try: return (ROOT/file(app)).read_text(encoding="utf-8").strip() or None
     except (OSError,UnicodeDecodeError): return None
 
-COLS = ("id","app","revision","part","text","path","by","archived","changed")
+def mark(path):
+    """A mark of the installed file, or None when there is no such file here."""
+    at = ROOT/path
+    try: return hashlib.sha256(at.read_bytes().replace(b"\r\n",b"\n")).hexdigest()[:16] if at.resolve().is_relative_to(ROOT.resolve()) else None
+    except OSError: return None
+def stale(n):
+    """Whether the file a statement is about has changed since it was last checked against it."""
+    return n["path"] is not None and (not n["mark"] or mark(n["path"])!=n["mark"])
+COLS = ("id","app","revision","part","text","path","mark","by","archived","changed")
 def every(c,where,*args): return [dict(zip(COLS,r)) for r in c.execute(f"SELECT {','.join(COLS)} FROM app_notes WHERE {where} ORDER BY id",args).fetchall()]
 def yours(c,app,but=""): return every(c,"app=? AND by<>'atlas'"+but,app)
 def one(c,id): return next(iter(every(c,"id=?",id)),None) or fail(404,"No such statement")
@@ -36,7 +45,7 @@ def match(c,id,revision):
     n = one(c,id)
     if n["revision"]!=revision: fail(409,"Stale revision")
     return n
-def shown(n): return {**{k:n[k] for k in ("id","revision","part","text","by","changed")},"file":n["path"],"archived":bool(n["archived"])}
+def shown(n): return {**{k:n[k] for k in ("id","revision","part","text","by","changed")},"file":n["path"],"archived":bool(n["archived"]),"stale":stale(n)}
 def done(n): return {k:v for k,v in shown(n).items() if k!="text"}      # what a write answers, as that is logged
 def known(app): return app if app in APPS else fail(404,"No such app")
 
@@ -49,7 +58,7 @@ def told(c,app):
         out.append("What the owner wrote in Atlas about this area")
         for part,title in PARTS.items():
             these = [n for n in rows if n["part"]==part]
-            if these: out += [title]+[f"- {n['text']}"+(f" [{n['path']}]" if n["path"] else "") for n in these]
+            if these: out += [title]+[f"- {n['text']}"+(f" [{n['path']}]" if n["path"] else "")+(" (unchecked: the file changed since)" if stale(n) else "") for n in these]
     return "\n".join(out) or None
 
 @router.get("")
@@ -68,7 +77,7 @@ def for_job(task:str,authorization:str|None=Header(None)):
 def read(app:str,authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")      # the owner's statements unfiltered. Anyone else is handed told() alone
-        return dict(app=known(app),name=APPS[app],file=file(app),text=page(app),notes=[shown(n) for n in yours(c,app)])
+        return dict(app=known(app),name=APPS[app],file=file(app),text=page(app),handed=advisors.words() is not None,notes=[shown(n) for n in yours(c,app)])
 @router.get("/line/{id}/history")
 def history(id:int,authorization:str|None=Header(None)):
     with store(False) as c:

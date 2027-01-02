@@ -8,8 +8,8 @@ const noteWords=text=>text.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|
 function notePage(text){
  const out=[];let list=null,para=null
  for(const line of text.split('\n')){
-  const head=line.match(/^(#{1,6}) +(.*)/),item=line.match(/^ *(?:[-*]|\d+\.) +(.*)/),row=line.match(/^\|(.*)\|\s*$/)
-  if(item){if(!list){list=el('ul','');out.push(list)}list.append(el('li',noteWords(item[1])));para=null;continue}
+  const head=line.match(/^(#{1,6}) +(.*)/),item=line.match(/^ *([-*]|\d+\.) +(.*)/),row=line.match(/^\|(.*)\|\s*$/)
+  if(item){const kind=item[1].length>1?'ol':'ul';if(!list||list.localName!==kind){list=el(kind,'');out.push(list)}list.append(el('li',noteWords(item[2])));para=null;continue}
   list=null
   const bold=line.match(/^\*\*([^*]+)\*\*$/)
   if(bold){out.push(el('h4',noteWords(bold[1])));para=null}
@@ -23,7 +23,7 @@ function notePage(text){
 }
 function noteRow(n,parts){
  const row=el('div',''),words=el('p',n.text),gone=el('details','');row.className='note';words.className='said'
- row.append(words,el('small',[parts[n.part],n.file,'written '+moment(n.changed)].filter(Boolean).join(' · ')))
+ row.append(words,el('small',[parts[n.part],n.file,n.stale&&'the file has changed since','written '+moment(n.changed)].filter(Boolean).join(' · ')))
  gone.append(el('summary','Delete statement '+n.id),el('p','This removes it and its earlier words for good. Setting it aside keeps them.'),notePress('Delete statement '+n.id+' for good','delete '+n.id,()=>api('app-notes/line/'+n.id+'/delete',{revision:n.revision})))
  row.append(n.archived?notePress('Bring back statement '+n.id,'back '+n.id,()=>api('app-notes/line/'+n.id+'/back',{revision:n.revision})):notePress('Set statement '+n.id+' aside','aside '+n.id,()=>api('app-notes/line/'+n.id+'/aside',{revision:n.revision})),gone)
  return row
@@ -51,7 +51,7 @@ function drawNotes(){
  p.link.href='https://github.com/colejalexander-rgb/atlas-public/blob/main/'+d.file
  p.page.replaceChildren(...(d.text?notePage(d.text):[el('p','This copy of Atlas has no page for this app.')]))
  const live=d.notes.filter(n=>!n.archived),aside=d.notes.filter(n=>n.archived),out=[]
- if(d.notes.length)out.push(el('h3','What you wrote in Atlas'),el('p','The page does not hold these. Agents here are still given the ones in use.'),...live.map(n=>noteRow(n,NOTE_PARTS)))
+ if(d.notes.length)out.push(el('h3','What you wrote in Atlas'),el('p','The page does not hold these. '+(d.handed?'Builders of a ticket’s job here are still given the ones in use, unless one matches your private list.':'No agent is given them, as Atlas has no private word list.')),...live.map(n=>noteRow(n,NOTE_PARTS)))
  if(aside.length){const old=el('details','');old.append(el('summary','Set aside ('+aside.length+')'),...aside.map(n=>noteRow(n,NOTE_PARTS)));old.open=!!noting.aside;old.ontoggle=()=>{noting.aside=old.open};out.push(old)}
  p.yours.replaceChildren(...out)
 }

@@ -19,7 +19,7 @@ class Notes(ApiCase):
         with core.store(False) as c: return app_notes.told(c,"job-search")
     def see(self): return self.get("owner","app-notes/job-search")
     def rows(self):
-        with core.store(False) as c: return c.execute("SELECT * FROM app_notes ORDER BY id").fetchall()
+        with core.store(False) as c: return c.execute("SELECT * FROM app_notes ORDER BY id").fetchall(),c.execute("SELECT * FROM app_note_history").fetchall()
 
     def test_the_page_is_handed_on_as_it_stands(self):   # AREA-1, AREA-2
         self.assertEqual("# Made up\n\nGardens come first.",self.see()["text"]); self.assertEqual(self.see()["text"],self.told())
@@ -27,6 +27,7 @@ class Notes(ApiCase):
         self.page.unlink(); self.assertIsNone(self.see()["text"]); self.assertIsNone(self.told())
     def test_only_the_owners_own_statements_are_shown_and_handed_on(self):   # AREA-2, AREA-3
         self.put("Atlas wrote this at the start.","atlas","map"); self.put("I like short rows."); self.put("Set aside by me.",archived=1); self.put("I applied at Zebracorp"); self.put("password=Hunter2Hunter2")
+        with core.store() as c: c.execute("INSERT INTO app_note_history(note,revision,part,text,path,by,at) VALUES(2,1,'said','Earlier words.',NULL,'owner',1)")
         before = self.rows()
         with core.store() as c: app_notes.tables(c)
         self.assertEqual(before,self.rows(),"the update changed what is stored")
@@ -34,10 +35,15 @@ class Notes(ApiCase):
         self.assertEqual("# Made up\n\nGardens come first.\nWhat the owner wrote in Atlas about this area\nWhat you have said about it\n- I like short rows.",self.told())
         self.words.unlink(); self.assertNotIn("short rows",self.told())
         self.assertEqual(3,next(a for a in self.get("owner","app-notes")["apps"] if a["id"]=="job-search")["yours"])
+    def test_a_statement_about_a_changed_file_says_so(self):
+        (self.root/"atlas").mkdir(); code = self.root/"atlas/garden.py"; code.write_bytes(b"one\n"); id = self.put("It waters daily.",part="rules")
+        with core.store() as c: c.execute("UPDATE app_notes SET path='atlas/garden.py',mark=? WHERE id=?",(app_notes.mark("atlas/garden.py"),id))
+        self.assertNotIn("unchecked",self.told()); self.assertFalse(self.see()["notes"][0]["stale"])
+        code.write_bytes(b"two\n"); self.assertIn("(unchecked: the file changed since)",self.told()); self.assertTrue(self.see()["notes"][0]["stale"])
     def test_setting_aside_keeps_the_words_and_deleting_takes_them_out(self):
         id = self.put("The newest is shown first."); at = f"app-notes/line/{id}"
         self.assertTrue(self.ok("owner",at+"/aside",revision=1)["archived"]); self.assertNotIn("newest",self.told())
-        self.ok("owner",at+"/back",revision=2); self.refused(409,"owner",at+"/delete",revision=1); self.ok("owner",at+"/delete",revision=3); self.assertEqual([],self.rows())
+        self.ok("owner",at+"/back",revision=2); self.refused(409,"owner",at+"/delete",revision=1); self.ok("owner",at+"/delete",revision=3); self.assertEqual(([],[]),self.rows())
         with core.store(False) as c: logs = str(c.execute("SELECT * FROM request_log").fetchall()+c.execute("SELECT * FROM audit").fetchall())
         self.assertNotIn("newest is shown",logs.lower(),"a log still holds deleted words")
     def test_only_the_owner_reads_statements_and_nothing_is_added_or_rewritten(self):
