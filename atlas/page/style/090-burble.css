@@ -4,3 +4,6 @@
 @media(min-width:700px){.zones{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.zones.cols1{grid-template-columns:minmax(0,1fr)}.zones.cols2,.zones.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){.zones.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* A link inside a sentence is as tall to a finger as a button, without pushing the lines of the sentence apart. */
 .find p>a.away,form.host p>a,p.plan>a{display:inline;min-height:0;padding-block:13px}
+/* Boards as Atlas read them (BURBLE-06): one load on a phone until Later loads is pressed, three beside each other on a wide screen. */
+.loads .board{display:block}.loads .board>strong{margin-right:12px}.loads .board>a{float:right}.loads .lb{clear:both}.load summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 0;border-top:1px solid var(--line)}.load summary>*{min-width:0;overflow-wrap:anywhere}.load summary>small{grid-column:1/-1}.load p{color:var(--soft)}.lb:not(.open) .load:nth-child(n+2){display:none}.loads .later,.loads .age{display:block;margin:4px 0}
+@media(min-width:700px){.lb:not(.open) .load:nth-child(-n+3){display:block}.loads .later.few{display:none}}

@@ -62,7 +62,7 @@ A pending purchase can return as a new row once posted, without your changes.
 
 ## The other apps
 
-- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own page. To add one, press **Get the directory** under **Load boards** and type its name. It is weather arithmetic, not a safety decision.
+- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's page. **Show boards inside Atlas** does so. To add a board, press **Get the directory** under **Load boards**. Weather arithmetic, not a safety decision.
 - **Food** shows what you can cook from what you have, and what to buy where. Tap what you have, and again when it is gone. **Add a receipt** takes prices by Scan Text on your iPhone.
 - **Income experiments** tests ways of earning on paper. Each ends with keep going, stop or promising. Your costs and auction searches are under **Settings**. Atlas never buys or bids.
 - **GigCheck** is set aside. It shows once a shift is stored.

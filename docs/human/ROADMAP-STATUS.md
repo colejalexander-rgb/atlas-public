@@ -36,11 +36,11 @@ Built, and not yet seen working for real.
 
 | Area | To do |
 |---|---|
-| Server | Sign in at Google for the hourly copies. See automatic updates install one by themselves. See a real stop send an email. Rehearse bringing back one app. See a late backup on Status. Install the network program. The steps left in [HOME.md](HOME.md) |
+| Server | See a real stop send an email. Rehearse bringing back one app. See a late backup on Status. The steps left in [HOME.md](HOME.md). The program for live network speeds is off while a fault in it is fixed |
 | iPhone | Look at an open app, the redesigned screens, the screen fixes and the pull requests with real data. Try the keyboard, date pickers, notch and Home Screen |
 | Job Search | A week on your own records: limits, picks, applying, interviews and what gets answers. Say yes to the rating settings. Look at each job source, the first LinkedIn and Indeed run, Rippling, iCIMS and one added link. Fetch the public employer list |
 | Finance | Use the changes, loans, balances and subscriptions. Check the speed of a save and a real break at a bank. Say whether an old account is closed. A bank that stays stuck on old rows is not noticed yet |
-| Other apps | Open a real load board, try Food with your kitchen, look up 20 real resale items and use the income experiments and What's new |
+| Other apps | Switch on **Show boards inside Atlas** and check a real load board, try Food with your kitchen, look up 20 real resale items and use the income experiments and What's new |
 | Agents and Development | More real jobs, and one sent back. Record a first real feature. Compare AI use with the providers' records |
 | Assistants | Try the shared memory in the phone apps |
 

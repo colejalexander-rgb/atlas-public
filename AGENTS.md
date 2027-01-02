@@ -1,6 +1,6 @@
 # Working in Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 These rules hold for every assistant and agent. Provider files such as CLAUDE.md or codex.md only point here. A new standing rule from Cole for assistants goes into this file, not only into a chat, project settings or a provider's memory.
 
