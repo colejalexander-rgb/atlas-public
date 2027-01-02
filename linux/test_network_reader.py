@@ -1,5 +1,6 @@
 """The network reader: made-up counts, never a real card or a real Atlas."""
-import contextlib, io, tempfile, unittest
+import contextlib, gc, io, tempfile, threading, tracemalloc, unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import patch
 import network_reader as n, reporter
@@ -15,6 +16,12 @@ def computer(d):
         (root/"sys/class/net"/name).mkdir(parents=True)
         if real: (root/"sys/class/net"/name/"device").mkdir()
     return root
+
+class Takes(BaseHTTPRequestHandler):
+    """A made-up Atlas that takes every reading."""
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"])); self.send_response(200); self.send_header("Content-Length","0"); self.end_headers()
+    def log_message(self,*a): pass
 
 class Reading(unittest.TestCase):
     def test_only_real_cards_are_sent(self):
@@ -41,6 +48,20 @@ class Reading(unittest.TestCase):
             for code in (401,403):
                 with self.assertRaises(SystemExit) as ended: answered(code)
                 self.assertTrue(ended.exception.code)      # not zero, so systemd starts it again, which reads the sign-in anew
+    def test_many_sends_keep_no_memory(self):
+        """It runs for months. With the cleaner off, as when Python is late with it, what each send left behind would add up."""
+        server = HTTPServer(("127.0.0.1",0),Takes); threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as d:
+            root,base = computer(d),f"http://127.0.0.1:{server.server_port}"
+            def send(times):
+                for _ in range(times): self.assertEqual(n.once(root,base,"made-up"),(None,n.EVERY))
+            send(20)      # what is made once
+            gc.collect(); gc.disable(); tracemalloc.start()
+            try:
+                send(200); kept = tracemalloc.get_traced_memory()[0]
+            finally: tracemalloc.stop(); gc.enable()
+        self.assertLess(kept,400_000,f"200 sends left {kept} bytes behind")
     def test_unreadable_is_not_sent_as_nothing(self):
         with tempfile.TemporaryDirectory() as d, patch.object(reporter,"send") as send:
             self.assertEqual(n.once(Path(d),"http://127.0.0.1:8876","made-up"),("The network cards cannot be read",n.AWAY))
