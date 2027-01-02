@@ -57,7 +57,7 @@ class Signs(unittest.TestCase):
             g = m.Games(); self.assertEqual((g.seen(None),g.seen(None)),(False,True))
     def test_unreadable_counters_are_not_no_game(self):
         with patch.object(m,"steam_game",lambda:False),patch.object(m,"full_screen",lambda:False),patch.object(m,"engines",lambda:""):
-            self.assertIsNone(m.Games().seen(None))
+            g = m.Games(); self.assertEqual((g.seen(None),g.seen(None)),(False,None))
 
 class Settings(unittest.TestCase):
     def setUp(self):

@@ -61,14 +61,16 @@ def graphics(text,own):
 
 class Games:
     """Whether a game runs. Any one sign is enough. Not knowing counts as a game, so the card is never held against one."""
-    def __init__(self): self.busy = 0
+    def __init__(self): self.busy,self.unread = 0,0
     def seen(self,own):
         signs = [steam_game(),full_screen()]
         try: used = graphics(engines(),own)
         except (OSError,subprocess.SubprocessError): used = None
         self.busy = self.busy+1 if used is not None and used>=BUSY else 0
+        self.unread = self.unread+1 if used is None else 0
         if True in signs or self.busy>=2: return True
-        return None if used is None else False      # without the counters a windowed game outside Steam is unseen
+        # Without the counters a windowed game outside Steam is unseen. One slow reading does not count.
+        return None if self.unread>=2 or (used is None and None in signs) else False
 
 # ─── The settings ────────────────────────────────────────────────────────────
 def settings(folder):
@@ -187,7 +189,9 @@ def main(argv=None):
         if len(dns_reporter.secret(folder/"key","key"))<32: raise Unready("The key must be at least 32 characters")
         if a.check:
             if tell(s,token,"off") is None: raise Unready("Atlas did not answer")
-            return print(f"Settings are read and Atlas took the sign-in. Game now: { {True:'yes',False:'no',None:'cannot tell'}[Games().seen(None)]}")
+            games = Games(); games.seen(None); game = games.seen(None)      # twice, as the counters are judged on two looks
+            if game is None: raise Unready("Cannot tell whether a game runs, so the model would never start")
+            return print(f"Settings are read and Atlas took the sign-in. Game now: {'yes' if game else 'no'}")
         for _ in range(30):      # a copy that is ending still holds the name
             if alone(): break
             time.sleep(1)

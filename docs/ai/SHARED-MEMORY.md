@@ -34,4 +34,4 @@ The memory is plain files in the owner's private GitHub repository. A chat reads
 
 ## Not shown yet
 
-A fact starting in Claude, a chat looking unasked, the phone apps, a restart, the computer off, a lost answer or connection, a restore in an app, a cancelled sign-in, a second person.
+A fact starting in Claude, unasked looking, phone apps, restart, computer off, lost answer or connection, restore in an app, cancelled sign-in, second person.

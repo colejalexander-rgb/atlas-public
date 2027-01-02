@@ -4,7 +4,7 @@
 
 *State: off. Waits for the owner's yes to the setup on the desktop, then the trial.*
 
-## LOCAL-01 v1
+## LOCAL-01 v2
 
 2 January 2027. [Issue 226](https://github.com/colejalexander-rgb/atlas-public/issues/226), batch L2 of issue 242, the sprint the owner queued. Large: a program that listens on the desktop, and private text. Starts at 0506c823.
 
@@ -41,6 +41,6 @@ Made-up records, no game running. `install/model_trial.py` prints speed and qual
 | A game started: state reads waiting, card memory free (Task Manager) | within a minute |
 | Desktop asleep: the chat says why, the rest of Atlas works | yes |
 
-If quality fails, set up with `-Build IQ3_XXS` (2 GB more) and repeat.
+If quality fails, repeat with `-Build IQ3_XXS` (2 GB more).
 
 **Not proven.** Anything on Windows, the real model and the server reaching it.

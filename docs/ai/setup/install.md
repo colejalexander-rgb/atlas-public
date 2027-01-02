@@ -12,6 +12,8 @@ The plan reads a Windows computer and says what is ready. The rehearsal installs
 
 ## Plan, on Windows
 
+Read the plan before touching a host.
+
 From a new, clean checkout outside every existing app, in an ordinary PowerShell window:
 
     powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install\Start-AtlasPlan.ps1
@@ -63,4 +65,4 @@ Each round is compared with its own A. "Too noisy, repeat" means that the rounds
 
 ## Still to check for real
 
-The plan under Windows PowerShell 5.1, Docker Desktop through a restart, a restore from a copy kept elsewhere, and on Linux the encrypted backup with its destination off.
+The plan under PowerShell 5.1, Docker Desktop through a restart, restoring a copy kept elsewhere, and Linux's encrypted backup with its destination off.

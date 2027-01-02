@@ -25,6 +25,10 @@ function Fetch($url, $file, $sum) {
 }
 # Also doubles the curly quotes that end a string in PowerShell.
 function Quote($text) { "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($text) + "'" }
+function Private($file) {
+    & icacls $file /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not make $file private" }
+}
 function AsAdministrator($lines) {
     $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$ErrorActionPreference='Stop'`n" + ($lines -join "`n")))
     $done = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-EncodedCommand', $code
@@ -57,6 +61,7 @@ if ($NewSignIn -or -not (Test-Path $token)) {
     $said = (Read-Host 'Paste the model-host sign-in from Atlas').Trim()
     if ($said.Length -lt 20) { throw 'That is not a sign-in' }
     Set-Content $token $said -NoNewline -Encoding ascii
+    Private $token
 }
 # Named by the version, so that a newer one is downloaded and unpacked beside the old.
 $version = ($llama -split '/')[-2]
@@ -81,10 +86,8 @@ if (-not (Test-Path $key)) {
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     Set-Content $key (($bytes | ForEach-Object { '{0:x2}' -f $_ }) -join '') -NoNewline -Encoding ascii
 }
-foreach ($secret in $key, $token) {
-    & icacls $secret /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not make $secret private" }
-}
+Private $key
+Private $token
 @{ atlas = $Atlas; host = $desk; name = "qwen4-35b-$($Build.ToLower())"; server = $exe; model = $model; table = $table } |
     ConvertTo-Json | Set-Content (Join-Path $Folder 'config.json') -Encoding utf8
 
