@@ -115,7 +115,7 @@ Linux rehearsals with fake programs: `python agents.py`, `smoke_worker.py`, `smo
 
 ## The page
 
-[index.html](../../atlas/index.html) is the frame, and [page/script](../../atlas/page/script) and [page/style](../../atlas/page/style) hold one part per area. [page_parts.py](../../atlas/page_parts.py) joins them by name, and app.py allows only that script, by its hash.
+[index.html](../../atlas/index.html) is the frame, and [page/script](../../atlas/page/script) and [page/style](../../atlas/page/style) hold one part per area. [page_parts.py](../../atlas/page_parts.py) joins them by name, and app.py allows only that script, by its hash. The browser may keep the page, which holds no records, and asks at each load whether it changed. Back never shows it unasked (SPEED-06).
 
 - A name at the top of one part is known in all of them and may exist only once.
 - A new area is a file with a free number.
