@@ -49,6 +49,7 @@ LOOPS = tuple("""
     auctions
     strategy_lab
     advisors
+    live
     """.split())
 
 def tables(c):
