@@ -45,7 +45,8 @@ def check(c):
     """Compare the latest readings with what has already been told."""
     now = core.now()
     woke(now)
-    c.execute("DELETE FROM planned WHERE until<=?",(now,))
+    # Nothing is written where nothing changes: an open page reads again at every write it is told of (LIVE-6).
+    if c.execute("SELECT 1 FROM planned WHERE until<=?",(now,)).fetchone(): c.execute("DELETE FROM planned WHERE until<=?",(now,))
     plans = {s for s, in c.execute("SELECT source FROM planned")}
     old = {(s,k):dict(told=t,clear=x,held=h,opened=o,text=text,times=n,missing=m) for s,k,t,x,h,o,text,n,m in
            c.execute("SELECT source,key,told,clear_since,held,opened,text,times,missing_since FROM alerts")}
@@ -84,8 +85,10 @@ def check(c):
             else:
                 # Not knowing any more is neither a new problem nor what was told, so the told words stay for the recovery.
                 fainter = (row["told"],level)==("problem","unknown")
-                c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
-                    (row["text"] if fainter else a["text"],held,row["clear"] is not None and not fainter,name,key))
+                text = row["text"] if fainter else a["text"]
+                if (text,held,None,None)!=(row["text"],row["held"],row["clear"],row["missing"]):
+                    c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
+                        (text,held,row["clear"] is not None and not fainter,name,key))
             waited = level=="problem" or now-row["opened"]>=GRACE
             quiet = starting and key=="contact" and heard.get(name,now)<started
             if not held and not quiet and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):

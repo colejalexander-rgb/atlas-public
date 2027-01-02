@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from api_case import ApiCase
-import alerts, app
+import alerts, app, storage
 
 MIN,HOUR = 60,3600
 class Alerts(ApiCase):
@@ -31,6 +31,12 @@ class Alerts(ApiCase):
     def test_a_repeated_problem_is_told_once(self):
         for _ in range(20): self.report(down=["web"]); self.later(MIN)
         self.assertEqual(self.told(),[("problem",["pc: web is stopped"])])
+    def test_a_check_that_finds_nothing_new_writes_nothing(self):
+        # An open page reads again at every write it is told of (LIVE-6).
+        self.report(down=["web"]); self.later(30)
+        seen,_ = storage.written_since(None); self.later(30); self.later(30)
+        self.assertEqual(storage.written_since(seen)[1],[])
+        self.planned(); self.later(9*HOUR); self.assertEqual(self.view()["planned"],[],"A plan that is over still goes")
     def test_problems_found_together_are_one_notice(self):
         self.report(down=["web","db"],disk_pct=95)
         self.assertEqual(self.kinds(),["problem"]); self.assertEqual(len(self.told()[0][1]),3)
