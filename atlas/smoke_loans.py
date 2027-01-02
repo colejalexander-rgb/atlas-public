@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         if wanted: comes(lambda:wanted in fin.inner_text(),True); expect(wanted in fin.inner_text(),f"never came: {wanted!r}")
     # Without the private settings nothing is known, and each card says so.
     bring(files(loan(),BIKE)); sign_in(page,url); section(page,"Apps","Finance"); cash.wait_for()
-    for at in (owed,cash): has(at,"Not known","private settings are missing","atlas/ledger_settings.py"); expect("$" not in at.inner_text(),"LOAN-6 an amount without settings: "+at.inner_text())
+    for at in (owed,cash): has(at,"Not known","private settings that Atlas sorts your transactions with are missing"); expect("$" not in at.inner_text(),"LOAN-6 an amount without settings: "+at.inner_text())
     expect(owed.get_by_role("button",name="Change the loan ").count()==2,"LOANEDIT-6 without settings a loan cannot be changed")
     # By hand. The boat: 1,000.00 at 0 percent in four payments. The bicycle: 10.00, 18.91 and 6.64 of interest, and 235.55 on 28 February.
     run(ledger_settings,OWNER,"--url",url); page.evaluate("fin.day='';loadFin()"); comes(lambda:"All paid off by" in owed.inner_text(),True)

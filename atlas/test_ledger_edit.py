@@ -331,4 +331,51 @@ class Sync(BankCase):
         files = self.files(); self.assertNotIn(new,files[DATA]["transactions"]); self.assertEqual(3,len(files[DATA]["transactions"]))
         self.assertEqual(["ignore"],list(files[RULES]["overrides"].values()))
 
+class Answers(Case):
+    """FIN-18: the two answers the Finance page asks for are stored in the private settings."""
+    OWN = dict(profile=dict(employerMatch="feldspar",reimbursementBelow=150,autoWorkTravel=True),words=dict(lenders=["pumice"]),plan=dict(billWords=["dulcimer"]))
+    def settings(self): text = self.get("owner","ledger/settings")["settings"]; return None if text is None else json.loads(text)
+    def upload(self,given): self.ok("owner","ledger/settings",settings=json.dumps(given))
+    def answer(self,setting,words,code=200,**more): return self.edit("answer",code,setting=setting,words=words,**more)
+    def test_one_list_changes_and_undo_puts_it_back(self):
+        """ASK-2."""
+        self.upload(self.OWN); before = self.files()
+        self.assertEqual(1,self.answer("unlistedCards",["  example   bank "])["changed"])
+        self.assertEqual({**self.OWN,"plan":dict(billWords=["dulcimer"],unlistedCards=["example bank"])},self.settings())
+        self.assertEqual("answer",self.screen()["edit"]["undo"]["what"]); self.assertEqual(before,self.files())
+        self.answer("neverBills",[]); self.assertEqual([],self.settings()["plan"]["neverBills"])
+        self.assertEqual(0,self.answer("neverBills",[])["changed"])
+        self.answer("unlistedCards",["example bank","*yew bank*"]); self.assertEqual(["example bank","*yew bank*"],self.settings()["plan"]["unlistedCards"])
+        self.undo(); self.assertEqual(["example bank"],self.settings()["plan"]["unlistedCards"])
+        self.undo(); self.undo(); self.assertEqual(self.OWN,self.settings()); self.assertIsNone(self.screen()["edit"]["undo"])
+    def test_without_a_plan_or_any_settings_undo_leaves_none_behind(self):
+        """ASK-2."""
+        self.assertIsNone(self.settings()); self.answer("neverBills",["kite club"]); self.assertEqual(dict(plan=dict(neverBills=["kite club"])),self.settings())
+        self.undo(); self.assertIsNone(self.settings())
+        self.upload(dict(words={})); self.answer("unlistedCards",[]); self.undo(); self.assertEqual(dict(words={}),self.settings())
+    def test_what_is_refused_saves_nothing(self):
+        """ASK-3."""
+        self.upload(self.OWN)
+        for words in (["ab"],["x"*121],["kite*club"],[5],"kite club",["kite\x07club"],["ghp_"+"a1B2"*9]): self.answer("neverBills",words,422)
+        self.answer("billWords",["kite club"],422); self.answer("neverBills",["word"]*501,422)
+        stale = self.screen()["edit"]["version"]; self.upload({**self.OWN,"words":{}})
+        self.assertIn("changed since",self.answer("neverBills",[],409,version=stale))
+        self.assertEqual({**self.OWN,"words":{}},self.settings()); self.assertIsNone(self.screen()["edit"]["undo"])
+        self.scoped("r","read"); r = self.post("r","ledger/edit/change",version="x",change=json.dumps(dict(op="answer",setting="neverBills",words=[]))); self.assertEqual(403,r.status_code)
+    def test_a_repeated_request_counts_once(self):
+        """ASK-3."""
+        version = self.screen()["edit"]["version"]
+        for _ in range(2): self.answer("neverBills",["kite club"],rid="again",version=version)
+        self.undo(); self.assertIsNone(self.screen()["edit"]["undo"])
+    def test_a_new_file_wins_and_undo_cannot_bring_an_old_answer_back(self):
+        """ASK-3."""
+        self.edit("row",id="t1",category="dining"); self.upload(self.OWN); self.answer("neverBills",["kite club"])
+        new = dict(words={},plan=dict(neverBills=["paper shop"])); self.upload(new)
+        self.assertEqual("transaction",self.screen()["edit"]["undo"]["what"])
+        self.undo(); self.assertEqual(new,self.settings())
+    def test_an_answer_does_not_stop_an_import(self):
+        """ASK-3."""
+        self.answer("neverBills",[]); self.ok("owner","ledger/import",records=shape.write(records()),replace=True)
+        self.assertEqual([],self.settings()["plan"]["neverBills"])
+
 if __name__=="__main__": unittest.main()

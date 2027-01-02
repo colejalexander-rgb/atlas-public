@@ -50,7 +50,7 @@ function finLoanForm(id,was){
   // The same matching as the figures use, with what is typed so far.
   const looks=()=>{
    const n=texts().length||lender.value.trim()?FinanceLoans.claimed(fin.files,fin.work.own,{now:fin.work.now,loan:{...was,id:String(was?.id??'').trim()||'new loan',name:'x',lender:lender.value,matchText:texts().join(', '),balanceAsOf:day.value,monthlyPayment:finValue(pay.value),dueDay:due.value}}):undefined
-   hint.textContent=n===undefined?'The text finds the payments, so that they come off the balance and do not count as spending. Put a comma between two texts.':n===null?'Which payments fit this loan is not known, because private settings are missing.':
+   hint.textContent=n===undefined?'The text finds the payments, so that they come off the balance and do not count as spending. Put a comma between two texts.':n===null?'Which payments fit this loan is not known, because private settings are missing. This page cannot add them yet.':
     [many(n.taken,'payment out fits','payments out fit')+' this loan, '+n.after+' of them after the day of the balance. '+(n.after?'Those come off the balance.':'Nothing comes off the balance.'),
      n.taken?(n.spending?n.spending+' of them do not count as loan payments, because a choice or a rule says otherwise.':'They count as loan payments, not as spending.'):'',
      n.shared?many(n.shared,'payment also fits','payments also fit')+' another loan. Unless the amount and the due day tell them apart, they come off neither and can count as spending.':'',

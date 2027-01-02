@@ -581,7 +581,7 @@
     const missed = unknownSpending.length ? null : older.detectMissedPayments(transactions, settings, today);
 
     const { missing: noList, refused } = base.plan, needs = (...lists) => [...lists, "plan"].map((key) => refused[key]).filter(Boolean).concat(noList.filter((name) => lists.includes(name.slice(5))));
-    const noBillWords = needs("billWords").map((text) => issue("missing_settings", `Some suggestions may be missing. ${text === "plan.billWords" ? "plan.billWords was not supplied." : text}`));
+    const noBillWords = needs("billWords").map((text) => issue("missing_settings", `Some suggestions may be missing. ${text === "plan.billWords" ? "Atlas has no list of your own words that mark a bill." : text}`));
 
     const runwayPlan = { ...sanitizeRunway(rawRunway), dismissed }, noted = { cards: [], mixed: [], starts: [], took: new Map(), often: new Set() };
     const unknownRunway = [...unknownSpending, ...needs("unlistedCards", "neverBills"), ...base.noAccounts, ...(runwayPlan.items.length ? [] : ["No commitments are entered."])];

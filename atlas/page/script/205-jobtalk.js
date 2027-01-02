@@ -173,7 +173,7 @@ async function talkMoney(){
   else{
    const files=JSON.parse(d.records),p=FinancePlan.plan(files,d.settings?JSON.parse(d.settings):null,{now:new Date()}),newest=Object.values(files['finance-data'].transactions).reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=p.today&&r.date>m?r.date:m,'')
    if(!newest||daysOld(newest)>FinanceFigures.parts.RECORDS_OLD_DAYS)found={why:'The records in Finance are too old'}
-   else if(!p.runway.value){const why=p.runway.unknown.find(t=>!/^(words|profile|plan)\.\w+$/.test(t));found={why:why?'Finance cannot say. '+why:'Finance cannot say, because private settings are missing'}}
+   else if(!p.runway.value){const why=p.runway.unknown.find(t=>!finSettingName(t));found={why:why?'Finance cannot say. '+finPlain(why):p.runway.unknown.every(t=>t.startsWith('plan.'))?'Finance cannot say until you answer its question on How long the cash lasts':'Finance cannot say, because private settings are missing'}}
    else found={goes:p.runway.value.spending,doubts:p.runway.doubts.length+(p.runway.value.attention||[]).filter(a=>['charged_after_cancel','payment_not_seen','card_gap'].includes(a.kind)).length}
   }
  }catch(e){found={why:'Finance could not be read. '+e.message}}

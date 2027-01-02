@@ -18,6 +18,8 @@ from core import Request, Strict, authenticate, digest, fail, mutate, stamp, sto
 
 router = APIRouter(prefix="/v1/ledger/edit")
 SETTINGS,BUDGET = "analysis-settings","budget-settings"
+# The owner's private settings beside the records, for the two answers the page asks for (FIN-18).
+PRIVATE = "private-settings"
 KINDS = ("expense","income","reimbursable","reimbursement_received","debt_payment","transfer","unresolved_credit","ignore")
 # The categories the older app has when the records name none.
 CATEGORIES = "housing utilities groceries dining transportation car insurance subscriptions shopping entertainment travel health alcohol fees_interest reimbursement other uncategorized".split()
@@ -33,8 +35,9 @@ def state(c,files):
     """The version of everything that can be changed here, and the change an undo would take back. The bank's rows are not in
     it, so a sync does not make a page out of date."""
     changes = c.execute("SELECT id,undone IS NOT NULL FROM ledger_changes ORDER BY id").fetchall()
+    private = c.execute("SELECT settings FROM ledger_about").fetchone()[0]
     last = c.execute("SELECT at,what FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
-    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),files.get(shape.RECORDS,{}).get("manualLoans") or {},changes])),undo=last and dict(at=last[0],what=last[1]))
+    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),files.get(shape.RECORDS,{}).get("manualLoans") or {},private,changes])),undo=last and dict(at=last[0],what=last[1]))
 
 def plain(value):
     """One line. A secret does not belong in a name."""
@@ -152,7 +155,20 @@ class Checked(Strict):
     @field_validator("day")
     @classmethod
     def real_day(cls,value): return past(value)
-CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel|Balance|Retirement|Checked,Field(discriminator="op")])
+class Answer(Strict):
+    op:Literal["answer"]
+    setting:Literal["unlistedCards","neverBills"]
+    words:list[Annotated[str,Field(min_length=3,max_length=120)]]=Field(max_length=500)      # [] says there are none
+    @field_validator("words",mode="before")
+    @classmethod
+    def each(cls,value): return [plain(word) for word in value] if isinstance(value,list) else value
+    @field_validator("words")
+    @classmethod
+    def text_only(cls,value):
+        # As figures.js reads a word. A star lets it run on, at either end only.
+        if any("*" in re.sub(r"^\*|\*$","",word) for word in value): raise ValueError("holds a star inside a word")
+        return value
+CHANGE = TypeAdapter(Annotated[Answer|Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel|Balance|Retirement|Checked,Field(discriminator="op")])
 
 def read(files,path):
     node = files
@@ -314,11 +330,24 @@ def retirement(files,given):
     path = (SETTINGS,"profile"); was = held(files,path,dict); new = dict(retirementBalance=shape.number(given.cents),retirementAsOf=given.asOf)
     if amount(was.get("retirementBalance"))==given.cents: new.pop("retirementBalance")
     return "retirement",[((*path,name),[value]) for name,value in new.items()] if was else [(path,[new])]
+def answer(files,given):
+    path = (PRIVATE,"plan")
+    # Where no plan is held the whole of it is new, so that undo leaves none behind.
+    if not held(files,path,dict): return "answer",[(path,[{given.setting:given.words}])]
+    return "answer",[((*path,given.setting),[given.words])]
+def private(c):
+    text = c.execute("SELECT settings FROM ledger_about").fetchone()[0]
+    return ledger.private(text) if text else {}
+def keep_private(c,given):
+    text = shape.write(given) if given else None
+    if text: ledger.private(text)      # the same limits as a stored file
+    if text and len(text)>ledger.MOST_SETTINGS: fail(422,"The private settings would be too large. Nothing was saved")
+    c.execute("UPDATE ledger_about SET settings=?,settings_at=?",(text,stamp() if text else None))
 def counted(files):
     """A day that a sync already kept shows the balances as they are now. Without one, the next sync brings them in."""
     data = files[shape.RECORDS]; day = bank.today(); kept = data.get("balanceSnapshots")
     if day and isinstance(kept,list) and all(isinstance(s,dict) for s in kept) and any(s.get("date")==day for s in kept): bank_merge.snapshot(data,day)
-OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel,balance=balance,retirement=retirement,checked=checked)
+OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel,balance=balance,retirement=retirement,checked=checked,answer=answer)
 
 NEAR,FAR = 7,14        # how many days old the balance may be that "a week ago" starts from
 @router.get("/week")
@@ -377,6 +406,7 @@ def change(req:Change,authorization:str|None=Header(None)):
             where = next((str(x) for x in reversed(wrong["loc"]) if isinstance(x,str)),"change")
             fail(422,f"Nothing was saved. {where}: {wrong['msg'].removeprefix('Value error, ')}")
         files = current(c,req)
+        if given.op=="answer": files[PRIVATE] = private(c)
         what,wanted = OPS[given.op](files,given)
         cells = [[path,read(files,path),new] for path,new in wanted]
         differ = [cell for cell in cells if not shape.same(cell[1],cell[2])]
@@ -389,7 +419,8 @@ def change(req:Change,authorization:str|None=Header(None)):
         if given.op!="account": cells = differ
         for path,_,new in cells: write(files,path,new)
         if what in ("balance","account"): counted(files)
-        store(c,files)
+        if what=="answer": keep_private(c,files[PRIVATE])
+        else: store(c,files)
         c.execute("INSERT INTO ledger_changes(at,what,cells) VALUES(?,?,?)",(stamp(),what,shape.write(cells)))
         return dict(changed=1)
     return mutate(authorization,"owner","ledger:edit",req,op)
@@ -401,6 +432,7 @@ def undo(req:Undo,authorization:str|None=Header(None)):
         last = c.execute("SELECT id,cells,what FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
         if not last: fail(409,"There is no change to undo")
         cells = json.loads(last[1])
+        if last[2]=="answer": files[PRIVATE] = private(c)
         # The bank feeds the account since the balance was typed, so its own balance stays.
         if last[2]=="balance" and not typed(files,cells[0][0][2]): cells = []
         for path,was,_ in reversed(cells): write(files,path,was)
@@ -409,7 +441,8 @@ def undo(req:Undo,authorization:str|None=Header(None)):
         if len(cells)==1 and path[:2]==[SETTINGS,"accountTypeOverrides"] and not was:
             for name,value in (("type","other"),("subtype","")): write(files,[shape.RECORDS,"accounts",path[2],name],[value])
         if last[2] in ("balance","account"): counted(files)
-        store(c,files)
+        if last[2]=="answer": keep_private(c,files[PRIVATE])
+        else: store(c,files)
         c.execute("UPDATE ledger_changes SET undone=? WHERE id=?",(stamp(),last[0]))
         return dict(undone=1)
     return mutate(authorization,"owner","ledger:undo",req,op)
