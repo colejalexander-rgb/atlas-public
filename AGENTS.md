@@ -46,7 +46,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 - Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
 - Merge with **Create a merge commit**. Never squash or rebase, because the spec checker looks up commits. Never push to main.
 - Commit with a no-reply address as author and committer, such as `Claude <noreply@anthropic.com>`, never Cole's own.
-- Add the trailers `AI-Provider: NAME` and `AI-Model: NAME` for the actual provider and model, also on conflict resolutions. Mark mixed work `AI-Model: Mixed` and omit what you do not know (LOC-01 in SPEC.md).
+- Add the trailers `AI-Provider: NAME` and `AI-Model: NAME` for the actual provider and model, also on conflict resolutions. Mark mixed work `AI-Model: Mixed` and omit what you do not know (LOC-01 in docs/ai/apps/lines.md).
 
 **A merge to main is a deployment.** The installed Atlas updates itself from main without asking Cole, so merge only what may run there now.
 
