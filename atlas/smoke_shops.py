@@ -55,8 +55,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A lost answer to an undo does not take back a second change, and a change made elsewhere shows.
     gone = []
     def once(r): gone.append(1); (r.fetch(),r.abort()) if len(gone)==1 else r.continue_()
-    page.route("**/v1/shops/undo",once); seq = now()["undo"]["seq"]; app.locator(".buyline button").click(); says("Undone","a lost undo is not settled"); expect(len(gone)==1 and now()["undo"]["seq"]<seq,"a lost undo is not one undo"); page.unroute("**/v1/shops/undo")
-    call("shops/items",dict(today=date.today().isoformat(),id="elsewhere",name="Added on another screen",request_id="e")); app.get_by_text("Added on another screen").wait_for()
+    page.route("**/v1/shops/undo",once); seq = now()["undo"]["seq"]; page.evaluate("tellBuy('')"); app.locator(".buyline button").click(); says("Undone","a lost undo is not settled"); expect(len(gone)==1 and now()["undo"]["seq"]<seq,"a lost undo is not one undo"); page.unroute("**/v1/shops/undo")
+    call("shops/items",dict(today=date.today().isoformat(),id="elsewhere",name="Added on another screen",request_id="e")); button("Got it: Added on another screen").wait_for()
     view("Settings"); app.get_by_text("What the figures mean").wait_for()
     # Food leads here, and this app to nothing outside.
     section(page,"Apps","Food"); food = page.locator("#food"); food.get_by_role("button",name="Fill my kitchen").wait_for(); food.locator(".apptabs").get_by_text("Shopping",exact=True).click(); food.get_by_role("button",name="Whole list in Shopping").click(); button("Got it: USB cable").wait_for()
