@@ -49,13 +49,9 @@ jobs:
       - run: python -m pip install -r atlas/requirements.txt
       - run: docker build -f atlas/box.Dockerfile -t atlas-box .
       - name: Try to break out of the agents' sandbox
-        run: ATLAS_NEEDS_BOX=1 python -m unittest -v test_box
+        run: ATLAS_NEEDS_BOX=1 python -m unittest test_box
         working-directory: atlas
-      - run: docker build -f atlas/gate.Dockerfile -t atlas-gate .
       - run: docker build -f atlas/box-claude.Dockerfile -t atlas-box-claude .
-      - name: Try to get past the agents' gateway, and rehearse the real program against a stand-in
-        run: ATLAS_NEEDS_BOX=1 ATLAS_NEEDS_CLAUDE=1 python -m unittest -v test_gate
-        working-directory: atlas
       - run: docker build -f atlas/box-atlas.Dockerfile -t atlas-box-atlas .
       - name: Atlas's own tests run in the sandbox that its agents get
         run: |
@@ -67,9 +63,27 @@ jobs:
           with Box("atlas-box-atlas") as b:
               b.put("."); sys.exit(subprocess.run(b.command(agents_home.ATLAS["tests"]["core"])).returncode)
           EOF
+  gateway:
+    if: vars.ATLAS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r atlas/requirements.txt
+      - run: docker build -f atlas/box.Dockerfile -t atlas-box .
+      - run: docker build -f atlas/gate.Dockerfile -t atlas-gate .
+      - run: docker build -f atlas/box-claude.Dockerfile -t atlas-box-claude .
+      - name: Try to get past the agents' gateway, and rehearse the real program against a stand-in
+        run: ATLAS_NEEDS_BOX=1 ATLAS_NEEDS_CLAUDE=1 python -m unittest test_gate
+        working-directory: atlas
       - run: docker build -f atlas/Dockerfile -t atlas-agents-test-atlas . && docker build -f atlas/agents.Dockerfile -t atlas-agents-test-agents .
       - name: Start the loop's home beside a made-up Atlas (TEAM-03)
-        run: cd install && ATLAS_NEEDS_AGENTS=1 python -m unittest -v test_agents_docker
+        run: cd install && ATLAS_NEEDS_AGENTS=1 python -m unittest test_agents_docker
   image:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -85,18 +99,12 @@ jobs:
         run: |   # The build never fails over the chart, so this is where a broken count shows.
           counted=$(docker compose run --rm --no-deps -T atlas python -c 'import json; print(json.load(open("loc.json"))["revision"])' </dev/null)
           test "$counted" = "$(git rev-parse HEAD | cut -c1-12)"
-      - name: Run every Atlas test in the image, a few files at a time
-        run: |   # The slowest file goes first. Each group prints its own output in one piece. xargs fails when any group fails.
-          set -o pipefail
-          (cd atlas && ls test_hostile.py && ls test_*.py | grep -vx test_hostile.py) | sed 's/\.py$//' | xargs -P 4 -n 2 sh -c '
-            said=$(docker compose run --rm --no-deps -T atlas python -m unittest -v "$@" 2>&1 </dev/null); code=$?
-            printf "%s\n" "== $*" "$said"; exit $code' sh
       - name: Update a made-up Atlas for real, and take back a version that does not work (UPDATE-01)
         run: |
           python -m pip install -r atlas/requirements.txt
-          cd install && ATLAS_NEEDS_UPDATES=1 ATLAS_TEST_FROM=$(git rev-parse HEAD^1) python -m unittest -v test_updater_docker
+          cd install && ATLAS_NEEDS_UPDATES=1 ATLAS_TEST_FROM=$(git rev-parse HEAD^1) python -m unittest test_updater_docker
       - name: Try to get from the program for LinkedIn and Indeed at Atlas or a network (JOB-10)
-        run: cd install && ATLAS_NEEDS_WORDS=1 python -m unittest -v test_words_docker
+        run: cd install && ATLAS_NEEDS_WORDS=1 python -m unittest test_words_docker
       - name: Start the desktop rehearsal, ask it two questions and stop it
         run: |
           ATLAS_OWNER_TOKEN=$(openssl rand -hex 32); export ATLAS_OWNER_TOKEN
@@ -107,6 +115,28 @@ jobs:
           curl -fsS http://127.0.0.1:8876/v1/health
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8876/v1/overview)" = 401
           docker compose $files down
+  image-share:
+    if: vars.ATLAS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # The build counts lines over the whole history (LOC-01).
+          persist-credentials: false
+      - run: docker compose build atlas
+      - name: Run every Atlas test in the image, a few files at a time
+        run: |   # The slowest file goes first, and each computer takes every second one. A group that passes says how many ran. xargs fails when any group fails.
+          set -o pipefail
+          (cd atlas && ls test_hostile.py && ls test_*.py | grep -vx test_hostile.py) | sed 's/\.py$//' | awk 'NR % ${{ strategy.job-total }} == ${{ matrix.part }} - 1' | xargs -P 4 -n 2 sh -c '
+            said=$(docker compose run --rm --no-deps -T atlas python -m unittest -v "$@" 2>&1 </dev/null); code=$?
+            if [ $code = 0 ]; then printf "%s: %s\n" "$*" "$(printf "%s\n" "$said" | grep -E "^(Ran [0-9]|OK)" | tr "\n" " ")"
+            else printf "== %s\n%s\n" "$*" "$(printf "%s\n" "$said" | grep -vE " [.]{3} (ok|skipped .*)\$")"; fi
+            exit $code' sh
   browser-share:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -114,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,11 +192,11 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ', ') }}
   docker:   # Runs even after a failure, because GitHub counts a skipped job as passed.
     if: always() && vars.ATLAS_CI_ENABLED == 'true'
-    needs: [sandbox, image]
+    needs: [sandbox, gateway, image, image-share]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: test "$RESULTS" = "success, success"
+      - run: test "$RESULTS" = "success, success, success, success"
         env:
           RESULTS: ${{ join(needs.*.result, ', ') }}
   browser:   # Runs even after a failure, because GitHub counts a skipped job as passed.

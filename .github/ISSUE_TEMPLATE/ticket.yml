@@ -1,0 +1,52 @@
+name: Ticket
+description: One piece of work, done in one pull request
+title: ""
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Anyone can read this.** No personal, job, money or device details. One ticket for each pull request, at most three in progress, none sharing files.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What the owner can do or see when it is done.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Check
+      description: How anyone can tell that it is done.
+    validations:
+      required: true
+  - type: textarea
+    id: not-included
+    attributes:
+      label: Not included
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Area and files
+      description: The area and the files it is expected to touch. It should be enough to start from.
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size and risk
+      description: By docs/ai/DEVELOPMENT.md, "Small changes and large ones". When in doubt, large.
+      options:
+        - Small
+        - Large or risky
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Owner decision
+      description: What the owner has to decide or do, or "None".
+    validations:
+      required: true

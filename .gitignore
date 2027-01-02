@@ -35,3 +35,6 @@ push.*.new
 # The real list of drop zones
 /apps/burble/dropzones.json
 /burble/dropzones.json
+# Built on demand, never committed: tools/combine.py and tools/status.py
+/docs/human/Complete-Guide.html
+/docs/ai/STATUS.md

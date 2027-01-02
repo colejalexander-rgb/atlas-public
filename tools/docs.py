@@ -16,7 +16,7 @@ from dates import LINE, shown
 ROOT = Path(__file__).resolve().parent.parent
 GUIDES = re.compile(r"docs/human/(README|\d-[^/]+)\.md")     # what is written about the page, so its buttons are looked up
 SWITCHES = "docs/ai/SWITCHES.md"
-BUILT = (SWITCHES,"docs/ai/STATUS.md")
+BUILT = (SWITCHES,)
 SPEC = "docs/ai/SPEC.md"
 FIXED = ("docs/ai/specs/","docs/ai/handoffs/","docs/ai/history/")   # true on their day, so at most their links are looked at
 CLOSED = FIXED[1:]                                             # not even those: a note may not be edited when a file moves

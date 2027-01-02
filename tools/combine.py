@@ -1,7 +1,7 @@
-"""Join the guides in docs/human into Complete-Guide.html. Edit the pages, never the joined file.
+"""Join the guides in docs/human into one page that works without a connection. The page is never committed.
 
-  python tools/combine.py          say whether the joined page is out of date. Exit code 1 if it is
-  python tools/combine.py --write  build it again. Needs: python -m pip install markdown
+  python tools/combine.py          say whether the page on this computer is out of date. Exit code 1 if it is
+  python tools/combine.py --write  build docs/human/Complete-Guide.html. Needs: python -m pip install markdown
 """
 import base64, hashlib, html, re, sys
 from pathlib import Path
