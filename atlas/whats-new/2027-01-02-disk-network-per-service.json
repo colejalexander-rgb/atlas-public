@@ -1,0 +1,1 @@
+{"title": "Disk and network per service", "text": "Status now also shows disk activity for each service and network use for each container. It reads unknown until the server's reporter is copied once, and where the server does not count it."}

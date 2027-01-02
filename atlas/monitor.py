@@ -46,12 +46,16 @@ class Unit(Strict):
     cpu_us:Count|None=None
     memory:Count|None=None
     program:str|None=Field(default=None,max_length=32,pattern=r'^[A-Za-z0-9_.:+-]+$')   # of a container, what it mainly runs
+    disk:Count|None=None    # bytes read from and written to the real drives since the unit started
+    net:Count|None=None     # of a container with a network of its own, bytes received and sent
 class Usage(Strict):
     at:float = Field(ge=0,le=10**10)      # the computer's seconds since it started, when the totals were read
     cores:int = Field(ge=1,le=4096)
     busy_us:Count|None=None
     memory_used:Count|None=None
     units:list[Unit] = Field(max_length=150)
+    disk_total:Count|None=None   # the whole computer's, on its drives and through its network cards
+    net_total:Count|None=None
 class Payload(Strict):
     condition:Literal["up","down","unknown"]="unknown"
     planned:bool=False

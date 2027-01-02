@@ -93,7 +93,44 @@ def program(root,folder):
         name = attempt(lambda:(root/"proc"/pid/"comm").read_text().strip())
         if held is not None and name: found.append((held,name))
     return re.sub(r"[^A-Za-z0-9_.:+-]","_",max(found)[1])[:32] if found else None
-def unit(root,folder):
+def whole_drives(root):
+    """The computer's real drives, as "major:minor" with the bytes each has read and written. A partition has no device of
+    its own, and neither has a layer laid over a drive, so nothing is counted twice."""
+    found = {}
+    for line in (root/"proc/diskstats").read_text().splitlines():
+        n = line.split()
+        if (root/"sys/dev/block"/(n[0]+":"+n[1])/"device").exists(): found[n[0]+":"+n[1]] = 512*(int(n[5])+int(n[9]))
+    return found
+def cards(root):
+    """The names of the network cards that stand for a device, as linux/network_reader.py counts them."""
+    return {p.name for p in (root/"sys/class/net").iterdir() if (p/"device").exists()}
+def traffic(text):
+    """Bytes received and sent by each link in a /proc/net/dev."""
+    found = {}
+    for line in text.splitlines()[2:]:
+        name,_,figures = line.partition(":")
+        n = figures.split()
+        found[name.strip()] = int(n[0])+int(n[8])
+    return found
+def own_traffic(root,folder,real):
+    """What a container with a network of its own has received and sent. None for one that shares the computer's network,
+    whose figures would be everybody's. Any process of it shows the same, and anyone may read that."""
+    for pid in (folder/"cgroup.procs").read_text().split():
+        found = attempt(lambda:traffic((root/"proc"/pid/"net/dev").read_text()))
+        if found is None: continue
+        if set(found)&(real|{"docker0","tailscale0"}): return None
+        return sum(v for k,v in found.items() if k!="lo")
+    return None
+def transferred(folder,drives):
+    """What a group has read from and written to the real drives. Only where the computer counts it for that group."""
+    total = 0
+    for line in (folder/"io.stat").read_text().splitlines():
+        parts = line.split()
+        if parts and parts[0] in drives:
+            figures = dict(p.split("=",1) for p in parts[1:])
+            total += int(figures["rbytes"])+int(figures["wbytes"])
+    return total
+def unit(root,folder,drives=None,real=None):
     """One unit's totals. Memory is without what the computer takes back when it needs room: the file cache and some of the
     kernel's own. Of a name like getty@tty1 the part after @ is left out, as it can name a device or an address."""
     def lines(name): return dict(line.split() for line in (folder/name).read_text().splitlines())
@@ -103,22 +140,26 @@ def unit(root,folder):
         return max(0,int((folder/"memory.current").read_text())-spare)
     # A group that is made anew, as when a service starts again, gets a new number. Atlas then counts its total from nothing.
     out = dict(name=re.sub(r"@.*(\.(?:service|scope))$",r"@\1",folder.name),run=attempt(lambda:folder.stat().st_ino),cpu_us=attempt(lambda:int(lines("cpu.stat")["usage_usec"])),memory=attempt(memory))
+    # Left out when unknown, like a figure this program never sent.
+    if drives and (said := attempt(lambda:transferred(folder,drives))) is not None: out["disk"] = said
     if re.fullmatch(r"docker-[0-9a-f]{64}\.scope",folder.name):
         if said := attempt(lambda:program(root,folder)): out["program"] = said
+        if real and (said := attempt(lambda:own_traffic(root,folder,real))) is not None: out["net"] = said
     return out
-def units(root,folder):
+def units(root,folder,drives,real):
     """Every running service and container under a group. Docker's containers each have a group of their own."""
     for inside in sorted(folder.iterdir()):
         if not inside.is_dir(): continue
-        if inside.name.endswith(".slice"): yield from units(root,inside)
-        elif inside.name.endswith((".service",".scope")) and re.fullmatch(r"[A-Za-z0-9_.@:\\-]{1,200}",inside.name): yield unit(root,inside)
+        if inside.name.endswith(".slice"): yield from units(root,inside,drives,real)
+        elif inside.name.endswith((".service",".scope")) and re.fullmatch(r"[A-Za-z0-9_.@:\\-]{1,200}",inside.name): yield unit(root,inside,drives,real)
 def usage(root):
     """What each service has used so far, from the kernel's groups, which anyone may read. Atlas works out the shares. SERV-06."""
     top = root/"sys/fs/cgroup"
     if not ((top/"cgroup.controllers").is_file() and (top/"system.slice").is_dir()): return None
-    found = list(units(root,top/"system.slice"))
+    drives,real = attempt(lambda:whole_drives(root)),attempt(lambda:cards(root))
+    found = list(units(root,top/"system.slice",drives,real))
     # All who are signed in are one row, and so is systemd's own group.
-    found += [unit(root,top/name) for name in ("user.slice","init.scope") if (top/name).is_dir()]
+    found += [unit(root,top/name,drives,real) for name in ("user.slice","init.scope") if (top/name).is_dir()]
     stat = (root/"proc/stat").read_text().splitlines()
     def busy():
         n = [int(x) for x in stat[0].split()[1:9]]
@@ -130,8 +171,15 @@ def usage(root):
     found = [u for u in found if u["run"] is not None]
     # The smallest give way if there are ever too many. They then count under Everything else.
     found = sorted(found,key=lambda u:-(u["memory"] or 0))[:MOST_UNITS]
-    return dict(at=float((root/"proc/uptime").read_text().split()[0]),cores=sum(1 for line in stat if re.match(r"cpu[0-9]",line)),
+    said = dict(at=float((root/"proc/uptime").read_text().split()[0]),cores=sum(1 for line in stat if re.match(r"cpu[0-9]",line)),
         busy_us=attempt(busy),memory_used=attempt(used),units=found)
+    # The whole computer's, read after the groups so that it holds all that they counted.
+    if drives := attempt(lambda:whole_drives(root)): said["disk_total"] = sum(drives.values())
+    def carried():
+        seen = traffic((root/"proc/net/dev").read_text())
+        return sum(seen[n] for n in real) if real else None
+    if (total := attempt(carried)) is not None: said["net_total"] = total
+    return said
 def power(root):
     """Mains or battery. A computer that does not say gives nothing."""
     online = [(s/"online").read_text().strip() for s in (root/"sys/class/power_supply").iterdir() if (s/"type").read_text().strip()=="Mains"]
@@ -161,6 +209,12 @@ def old_copy(source):
 def without_newer(payload):
     """Take out what only a newer Atlas knows. Says whether there was any."""
     found = [payload.pop("usage",None),payload.pop("reporter_old",None),payload.pop("drive",None),payload.pop("power",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
+    return any(x is not None for x in found)
+
+def without_flows(payload):
+    """Take out disk and network per service, which an Atlas from before them does not know. Says whether there were any."""
+    use = payload.get("usage") or {}
+    found = [use.pop(k,None) for k in ("disk_total","net_total")]+[u.pop(k,None) for u in use.get("units",()) for k in ("disk","net")]
     return any(x is not None for x in found)
 
 def reading(a):
@@ -238,8 +292,8 @@ def main():
     try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
     except Refused as e:
         # An older Atlas refuses the whole reading for a word it does not know. The newest words go first, so the rest still arrives.
-        for drop in (lambda p:p.pop("usage",None) is not None,without_newer):
-            if not str(e).endswith("422"): raise
+        for drop in (without_flows,lambda p:p.pop("usage",None) is not None,without_newer):
+            if not str(e).endswith("422"): raise e
             if not drop(said["payload"]): continue
             try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said)); return
             except Refused as again: e = again

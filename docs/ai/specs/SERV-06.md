@@ -8,15 +8,15 @@
 
 2 January 2027. Stage 2 of issue 227, batch S3 of issue 242. Owner acceptance is pending. Extends the processor and memory table.
 
-**Outcome.** On Status the table also shows disk activity (read and written together) and network activity (received and sent together) per second, with history.
+**Outcome.** The table also shows disk (read and written) and network (received and sent) per second, with history.
 
-**Left out.** Disk space, which needs a program run as administrator and waits for the owner's yes. No new right, key or sign-in.
+**Left out.** Disk space, which needs a program run as administrator and the owner's yes.
 
-**How.** linux/reporter.py sends each unit's bytes on real drives from its group (io.stat) and, of a container with a network of its own, its counters from /proc. The computer's totals count real drives and network cards only. A service on the computer's own network is unknown. A container also counts what it sends to programs on this computer, so where containers exceed the cards by more than 5%, Everything else is unknown.
+**How.** linux/reporter.py sends each unit's bytes on real drives (io.stat) and, of a container with its own network, its counters from /proc. Totals count real drives and cards. A service on the computer's network is unknown. Containers also count local traffic, so above the cards by 5% Everything else is unknown.
 
-**Affected.** linux/reporter.py, atlas/hostuse.py, monitor.py, recovery.py and the page. One new table and no dependency.
+**Affected.** reporter.py, atlas/hostuse.py, monitor.py, recovery.py and the page. One new table, no dependency.
 
-**Way back.** Revert the merge. An older Atlas gets the other figures, and the new table stays unused.
+**Way back.** Revert the merge. An older Atlas gets the other figures and ignores the table.
 
 | ID | Input, made up | Expected |
 | --- | --- | --- |

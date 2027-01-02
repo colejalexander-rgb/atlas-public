@@ -81,6 +81,8 @@ The updater renews /srv/atlas. These copies, which run without its rights or as 
 
 Renew them after Atlas itself. When you go back to an older Atlas, put them back first.
 
+Disk per service reads unknown until the computer counts it. If `cat /sys/fs/cgroup/system.slice/docker.service/io.stat` finds no file, `sudo systemctl set-property docker.service IOAccounting=yes` turns counting on for that group and those beside it. `=no` undoes it.
+
 ## Network activity
 
 Atlas's container cannot see the computer's network, so this small program keeps running beside it. It uses the reporter's sign-in and file, so do [the reporter](SETUP.md#13-show-the-servers-status-in-atlas) first. `python3 linux/network_reader.py --print` sends nothing and must name your network cards. Install it:

@@ -96,6 +96,43 @@ class Reporter(unittest.TestCase):
         (self.root/"sys/fs/cgroup/system.slice/docker.service/memory.current").unlink()
         docker = next(x for x in self.show()["payload"]["usage"]["units"] if x["name"]=="docker.service")
         self.assertEqual((4000,None),(docker["cpu_us"],docker["memory"]))
+    def test_disk_and_network_per_service(self):
+        """FLOW-4. A drive is counted once, and only a container with a network of its own is counted on the network."""
+        box = self.groups(); host,broken = "docker-"+"b"*64+".scope","docker-"+"c"*64+".scope"
+        link = lambda **links:"head\nhead\n"+"".join(f"{k}: {v[0]} 0 0 0 0 0 0 0 {v[1]} 0 0 0 0 0 0 0\n" for k,v in links.items())
+        for name,pid in ((host,21),(broken,22)):
+            self.put(f"sys/fs/cgroup/system.slice/{name}/cpu.stat","usage_usec 1\n"); self.put(f"sys/fs/cgroup/system.slice/{name}/cgroup.procs",f"{pid}\n")
+        # A drive, its partition and a layer laid over it. Only the drive has a device of its own.
+        self.put("proc/diskstats","8 0 sda 1 0 10 0 1 0 20 0 0\n8 1 sda1 1 0 10 0 1 0 20 0 0\n253 0 dm-0 1 0 10 0 1 0 20 0 0\n")
+        (self.root/"sys/dev/block/8:0/device").mkdir(parents=True); (self.root/"sys/class/net/enp1/device").mkdir(parents=True)
+        self.put("sys/fs/cgroup/system.slice/docker.service/io.stat","8:0 rbytes=100 wbytes=50 rios=1 wios=1\n253:0 rbytes=100 wbytes=50\n")
+        self.put(f"sys/fs/cgroup/system.slice/{box}/io.stat","")
+        self.put("proc/net/dev",link(lo=(9,9),enp1=(1000,200),veth1=(5,5),docker0=(7,7)))
+        self.put("proc/7/net/dev",link(lo=(9,9),eth0=(300,40)))
+        self.put("proc/21/net/dev",link(lo=(9,9),enp1=(1000,200),docker0=(7,7)))
+        u = self.show()["payload"]["usage"]
+        found = {x["name"]:(x.get("disk"),x.get("net")) for x in u["units"]}
+        self.assertEqual((512*30,1200),(u["disk_total"],u["net_total"]))
+        self.assertEqual((150,None),found["docker.service"],"the layer over the drive is not counted again")
+        self.assertEqual((0,340),found[box],"read and did nothing is zero")
+        self.assertEqual([(None,None),(None,None),(None,None)],[found[n] for n in (host,broken,"user.slice")],"the computer's network, unread, not counted")
+        # Without a list of drives or cards there is nothing to say, and the rest still goes.
+        (self.root/"proc/diskstats").unlink(); (self.root/"sys/class/net/enp1/device").rmdir()
+        u = self.show()["payload"]["usage"]
+        self.assertFalse({"disk_total","net_total"}&set(u)); self.assertFalse(any({"disk","net"}&set(x) for x in u["units"]))
+
+    def test_an_atlas_from_before_disk_and_network_still_gets_the_rest_and_the_last_refusal_is_said(self):
+        import reporter
+        sent = []
+        def send(base,token,body):
+            use = body["reading"]["payload"].get("usage"); sent.append(json.loads(json.dumps(use)))
+            if use and "disk_total" in use: raise reporter.Refused("Atlas refused the reading: 422")
+            if use: raise reporter.Refused("Atlas refused the reading: 409")
+        self.groups(); self.put("proc/diskstats","8 0 sda 1 0 10 0 1 0 20 0 0\n"); (self.root/"sys/dev/block/8:0/device").mkdir(parents=True)
+        argv = ["reporter","--token-file",str(self.secret),"--root",str(self.root)]
+        with patch.object(reporter,"send",send),patch.object(sys,"argv",argv),self.assertRaisesRegex(reporter.Refused,"409"): reporter.main()
+        self.assertEqual([True,False],["disk_total" in u for u in sent])
+
     def test_an_atlas_that_knows_all_but_the_newest_words_still_gets_the_rest(self):
         import reporter
         sent = []
