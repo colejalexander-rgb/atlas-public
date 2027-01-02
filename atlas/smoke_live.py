@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(color_scheme="dark"); page.on("pageerror",lambda e:errors.append(str(e)))
     asked = []; page.on("request",lambda r:asked.append(r.url.split("/v1/")[-1]) if "/v1/" in r.url else None)
     sign_in(page,url)
+    hide = "h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))}"
     box = page.locator("#live"); box.get_by_text("Live",exact=True).wait_for()
     memory = box.locator(".tile",has_text="Memory").locator("strong")
     expect(comes(lambda:memory.inner_text().endswith("%"),True),"no memory figure")
@@ -42,7 +43,16 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call("food/have",request_id=f"h-{time.time_ns()}",food=other,have=True,today=date.today().isoformat())
     expect(comes(rice,"true",8)=="true","the open app does not show a change made elsewhere")
     expect(food.get_by_label("Find a food").input_value()=="Ri" and page.evaluate("document.activeElement.value")=="Ri","reading again took what was typed or the place")
-    hide = "h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))}"
+    # What changed while the page was not seen is there when it is back, as after a phone slept.
+    page.evaluate(hide,True); page.wait_for_timeout(800); call("food/have",request_id=f"h-{time.time_ns()}",food=other,have=False,today=date.today().isoformat())
+    page.evaluate(hide,False); expect(comes(rice,"false",10)=="false","the open app stays old after the page comes back")
+    # A list that is drawn anew keeps the keyboard and what was folded open.
+    def shift(n): call("gig/shifts",request_id=f"g-{n}-{time.time_ns()}",id=f"s-{n}-aaaaaaaaaaaaaaaa",day=date.today().isoformat(),start=None,platform="Spark",gross_cents=5000+n,miles100=1000,minutes=60)
+    shift(1); section(page,"Apps","GigCheck"); gig = page.locator("#gig"); gig.get_by_text("Shifts",exact=True).click()
+    adds = gig.locator("summary",has_text="How it adds up").first; adds.click(); page.wait_for_timeout(2500); adds.focus()
+    rows = lambda:gig.locator("summary",has_text="How it adds up").count(); had = rows(); shift(2)
+    expect(comes(lambda:rows()>had,True,8),"the new shift does not show"); page.wait_for_timeout(500)
+    expect(page.evaluate("document.activeElement.textContent.startsWith('How it adds up')&&document.activeElement.parentElement.open"),"a list drawn anew drops the keyboard or folds shut")
     page.evaluate(hide,True); page.wait_for_timeout(1200); expect(page.evaluate("live.stream===null"),"the stream stays open on a hidden page")
     page.evaluate(hide,False); expect(comes(lambda:box.locator("small").first.inner_text(),"Live")=="Live","the stream does not come back")
     tab(page,"Today").click(); page.wait_for_timeout(800); expect(not box.is_visible(),"the live figures show outside Status")
