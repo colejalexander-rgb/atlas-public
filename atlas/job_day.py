@@ -94,6 +94,7 @@ def held(c):
     global _held
     key,kept = storage.unchanged_since(c,"job_"),_held
     if key is None or kept[0]!=key:
+        _held = kept = (None,None,None)      # let the old list go before the new one is built, so that both are not in memory
         kept = (key,job_list.shown(c),facts(c))
         if key is not None: _held = kept
     return [dict(p) for p in kept[1]],kept[2]

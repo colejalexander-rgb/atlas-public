@@ -64,6 +64,7 @@ def _account(path,c=None,mine=None):
     with _watching:
         try:
             answer = _answer(path)      # asked first, so that what c is then asked about covers it
+            if c: c.execute("PRAGMA busy_timeout=0")      # the write is done: never make it wait for another program's lock
             ours = mine is not None and _version(c)==mine
             if not ours and answer!=_explained: _outside += 1
             _explained = answer
@@ -71,7 +72,9 @@ def _account(path,c=None,mine=None):
 
 def unchanged_since(c,prefix):
     """A value that stays the same only while no table whose name begins with prefix can have been written, or None where that
-    cannot be told. c is a reading that changes nothing: from its first look at the database until it ends nothing can be committed."""
+    cannot be told. c is a reading that changes nothing: from its first look at the database until it ends nothing can be committed.
+    That holds in SQLite's rollback journal, which Atlas uses, and would not in WAL mode. It also takes the database file to be
+    replaced only while Atlas is stopped, and job tables to change their rows, not their columns, once Atlas has started."""
     global _explained,_outside
     c.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
     with _watching:
