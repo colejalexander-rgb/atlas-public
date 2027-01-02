@@ -90,6 +90,14 @@ class Lines(ApiCase):
         for change in (dict(merges=None),dict(held=[[7]]),dict(held=[[],[7,1]]),dict(merges=[[0,"x"*101,1],[0,"",0]])):
             self.send(code=422,**dict(good,**change))
 
+    def test_the_work_by_model_arrives_only_in_its_shape(self):
+        good = dict(week=[["2026-12-28",2,[["Claude Opus 5.6",2,10,8,3,1]]]],month=[])
+        self.send(work=good)
+        self.assertEqual(self.code()["work"],good)
+        for bad in (dict(week=[]),dict(week=[["soon",1,[]]],month=[]),dict(week=[["2026-12-28",1,[["<b>",1,1,1,1,1]]]],month=[]),
+                    dict(good,month=[["2026-12-01",1,[["A",1,1,1,1]]]]),dict(good,extra=[])):
+            self.send(code=422,work=bad)
+
     @unittest.skipUnless((Path(__file__).resolve().parent.parent/"tools"/"loc.py").is_file(),"needs the counter, which the image leaves out")
     def test_what_the_counter_makes_is_taken_and_a_newer_build_wins(self):
         import usage
