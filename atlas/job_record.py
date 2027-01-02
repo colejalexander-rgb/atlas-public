@@ -122,7 +122,7 @@ def read(authorization:str|None=Header(None)):
         for v in d["versions"]:
             entries,left = chosen(d,v["picked"])
             versions.append(dict(v,changed=stamp(d,v["picked"])!=v["seen"],left_out=left,lines=sum(len(e["lines"]) for e in entries)))
-        return dict(revision=d["revision"],entries=d["entries"],versions=versions,named=bool(m["name"]),reachable=bool(m["contact"]),left=d["left"],
+        return dict(revision=d["revision"],entries=d["entries"],versions=versions,name=m["name"],contact=m["contact"],left=d["left"],
             resumes=[dict(name=r["name"],text=r["text"]) for r in m["resumes"] if r["text"]])
 @router.post("")
 def save(req:Save,authorization:str|None=Header(None)):

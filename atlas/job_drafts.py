@@ -95,7 +95,7 @@ def save_me(req:SaveMe,authorization:str|None=Header(None)):
     return mutate(authorization,"owner","job-search:me",req,op)
 
 # ─── What is sent ────────────────────────────────────────────────────────────
-UNNAMED = "Put your name into Settings first. Atlas takes it out of what is sent, and makes no draft while it is empty"
+UNNAMED = "Put your name under Resumes in Job Search first. Atlas takes it out of what is sent, and makes no draft while it is empty"
 def mark(): return hashlib.sha256(core.stringify([RULE,SENT,NEVER]).encode()).hexdigest()[:16]
 def rows(text): return [x for x in (" ".join(l.split()) for l in briefs.lines(advisors.clean(text)).split("\n")) if x]
 def asked(questions,answers):

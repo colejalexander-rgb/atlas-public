@@ -26,6 +26,11 @@ class Parts(unittest.TestCase):
         for tag in ("<style>","</style>","<script>","</script>"): self.assertEqual(1,page.count(tag),tag)
         for mark in ("/*STYLE*/","/*SCRIPT*/"): self.assertNotIn(mark,page)
 
+    def test_no_two_functions_have_one_name(self):
+        """The later one would take the place of the earlier without a word."""
+        names = [n for p in (HERE/"page/script").glob("*.js") for n in re.findall(r"^(?:async )?function (\w+)",p.read_text(encoding="utf-8"),re.M)]
+        self.assertEqual([],sorted({n for n in names if names.count(n)>1}))
+
     def test_every_token_is_used(self):
         page = page_parts.joined()
         self.assertEqual([],[t for t in sorted(set(re.findall(r"[{;](--[a-z-]+):",page))) if "var("+t not in page])
