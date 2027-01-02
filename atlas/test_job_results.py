@@ -14,7 +14,8 @@ class Results(ApiCase):
     begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
     def hold(self,**records): self.send(records); self.finish()
     def page(self): return self.get("owner",PATH)
-    def way(self,key,d=None): return next(w for w in (d or self.page())["ways"] if w["key"]==key)
+    def way(self,key,d=None,cells=4):
+        w = next(w for w in (d or self.page())["ways"] if w["key"]==key); return dict(w,lines=[line[:cells] for line in w["lines"]])
     def test_by_hand(self):
         """RESULT-1 to 4 and 7."""
         found = lambda d:dict(first_seen=at(d))
@@ -53,7 +54,16 @@ class Results(ApiCase):
         """RESULT-6."""
         good = lambda n,*w,**m:fit(n,80,**{**dict(kw_missing=json.dumps(w)),**m})
         self.hold(postings=many(1,2,3,5)+many(4,duplicate_of=id(1))+many(6,first_seen="2026-08-01T10:00:00+00:00"),ratings=[good(1,"Pruning","ferns"),good(2,"pruning"),good(3,"pruning",verdict="apply"),good(4,"ferns"),good(5,"ferns","roses",verdict="skip"),good(6,"ferns")])
-        d = self.page(); self.assertEqual(([["pruning",3]],3),(d["skills"],d["compared"]))
+        d = self.page(); self.assertEqual(([["pruning",3]],3),([g[:2] for g in d["skills"]],d["compared"]))
+        self.assertEqual({id(1),id(2),id(3)},{job[0] for job in d["skills"][0][2]},"The jobs that ask")
+    def test_experience_that_comes_back(self):
+        """ROLE-7. Other numbers of years are one gap, and a certificate is no experience."""
+        gap = lambda n,years:fit(n,80,kw_missing="[]",rule_gaps=json.dumps([f"{years}+ years of grafting","certification: CGK"]))
+        self.hold(postings=many(1,2,3),ratings=[gap(1,2),gap(2,3),gap(3,5)]); d = self.page(); self.assertEqual([["experience in grafting",3]],[g[:2] for g in d["skills"]])
+    def test_no_and_waiting(self):
+        """ROLE-6. A no is apart from what still waits, with the day of the first one sent."""
+        self.hold(postings=many(1,2,3,first_seen=at(1)),decisions=[sent(1,"rejected",2,9),sent(2,"applied",6),sent(3,"withdrawn",10,11)])
+        self.assertEqual([["plants",3,1,0,1,1,"2026-12-02"]],self.way("resume",cells=7)["lines"])
     def test_yours(self):
         self.ok("owner","job-search/settings",revision=0,settings=json.dumps(shared.own()))
         self.ok("owner","job-search/add",job=json.dumps(dict(url="",title="Fern Keeper",company="Fern Co",location="",mode="",pay="",text="Ferns."))); n = self.sql("SELECT id FROM job_own")[0][0]; self.assertEqual(0,self.page()["sent"]); v = self.get("owner","job-search/apply/postings/"+n)["version"]

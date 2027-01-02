@@ -26,7 +26,7 @@ function resultParts(d){
 }
 function resultWay(w){
  const list=el('ul','');list.className='resultlist'
- for(const [name,sent,answered,talks] of w.lines){const l=el('li',''),bar=el('i','');bar.style.width=100*answered/sent+'%';const track=el('span','');track.className='resultbar';track.setAttribute('aria-hidden','true');track.append(bar);l.append(el('b',resultName(w.key,name)),el('span',answered+' of '+sent+' answered'+(talks?', '+many(talks,'interview'):'')),track);list.append(l)}
+ for(const [name,sent,answered,talks,no,waiting,from] of w.lines){const l=el('li',''),bar=el('i','');bar.style.width=100*answered/sent+'%';const track=el('span','');track.className='resultbar';track.setAttribute('aria-hidden','true');track.append(bar);l.append(el('b',resultName(w.key,name)),el('span',answered+' of '+sent+' answered'+(talks?', '+many(talks,'interview'):'')),track,el('small',[no&&no+' said no',waiting&&waiting+' still waiting',from&&'sent from '+dayOf(from+'T12:00'),sent<8&&'too few to compare'].filter(Boolean).join(' · ')));list.append(l)}
  return jobCard(RESULTWAYS[w.key],list)
 }
 function resultWeeks(d){
@@ -37,7 +37,8 @@ function resultWeeks(d){
 function resultLearn(d){
  const out=[]
  if(d.refused.length){const u=el('ul','');u.append(...d.refused.map(([k,n])=>el('li',REFUSED[k]+': '+many(n,'job'))));out.push(jobCard('Why you said no',el('p','Your reasons of the last 90 days, without closed jobs and “Something else”.'),u,...(d.refused.some(([k])=>RESULTLIMITS.includes(k))?[el('p','With tighter limits such jobs are no longer picked for you.'),jobRowOf(jobButton('Change your limits',()=>openJobSettings('limits'),'limits'))]:[])))}
- if(d.skills.length){const u=el('ul','');u.append(...d.skills.map(([w,n])=>el('li',w+': '+many(n,'job'))));out.push(jobCard('What good jobs ask for',el('p','Of '+many(d.compared,'good match','good matches')+' found in the last 90 days, these ask for something your resumes do not say. If you have it, add it to your resume.'),u))}
+ if(d.skills.length){const u=el('ul','');u.className='gaplist';u.append(...d.skills.map(([w,n,jobs])=>{const l=el('li',''),some=el('div','');some.className='chips';some.append(...jobs.map(([id,title,company])=>jobButton(flat(title)+', '+flat(company),()=>showJob(id),'gap '+w+id)));l.append(el('b',w+': '+many(n,'job')),some);return l}));out.push(jobCard('What good jobs keep asking',el('p','Of '+many(d.compared,'good match','good matches')+' found in the last 90 days, these ask for something your resumes do not say. If you have it, add it to your resume.'),u))}
+ else if(d.compared)out.push(jobCard('What good jobs keep asking',el('p',d.compared<3?'Only '+many(d.compared,'good match','good matches')+' in the last 90 days, too few to tell.':'Nothing your resumes lack comes up in 3 of the '+d.compared+' good matches of the last 90 days.')))
  return out
 }
 function forgetResults(){const asked=(outcome.asked||0)+1;outcome.box?.replaceChildren();for(const k in outcome)delete outcome[k];outcome.asked=asked}
