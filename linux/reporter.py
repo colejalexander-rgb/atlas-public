@@ -84,6 +84,49 @@ def services(names,root):
         said = {"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown") if state else group(root,name)
         out.append(dict(name=name,state=said))
     return out
+MOST_UNITS = 150
+def program(root,folder):
+    """What a container mainly runs: the short name of its process that holds the most memory. Never what it was started with."""
+    found = []
+    for pid in (folder/"cgroup.procs").read_text().split():
+        held = attempt(lambda:int((root/"proc"/pid/"statm").read_text().split()[1]))
+        name = attempt(lambda:(root/"proc"/pid/"comm").read_text().strip())
+        if held is not None and name: found.append((held,name))
+    return re.sub(r"[^A-Za-z0-9_.:+-]","_",max(found)[1])[:32] if found else None
+def unit(root,folder):
+    """One unit's totals. Memory is without the file cache, which the computer takes back when it needs room."""
+    def lines(name): return dict(line.split() for line in (folder/name).read_text().splitlines())
+    def memory():
+        cached = lines("memory.stat")
+        return max(0,int((folder/"memory.current").read_text())-int(cached["inactive_file"])-int(cached["active_file"]))
+    out = dict(name=folder.name,cpu_us=attempt(lambda:int(lines("cpu.stat")["usage_usec"])),memory=attempt(memory))
+    if re.fullmatch(r"docker-[0-9a-f]{64}\.scope",folder.name):
+        if said := attempt(lambda:program(root,folder)): out["program"] = said
+    return out
+def units(root,folder):
+    """Every running service and container under a group. Docker's containers each have a group of their own."""
+    for inside in sorted(folder.iterdir()):
+        if not inside.is_dir(): continue
+        if inside.name.endswith(".slice"): yield from units(root,inside)
+        elif inside.name.endswith((".service",".scope")) and re.fullmatch(r"[A-Za-z0-9_.@:\\-]{1,200}",inside.name): yield unit(root,inside)
+def usage(root):
+    """What each service has used so far, from the kernel's groups, which anyone may read. Atlas works out the shares. SERV-06."""
+    top = root/"sys/fs/cgroup"
+    if not ((top/"cgroup.controllers").is_file() and (top/"system.slice").is_dir()): return None
+    found = list(units(root,top/"system.slice"))
+    # All who are signed in are one row, and so is systemd's own group.
+    found += [unit(root,top/name) for name in ("user.slice","init.scope") if (top/name).is_dir()]
+    stat = (root/"proc/stat").read_text().splitlines()
+    def busy():
+        n = [int(x) for x in stat[0].split()[1:9]]
+        return (sum(n)-n[3]-n[4])*1_000_000//os.sysconf("SC_CLK_TCK")
+    def used():
+        m = {k:int(v.split()[0]) for k,v in (line.split(":") for line in (root/"proc/meminfo").read_text().splitlines())}
+        return 1024*(m["MemTotal"]-m["MemAvailable"])
+    # The smallest give way if there are ever too many. They then count under Everything else.
+    found = sorted(found,key=lambda u:-(u["memory"] or 0))[:MOST_UNITS]
+    return dict(at=float((root/"proc/uptime").read_text().split()[0]),cores=sum(1 for line in stat if re.match(r"cpu[0-9]",line)),
+        busy_us=attempt(busy),memory_used=attempt(used),units=found)
 def power(root):
     """Mains or battery. A computer that does not say gives nothing."""
     online = [(s/"online").read_text().strip() for s in (root/"sys/class/power_supply").iterdir() if (s/"type").read_text().strip()=="Mains"]
@@ -112,7 +155,7 @@ def old_copy(source):
 
 def without_newer(payload):
     """Take out what only a newer Atlas knows. Says whether there was any."""
-    found = [payload.pop("reporter_old",None),payload.pop("drive",None),payload.pop("power",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
+    found = [payload.pop("usage",None),payload.pop("reporter_old",None),payload.pop("drive",None),payload.pop("power",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
     return any(x is not None for x in found)
 
 def reading(a):
@@ -124,7 +167,7 @@ def reading(a):
         services=[dict(name="atlas",state="running"),*services(a.service,root)],
         backup=attempt(lambda:backup(a.backup_status)) if a.backup_status and not a.no_backup else None,backup_off=a.no_backup)
     # Left out when unknown, like the words below.
-    for key,read in (("drive",drive),("power",power)):
+    for key,read in (("drive",drive),("power",power),("usage",usage)):
         if found := attempt(lambda:read(root)): payload[key] = found
     # Only said when true, so an Atlas that does not know the word yet is not troubled by it.
     if a.compare and old_copy(a.compare): payload["reporter_old"] = True

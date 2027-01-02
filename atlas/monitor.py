@@ -39,6 +39,18 @@ class Drive(Strict):
     uncorrectable:Count|None=None
     timeouts:Count|None=None
     dropouts:Count|None=None   # kernel lines about trouble with the drive or its USB link, since the last start
+class Unit(Strict):
+    """A systemd unit's running total of processor time, in millionths of a second, and the bytes it holds without the file cache."""
+    name:str = Field(min_length=1,max_length=200,pattern=r'^[A-Za-z0-9_.@:\\-]+$')
+    cpu_us:Count|None=None
+    memory:Count|None=None
+    program:str|None=Field(default=None,max_length=32,pattern=r'^[A-Za-z0-9_.:+-]+$')   # of a container, what it mainly runs
+class Usage(Strict):
+    at:float = Field(ge=0,le=10**10)      # the computer's seconds since it started, when the totals were read
+    cores:int = Field(ge=1,le=4096)
+    busy_us:Count|None=None
+    memory_used:Count|None=None
+    units:list[Unit] = Field(max_length=150)
 class Payload(Strict):
     condition:Literal["up","down","unknown"]="unknown"
     planned:bool=False
@@ -50,6 +62,7 @@ class Payload(Strict):
     services:list[Service]=Field(default=[],max_length=30)
     drive:Drive|None=None
     power:Literal["mains","battery"]|None=None
+    usage:Usage|None=None
     backup:Backup|None=None
     backup_off:bool=False   # the owner has chosen to run without backups for now
     reporter_old:bool=False # the copy of the reporter that sends this differs from the one in Atlas's folder
@@ -248,6 +261,30 @@ def history(source:str,range:str="24h",authorization:str|None=Header(None)):
         if not same: return dict(source=source,range=range,points=[],**({"unsure":True} if same is None else {"elsewhere":True}))
         return dict(live.recent(range),source=source,here=True)
 
+@router.get("/units")
+def units(authorization:str|None=Header(None)):
+    """What each service uses, for the owner only: the names say what runs on the computer. SERV-06."""
+    import hostuse
+    with store(False) as c:
+        authenticate(c,authorization,"owner")
+        out = []
+        for source,envelope in c.execute("SELECT source,envelope FROM readings ORDER BY source").fetchall():
+            r = json.loads(envelope)
+            # A computer that never sent figures is listed only where it is the one Atlas runs on, to say what is missing.
+            if not (r["payload"].get("usage") or hostuse.ever(c,source) or here(c,source)): continue
+            found = hostuse.current(c,source,r["last_attempt_at"]) if classify(r)=="healthy" else None
+            state = "ok" if found else "stale" if classify(r)!="healthy" else "unsent"
+            out.append(dict(source=source,simulated=r["simulated"],state=state,**(found or {})))
+        return dict(computers=out)
+
+@router.get("/units/history")
+def unit_history(source:str,unit:str,range:str="24h",authorization:str|None=Header(None)):
+    import hostuse, metrics
+    with store(False) as c:
+        authenticate(c,authorization,"owner")
+        if range not in metrics.RANGES: fail(422,"Ranges are "+", ".join(metrics.RANGES))
+        return dict(hostuse.history(c,source,unit,*metrics.RANGES[range]),range=range)
+
 @router.post("/report")
 def report(req:Report,authorization:str|None=Header(None)):
     r = req.reading
@@ -269,8 +306,13 @@ def report(req:Report,authorization:str|None=Header(None)):
         # The sample computer had another name until 30 December 2026. Nothing else would ever clear the old one.
         if r.simulated and r.id=="sample-computer": c.execute("DELETE FROM readings WHERE source='sample-laptop' AND json_extract(envelope,'$.simulated')=1")
         c.execute("INSERT OR REPLACE INTO readings VALUES(?,?,?,?,?)",(r.id,actor,req.request_id,attempted,envelope))
-        import alerts, metrics
-        if classify(r.model_dump(mode="json"))=="healthy": metrics.record(c,r.model_dump(mode="json"))
+        import alerts, hostuse, metrics
+        said = r.model_dump(mode="json")
+        if classify(said)=="healthy":
+            metrics.record(c,said)
+            if said["payload"]["usage"]:
+                before = old and json.loads(old[3])["payload"].get("usage")
+                hostuse.record(c,r.id,said["last_attempt_at"],said["payload"]["usage"],before)
         alerts.check(c)
         return dict(id=r.id,accepted=True)
 
@@ -278,7 +320,8 @@ def report(req:Report,authorization:str|None=Header(None)):
 def remove(source:str,req:Request,authorization:str|None=Header(None)):
     def op(c,actor):
         if not c.execute("DELETE FROM readings WHERE source=?",(source,)).rowcount: fail(404,"Unknown source")
-        import alerts
+        import alerts, hostuse
+        hostuse.forget(c,source)
         alerts.check(c)   # now, or a report before the next check would keep the old alerts open
         return dict(id=source,removed=True)
     return mutate(authorization,"owner",f"status-remove:{source}",req,op)

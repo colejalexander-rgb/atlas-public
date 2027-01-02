@@ -20,7 +20,7 @@ async function refresh(first){
  // Everything added since the last call belongs to this section.
  const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)&&n.className!=='wrong'){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
- ws.append(servicesBox)
+ ws.append(useBox,servicesBox)
  if(can('owner'))ws.append(serviceFormBox)
  showNotices(data);ws.append(noticesBox)
  if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))
