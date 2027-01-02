@@ -96,7 +96,8 @@ class Readings(Case):
         self.send(self.change()); read = self.project()["read_at"]
         for why in changes.TROUBLE:
             self.trouble(why); p = self.project(); self.assertEqual((1,read,why),(p["open"],p["read_at"],p["trouble"])); self.assertEqual("passed",self.one()["state"])
-        self.clock += changes.MAX_AGE; self.trouble(); self.assertTrue(self.project()["stale"]); self.assertEqual("unknown",self.one()["state"])
+        self.clock += changes.MAX_AGE; self.assertEqual(False,self.project()["silent"]); self.clock += 1; self.assertEqual(True,self.project()["silent"])      # no report of any kind for half an hour
+        self.trouble(); self.assertEqual((True,False),(self.project()["stale"],self.project()["silent"])); self.assertEqual("unknown",self.one()["state"])
         self.send(); p = self.project(); self.assertEqual((0,None,False),(p["open"],p["trouble"],p["stale"]))
     def test_nonsense_is_refused_and_the_last_reading_stays(self):
         self.send(self.change()); before = self.sql("SELECT * FROM change_latest")

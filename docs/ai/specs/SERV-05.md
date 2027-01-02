@@ -1,8 +1,8 @@
 # Atlas's own timed jobs on Services
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
-*State: installed. Waits for the four jobs seen over a night off.*
+*State: installed. Waits for the jobs seen over a night off, and v2 waits for a merge.*
 
 ## SERV-05 v1
 
@@ -24,3 +24,17 @@
 6. KEEP-6. Holds nothing up. A job whose state cannot be read is unknown, and the others are still sent.
 
 **Rollback target.** Retire the entries on the page, which keeps their history, or revert the implementation commit.
+
+## SERV-05 v2
+
+1 January 2027. The owner reported that the pull request reader had stopped. The move to the server had left it and the allowance reader off, and only the first of the two is watched ([issue 218](https://github.com/colejalexander-rgb/atlas-public/issues/218)).
+
+**Outcome.** Services also lists the reader of the AI allowance ([FUEL-03](FUEL-03.md)), and its silence raises a notice. A stopped reader is plain in its notice and on Development.
+
+**Affected files.** atlas/upkeep.py, atlas/changes.py, atlas/page/script/140-changes.js and their checks. KEEP-1 to KEEP-6 hold for it too.
+
+1. KEEP-7. It is listed once a reading of it arrived, and is not well after one hour without one, also in a restored copy, which forgets the reader's sign-in. One that was never listed and last sent over 48 hours ago is not listed. Readings typed in by hand do not count.
+2. KEEP-8. The notice of a silent reader says what stands still.
+3. KEEP-9. Development says when no reader has reported on a project lately, that its list stands still, and when the last report came. A reader that reports that it got no list is not called stopped.
+
+**Rollback target.** Retire the entry on the page, or revert the implementation commit.
