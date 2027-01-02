@@ -22,7 +22,7 @@ A program's tests are in `test_` files beside it. Every program that reports to 
 | Pull request reader | linux/changes_reader.py, every ten minutes | When it asked and what it read | No GitHub key, so public projects only | Old after 30 minutes |
 | Allowance reader | install/allowance_reader.py, every 20 minutes | A short log | Reports for one named provider. Asks Claude Code and Codex, never opens a sign-in file | The fuel gauge holds agents back after an hour, where it is on |
 | Check-in | install/desktop_checkin.py, every five minutes. linux/checkin.py also watches Pi-hole | A short log | Its outside address is secret | Healthchecks.io sends an email |
-| NextDNS reader, no timer yet | install/nextdns_reporter.py | A log beside its key | Its NextDNS key could change that account | Unknown after three hours |
+| NextDNS reader, atlas-server-nextdns | install/nextdns_reporter.py | A log beside its key | Its NextDNS key could change that account | Unknown after three hours |
 | Model on the desktop, not installed | install/model_host.py, [HOST.md section 17](HOST.md#17-a-model-on-the-desktop) | A log, a key, a report-only sign-in | Tailscale address, the key, and a firewall that lets the server in | The chat says it is not reachable |
 | Worker | atlas/worker.py or atlas/isolated.py, by hand | Nothing. Results go through the API | The worker scope: no overview, no accepting. isolated.py needs a disposable Git repository | Its lease ends and the attempt reads interrupted |
 | Agent loop | atlas/loop.py, by hand or in the next row | Nothing. It asks Atlas what is next each time | Three tokens: read, worker and review, never the owner's. By hand it starts only pretend programs | Jobs wait. A running lease ends |
@@ -83,7 +83,7 @@ The older apps are off. No package takes over one's records until tools/migratio
 
 ### Only what is real
 
-With `ATLAS_PRACTICE=off`, as installed, no section, button, search result or headline may show or count made-up data, and the practice addresses answer 404. An area appears once it holds something real. Another sign-in never sees more than before. **Stop all work**, the sign-ins and signing out stay reachable in every state, and signing out leaves nothing of the owner's on the page.
+With `ATLAS_PRACTICE=off`, as installed, no section, button, search result or headline may show or count made-up data, and the practice addresses answer 404. An area appears once it holds something real (Network: NET-02). Another sign-in never sees more than before. **Stop all work**, the sign-ins and signing out stay reachable in every state, and signing out leaves nothing of the owner's on the page.
 
 ### A note for each visible change
 

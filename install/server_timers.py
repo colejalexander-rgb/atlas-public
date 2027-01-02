@@ -1,16 +1,17 @@
 """Write the systemd files that run, on a Linux server, what Windows tasks run on the desktop. SAFE-05. Standard library only.
 
-  sudo python3 install/server_timers.py /etc/systemd/system                 all four
+  sudo python3 install/server_timers.py /etc/systemd/system                 all five
   sudo python3 install/server_timers.py /etc/systemd/system updater         only the named ones
-  sudo python3 install/server_timers.py /etc/systemd/system --user NAME     who runs the three that are not the updater
+  sudo python3 install/server_timers.py /etc/systemd/system --user NAME     who runs the four that are not the updater
 
   checkin      tell the outside service every five minutes that this computer is on
   updater      keep the installed Atlas on the newest main
   changes      ask GitHub about the open pull requests, for Development
   allowance    ask Claude Code what is left of the week, once agents are set up
+  nextdns      ask NextDNS how many names it looked up and blocked, once its key is there
 
 The updater needs Docker, which amounts to full rights over the computer. So it runs as atlas-updater, an account that nobody
-signs in to, which alone owns the checkout and so alone can change what it runs. The other three run as the person who typed
+signs in to, which alone owns the checkout and so alone can change what it runs. The other four run as the person who typed
 sudo, without Docker. It writes files and switches nothing on, and writes none while atlas/.env is open to other accounts. SERVER.md has the account, the sign-ins and the way back.
 """
 import argparse, os, re, stat, sys
@@ -24,6 +25,7 @@ JOBS = {
     "updater":("Keep Atlas on the newest main",60,"2h","{code}/install/updater.py --backup {home}/AtlasUpdater/backups"),
     "changes":("Ask GitHub about the open pull requests",600,"9min","{code}/linux/changes_reader.py --live --token-file {home}/AtlasReader/token --state {home}/AtlasReader/state.json --log {home}/AtlasReader/log.txt"),
     "allowance":("Read what is left of the AI allowance",1200,"5min","{code}/install/allowance_reader.py --provider claude"),
+    "nextdns":("Ask NextDNS how many names it looked up and blocked",3600,"5min","{code}/install/nextdns_reporter.py --live --key-file {home}/AtlasNextDNS/key --token-file {home}/AtlasNextDNS/token"),
 }
 SERVICE = """[Unit]
 Description={what}

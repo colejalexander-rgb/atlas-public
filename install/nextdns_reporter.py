@@ -41,7 +41,7 @@ def get(path,key,**query):
 
 def only_profile(key):
     found = [p.get("id") for p in get("/profiles",key) if isinstance(p,dict)]
-    if len(found)!=1: raise Unread(f"The account has {len(found)} profiles. Name one with --profile")
+    if len(found)!=1: raise Unread(f"The account has {len(found)} profiles. Name one in a file profile beside the key")
     if not isinstance(found[0],str) or not re.fullmatch(PROFILE,found[0]): raise Unread("NextDNS's answer cannot be read")
     return found[0]
 def counts(rows):
@@ -88,6 +88,11 @@ def secret(path,label):
         sys.exit(f"Cannot read the {label} file" if said.startswith("Cannot read") else said)
 def work(a):
     """One run. Gives the line for the log."""
+    # An account with several profiles names one in a file beside the key, which the hourly timer reads too.
+    named = Path(a.key_file).with_name("profile")
+    if not a.profile and named.is_file():
+        a.profile = named.read_text(encoding="utf-8",errors="replace").strip()
+        if not re.fullmatch(PROFILE,a.profile): sys.exit("The profile file does not hold one profile's ID")
     key = secret(a.key_file,"key")
     if not re.fullmatch(KEY,key): sys.exit("The key file does not hold one key")
     if a.print:

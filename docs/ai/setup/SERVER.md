@@ -11,10 +11,11 @@ Small programs outside Atlas's container. Each can only report, apart from the u
 | atlas-network-reader | no rights | [Below](#network-activity) |
 | atlas-server-updater | atlas-updater, with Docker | Here |
 | atlas-server-checkin, -changes and -allowance | you, without Docker | Here |
+| atlas-server-nextdns | you, without Docker | [HOST.md](../HOST.md#12-show-what-nextdns-blocked) |
 
 Run the lines as your own user in /srv/atlas. Make sign-ins only after any restore, because a restore ends them. **Never run one of these while another computer runs its twin.**
 
-**What stays so.** The check-in and the two readers never run as root, as the updater's account or with Docker. Only the updater gets Docker. The timer files are written only when asked, start nothing by themselves, and are refused while other accounts can open atlas/.env or change the folder the updater runs from.
+**What stays so.** The check-in and the readers never run as root, as the updater's account or with Docker. Only the updater gets Docker. The timer files are written only when asked, start nothing by themselves, and are refused while other accounts can open atlas/.env or change the folder the updater runs from.
 
 ## The updater's account
 

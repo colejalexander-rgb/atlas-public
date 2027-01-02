@@ -69,9 +69,20 @@ class Page(ApiCase):
                 absent=["Home DNS · Pi-hole","Whether it answers","Blocking enabled","answered 100%","on blocklists"," · devices ",*absent])),capture_output=True,text=True,timeout=60)
             self.assertEqual(r.returncode,0,r.stderr)
         self.ok("owner","dns/report",resolver="nextdns",kind="nextdns",answering=True,api_ok=True,blocking="unknown",queries_total=5000,queries_blocked=1000,queries_month=61000)
-        network("owner",["counts are current","Last 24 hours: 5,000 lookups · blocked 1,000 (20%)","This month: 61,000 lookups in this profile","300,000 a month","nextdns, day by day (UTC)","1 reading","Lookups 5,000 · blocked 1,000 (20%)"],[])
-        network("phone",["counts are current","Totals are shown only to the owner"],["5,000 lookups","61,000","Last 24 hours:","nextdns, day by day"])
+        network("owner",["counts are current","Lookups, 24 hours","5,000","1,000","20%","Lookups this month","61,000","300,000 lookups a month","Full bar: lookups","not bytes","nextdns, day by day (UTC)","1 reading","Lookups 5,000 · blocked 1,000 (20%)"],[])
+        network("phone",["counts are current","Totals are shown only to the owner"],["5,000","61,000","Lookups, 24 hours","nextdns, day by day","Full bar"])
         self.ok("owner","dns/report",resolver="nextdns",kind="nextdns",answering=True,api_ok=False)
-        network("owner",["counts could not be read","Last 24 hours: unknown lookups · blocked unknown"],["counts are current"])
+        network("owner",["counts could not be read","NextDNS gave no counts","unknown"],["counts are current"])
+        self.clock += 4*3600; network("owner",["unknown (stale)","No reading in over 3 hours"],["counts are current","NextDNS gave no counts"])
+        # NEXT-6: a first reading that failed draws no graph, and nothing on it reads as zero.
+        view = self.get("owner","overview"); r0 = view["dns"]["resolvers"][0]
+        for day in r0["days"]: day.update(queries_total=None,queries_blocked=None,blocked_pct=None)
+        view["dns"] = dict(view["dns"],resolvers=[r0])
+        r = subprocess.run(["node","render.cjs"],cwd=HERE,input=json.dumps(owners|dict(overview=view,expect=["Home DNS · NextDNS","Last heard from"],absent=["Full bar","Tallest"])),capture_output=True,text=True,timeout=60)
+        self.assertEqual(r.returncode,0,r.stderr)
+        # NEXT-7: before any reading the owner is told what is missing. Nothing reads as zero.
+        view = self.get("owner","overview"); view["dns"] = dict(view["dns"],resolvers=[])
+        r = subprocess.run(["node","render.cjs"],cwd=HERE,input=json.dumps(owners|dict(overview=view,expect=["NextDNS counts: unknown","needs a NextDNS key","not bytes"],absent=["Lookups this month","No resolver has reported"])),capture_output=True,text=True,timeout=60)
+        self.assertEqual(r.returncode,0,r.stderr)
 
 if __name__=="__main__": unittest.main()
