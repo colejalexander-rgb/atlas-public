@@ -38,10 +38,11 @@ async function loadApps(){
    el('h3','Bank entries'),facts([['Calculated balance',usd(r.calculated_ending)],['Reported balance',usd(r.reported_ending)],['Difference',usd(r.difference)]]),...f.transactions.map(t=>item(t.description,usd(t.amount),t.date))]}
  if(owner)pages.Burble=[burBox]
  if(owner)pages.Food=[foodBox]
+ if(owner)pages.Shopping=[buyBox]
  if(owner)pages['Income experiments']=[incomeBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';income.shown=own==='Income experiments';eat.shown=own==='Food';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){drawFinTabs();loadBank();return loadFin()}if(bur.shown)return loadBur();if(eat.shown){drawFood();return loadFood()}if(income.shown){drawIncome();return loadIncome()}if(hunt.shown){drawHunt();drawJobs();drawOwner();loadFetch();return Promise.all([loadHunt(),loadJobs(),loadOwner()])}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';income.shown=own==='Income experiments';eat.shown=own==='Food';buy.shown=own==='Shopping';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){drawFinTabs();loadBank();return loadFin()}if(bur.shown)return loadBur();if(eat.shown){drawFood();return loadFood()}if(buy.shown){drawBuy();return loadBuy()}if(income.shown){drawIncome();return loadIncome()}if(hunt.shown){drawHunt();drawJobs();drawOwner();loadFetch();return Promise.all([loadHunt(),loadJobs(),loadOwner()])}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  // GigCheck joins the row once it holds a shift, and leaves the others where they are.
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent

@@ -101,7 +101,7 @@ Linux rehearsals with fake programs: `python agents.py`, `smoke_worker.py`, `smo
 - A feature's history is only added to. Stage and blockers are worked out from it each time by `features.py`, with the same rules as `tools/check.py`, and the page never works them out again.
 - A check, review or decision counts only for its commit and spec version. Sample acceptance never reads as released. Atlas stores references, not contents, opens no evidence link, merges and deploys nothing, and refuses credential-like text and links to private Docs.
 - Pull requests come from `linux/changes_reader.py` outside Atlas: public projects the owner listed, no GitHub key, reading only, at most 50 requests an hour.
-- **Tickets** are the project's open issues, read by Atlas itself ([TICK-01](specs/TICK-01.md)).
+- **Tickets** are the project's open issues, read by Atlas itself (atlas/repo_tickets.py): no key, only while the owner looks, at most once in 10 minutes. Only issues of the project's own account are listed, by title. A failed or old reading shows as unknown.
 - Passed means every required check passed on the newest commit. Missing, skipped, stopped, unreadable or older than 30 minutes is shown as such, and an unreachable GitHub never as nothing open. A pass counts for two hours while the list itself is current.
 - Text from GitHub is shown plain and shortened and never reaches an agent. A stranger's change is never ready for a decision. A change is tied to a task only from the owner's account, and is never claimed as written by the owner.
 

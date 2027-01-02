@@ -1,4 +1,4 @@
-"""The open tickets of Atlas's public project, read from GitHub for the owner's page (TICK-01). Reads only.
+"""The open tickets of Atlas's public project, read from GitHub for the owner's page. Reads only.
 
 A ticket is an open issue that the account in the project's name opened. Anyone can open an issue on a public project,
 so of all others only their number is told. No body or comment is kept. GitHub is asked without a key or sign-in, only

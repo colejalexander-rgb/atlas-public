@@ -9,7 +9,7 @@ from smoke_today import ask, fill, post
 
 # Each section with words that are there once it is drawn and its folds are open.
 SECTIONS = {"Today":"Needs attention","Development":"What blocks completion","Agents":"Which agent","Status":"Add or change a service","Work":"Tasks","Usage":"Assistant used","Home":"Desktop power","Network":"Domain","Settings":"Create sign-in"}
-APPS = {"Job Search":"Seed Packer","GigCheck":"Shifts","Finance":"Paper shop","Burble":"Settings","Food":"What can you cook?","Income experiments":"New experiment"}
+APPS = {"Job Search":"Seed Packer","GigCheck":"Shifts","Finance":"Paper shop","Burble":"Settings","Food":"What can you cook?","Shopping":"Put something on the list","Income experiments":"New experiment"}
 LEDGER = {"finance-data":dict(accounts={"a":dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="1200.50",balanceDate="2026-12-20")},
     transactions={"t":dict(id="t",accountId="a",amount="42.10",date="2026-12-20",description="Paper shop",status="posted")})}
 # An iPhone zooms in when a field with letters under 16 pixels is tapped.
