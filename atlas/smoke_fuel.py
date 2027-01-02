@@ -11,14 +11,30 @@ post.n = 0
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
 def card(page,name="claude"): return page.locator(".fuel",has=page.get_by_role("heading",name=name,exact=True))
 def text(page,name="claude"): return card(page,name).inner_text()
+def zooming(page,chart):
+    """A stretch is picked on the graph, moved and reset, without the strip. The wheel zooms too, and a refresh keeps it."""
+    reset = chart.get_by_role("button",name="Reset zoom",exact=True); spot = lambda: page.evaluate("JSON.stringify(codePick.win)")
+    def drag(a,b):
+        box = chart.locator(".stage svg").bounding_box(); y = box["y"]+box["height"]/2
+        page.mouse.move(box["x"]+box["width"]*a,y); page.mouse.down(); page.mouse.move(box["x"]+box["width"]*b,y,steps=8); page.mouse.up()
+    chart.locator(".stage").scroll_into_view_if_needed(); expect(not reset.count(),"LOC-01 Reset shows before any zoom")
+    drag(.3,.7); picked = spot(); expect(picked!="null" and reset.count(),"LOC-01 a drag on the graph picks nothing")
+    drag(.4,.8); moved = spot(); expect(moved!=picked and moved!="null" and json.loads(moved)[0]<json.loads(picked)[0],"LOC-01 a drag does not move along: "+picked+" "+moved)
+    fresh(page); expect(spot()==moved and reset.count(),"LOC-01 a refresh loses the zoom")
+    reset.click(); expect(spot()=="null" and not reset.count(),"LOC-01 Reset leaves it zoomed")
+    box = chart.locator(".stage svg").bounding_box(); page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2); page.mouse.wheel(0,-300); page.wait_for_timeout(200)
+    expect(spot()!="null","LOC-01 the wheel does not zoom"); page.mouse.move(box["x"]+box["width"]/2+3,box["y"]+box["height"]/2); expect(chart.locator("p[aria-live].on").count()==1,"LOC-01 no text by the pointer")
+    for _ in range(12): page.mouse.wheel(0,600); page.wait_for_timeout(60)
+    expect(spot()=="null","LOC-01 the wheel does not zoom out")
 def fresh(page): page.evaluate("refresh()"); page.wait_for_timeout(400)
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(viewport=dict(width=1440,height=900)); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); section(page,"Development"); now = time.time()
-    page.get_by_role("heading",name="Lines of code",exact=True).wait_for()
+    opener = page.get_by_role("button",name="Lines of code"); opener.click()
     plot = page.get_by_role("img",name="Lines of code from",exact=False); last = page.locator(".lc p[aria-live]").inner_text(); plot.focus(); page.keyboard.press("Home")
     expect(" lines" in last and page.locator(".lc p[aria-live]").inner_text()!=last,"LOC-01 the chart cannot be read by keyboard: "+last)
     chart = page.locator(".lc"); figure = lambda: chart.locator(".big").inner_text()
+    options = chart.get_by_role("button",name="Options",exact=True); expect(not chart.get_by_role("button",name="Merges",exact=True).count(),"LOC-01 the options are not behind one press"); options.click()
     if chart.get_by_role("button",name="Models",exact=True).count(): chart.get_by_role("button",name="Models",exact=True).click()
     expect(not chart.get_by_role("button",name="Models",exact=True).count() or "retained" in chart.inner_text(),"LOC-01 missing credit breakdown")
     if chart.get_by_role("button",name="Areas",exact=True).count(): chart.get_by_role("button",name="Areas",exact=True).click()
@@ -27,6 +43,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     chart.get_by_role("button",name="Code only",exact=True).click()
     for view in ("Total","Share","Lanes","Daily","Stacked"): chart.get_by_role("button",name=view,exact=True).click(); expect(not sideways(page),f"LOC-01 {view} scrolls sideways")
     expect(not sideways(page),"LOC-01 the chart scrolls sideways")
+    for span in ("24 hours","3 days","7 days","30 days","All"): chart.get_by_role("button",name=span,exact=True).click(); expect(chart.get_by_role("button",name=span,exact=True).get_attribute("aria-pressed")=="true",f"LOC-01 range {span}")
+    options.click(); zooming(page,chart)
     for width,theme in looks(page,(390,1440)): expect(not sideways(page),f"LOC-01 sideways at {width} {theme}"); picture(page,f"lines-{width}-{theme}")
     page.set_viewport_size(dict(width=1440,height=900)); page.evaluate("does.theme()") if page.locator("body.light").count() else None
     section(page,"Usage")
