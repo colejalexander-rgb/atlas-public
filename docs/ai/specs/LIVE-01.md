@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: planned. Waits for the rest of step 1, a second reader and an install on the server.*
+*State: installed. Waits for step 2's second reader and update.*
 
 ## LIVE-01 v1
 
@@ -48,3 +48,25 @@
 **What is not proven.** Nothing has run on the server. Its temperature sensors have not been read from inside the container, and no phone has tried it.
 
 **Updates.** A page that is only watching no longer holds an automatic update back, or a Status screen left open would hold it for ever. A tap, key press or scroll does, for about five minutes ([UPDATE-01 v7](UPDATE-01.md#update-01-v7)). After the update the page reconnects by itself and offers to load the new page.
+
+## LIVE-01 v2
+
+1 January 2027. Step 2. Follows v1, whose requirements stay. Step 1 is installed on the server, where one open page cost about 2.4% of one core, and where the alerts were told as written every 30 seconds although nothing had changed.
+
+**Outcome.** Job Search, Finance, Burble, Food, Income experiments, GigCheck and Chat show a change made elsewhere without a press, and a page left alone with nothing changing reads nothing again.
+
+**Design.**
+
+1. Each app names its own tables. When one of them is written, the app on the screen is read again with what opening it uses. Another app is read when it is opened. After a lost stream, the app on the screen is read once.
+2. The limits of v1 hold: at most once a second, never more than a quarter of the time, and not under a finger or selected words.
+3. The regular check of alerts writes only what it changes.
+4. Step 2 of v1 also said the apps' own timers would go. Those that are left ask only while something runs, and show progress that is not all written down. They stay.
+
+**Affected files.** atlas/page/script/265-live.js, atlas/alerts.py and their tests.
+
+**Exclusions.** No change to what is stored, to what an app shows or to how often an outside source is asked.
+
+1. LIVE-6. A change made elsewhere shows in the open app within a few seconds, and what is typed there and the place of the keyboard stay. Test: atlas/smoke_live.py.
+2. LIVE-7. With nothing changing, no open app and no regular check makes the page read again and again. Test: atlas/smoke_live.py and atlas/test_alerts.py.
+
+**Rollback target.** Revert the implementation commits. No data or table is added.

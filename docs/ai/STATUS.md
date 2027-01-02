@@ -101,7 +101,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [ALERT-01](specs/ALERT-01.md) | A message on the phone when something breaks | off | The owner turning alerts on, then a message on the real phone. If Apple refuses the contact address in atlas/push.py, choose another neutral one |
 | [ALERT-02](specs/ALERT-02.md) | An email when the computer itself is off | installed | A real night off that stays quiet |
 | [DASH-01](specs/DASH-01.md) | Atlas Development dashboard | installed | The first real feature recorded in it |
-| [LIVE-01](specs/LIVE-01.md) | Atlas live | planned | The rest of step 1, a second reader and an install on the server |
+| [LIVE-01](specs/LIVE-01.md) | Atlas live | installed | Step 2's second reader and update |
 | [MON-01](specs/MON-01.md) | Server monitoring on Status | installed | The owner's look at the page |
 | [PAGE-01](specs/PAGE-01.md) | Only real things on the page | installed | A look at the rest of the page on the owner's copy |
 | [SERV-01](specs/SERV-01.md) | Services list and history | installed |  |
