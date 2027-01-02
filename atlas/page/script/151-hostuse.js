@@ -36,7 +36,7 @@ async function useHistory(row){
 }
 const USE_WAITS={stale:'Unknown: no current reading from this computer.',unsent:'Unknown: the program that reports from this computer does not send these figures. Copy linux/reporter.py to it again.'}
 function drawHostUse(){
- const held=useBox.contains(document.activeElement)&&document.activeElement,out=[]
+ const at=document.activeElement,held=useBox.contains?.(at)&&at,sorter=held&&held.closest('.use-head')&&held.ariaLabel,out=[]
  for(const c of useData?.computers||[]){
   const box=el('div','');box.className='panel use'
   box.append(el('h3','What uses '+c.source+(c.simulated?' · sample data':'')))
@@ -48,11 +48,12 @@ function drawHostUse(){
   const sorted=[...c.rows].sort((a,b)=>(b[useBy]??-1)-(a[useBy]??-1)||a.name.localeCompare(b.name))
   const total=el('div','');total.className='use-total';total.append(el('span','Whole computer'),el('span',useCpu(c.total.cpu)),el('span',useMemory(c.total.memory)))
   box.append(head,...sorted.map(r=>useRow(c.source,r)),useRow(c.source,c.rest),total,
-   el('small','Processor is the share of all of it since the reading before, about a minute. Memory leaves out the file cache. Job Search, Finance and the other apps run inside Atlas and cannot be told apart here.'))
+   el('small','Processor is the share of all of it since the reading before, about a minute. Memory leaves out the file cache. Job Search, Finance and the other apps run inside Atlas and cannot be told apart here. Containers running the same program share a row. A graph averages only the times something ran.'))
   out.push(box)
  }
  useBox.replaceChildren(...out)
- held?.focus?.({preventScroll:true})
+ const again=sorter?[...useBox.querySelectorAll('.use-head button')].find(b=>b.ariaLabel===sorter):held
+ again?.focus?.({preventScroll:true})
 }
 async function loadHostUse(){
  if(tab!=='Status'||!overview?.identity.scopes.includes('owner'))return
@@ -62,5 +63,7 @@ async function loadHostUse(){
  if(current!==session||mine!==useAsks)return
  useData=d;drawHostUse()
 }
-function forgetHostUse(){useAsks++;useData=null;useRows.clear();useBox.replaceChildren();useBy='memory'}
+// Atlas cannot be reached, so an old table never stands as the one of now.
+function lostHostUse(why){useAsks++;useData=null;useBox.replaceChildren(el('p',why))}
+function forgetHostUse(){lostHostUse('');useRows.clear();useBox.replaceChildren();useBy='memory'}
 useBox.id='hosts-use'

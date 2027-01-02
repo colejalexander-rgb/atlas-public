@@ -42,6 +42,7 @@ class Drive(Strict):
 class Unit(Strict):
     """A systemd unit's running total of processor time, in millionths of a second, and the bytes it holds without the file cache."""
     name:str = Field(min_length=1,max_length=200,pattern=r'^[A-Za-z0-9_.@:\\-]+$')
+    run:Count|None=None     # a number that changes when the unit starts again
     cpu_us:Count|None=None
     memory:Count|None=None
     program:str|None=Field(default=None,max_length=32,pattern=r'^[A-Za-z0-9_.:+-]+$')   # of a container, what it mainly runs
@@ -264,12 +265,13 @@ def history(source:str,range:str="24h",authorization:str|None=Header(None)):
 @router.get("/units")
 def units(authorization:str|None=Header(None)):
     """What each service uses, for the owner only: the names say what runs on the computer. SERV-06."""
-    import hostuse
+    import hostuse, sections
     with store(False) as c:
         authenticate(c,authorization,"owner")
         out = []
         for source,envelope in c.execute("SELECT source,envelope FROM readings ORDER BY source").fetchall():
             r = json.loads(envelope)
+            if r["simulated"] and not sections.practice(): continue     # PAGE-01 REAL-4
             # A computer that never sent figures is listed only where it is the one Atlas runs on, to say what is missing.
             if not (r["payload"].get("usage") or hostuse.ever(c,source) or here(c,source)): continue
             found = hostuse.current(c,source,r["last_attempt_at"]) if classify(r)=="healthy" else None
@@ -311,8 +313,8 @@ def report(req:Report,authorization:str|None=Header(None)):
         if classify(said)=="healthy":
             metrics.record(c,said)
             if said["payload"]["usage"]:
-                before = old and json.loads(old[3])["payload"].get("usage")
-                hostuse.record(c,r.id,said["last_attempt_at"],said["payload"]["usage"],before)
+                was = old and json.loads(old[3])["payload"].get("usage")
+                hostuse.record(c,r.id,said["last_attempt_at"],said["payload"]["usage"],was,old and attempted-old[2])
         alerts.check(c)
         return dict(id=r.id,accepted=True)
 

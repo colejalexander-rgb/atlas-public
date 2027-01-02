@@ -94,12 +94,15 @@ def program(root,folder):
         if held is not None and name: found.append((held,name))
     return re.sub(r"[^A-Za-z0-9_.:+-]","_",max(found)[1])[:32] if found else None
 def unit(root,folder):
-    """One unit's totals. Memory is without the file cache, which the computer takes back when it needs room."""
+    """One unit's totals. Memory is without what the computer takes back when it needs room: the file cache and some of the
+    kernel's own. Of a name like getty@tty1 the part after @ is left out, as it can name a device or an address."""
     def lines(name): return dict(line.split() for line in (folder/name).read_text().splitlines())
     def memory():
         cached = lines("memory.stat")
-        return max(0,int((folder/"memory.current").read_text())-int(cached["inactive_file"])-int(cached["active_file"]))
-    out = dict(name=folder.name,cpu_us=attempt(lambda:int(lines("cpu.stat")["usage_usec"])),memory=attempt(memory))
+        spare = sum(int(cached[k]) for k in ("inactive_file","active_file"))+int(cached.get("slab_reclaimable",0))
+        return max(0,int((folder/"memory.current").read_text())-spare)
+    # A group that is made anew, as when a service starts again, gets a new number. Atlas then counts its total from nothing.
+    out = dict(name=re.sub(r"@.*(\.(?:service|scope))$",r"@\1",folder.name),run=folder.stat().st_ino,cpu_us=attempt(lambda:int(lines("cpu.stat")["usage_usec"])),memory=attempt(memory))
     if re.fullmatch(r"docker-[0-9a-f]{64}\.scope",folder.name):
         if said := attempt(lambda:program(root,folder)): out["program"] = said
     return out
@@ -232,8 +235,12 @@ def main():
     said = reading(a)
     try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
     except Refused as e:
-        # An older Atlas refuses the whole reading for a word it does not know. The rest must still arrive.
-        if not (str(e).endswith("422") and without_newer(said["payload"])): raise
-        send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
+        # An older Atlas refuses the whole reading for a word it does not know. The newest words go first, so the rest still arrives.
+        for drop in (lambda p:p.pop("usage",None) is not None,without_newer):
+            if not str(e).endswith("422"): raise
+            if not drop(said["payload"]): continue
+            try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said)); return
+            except Refused as again: e = again
+        raise e
 
 if __name__=="__main__": main()

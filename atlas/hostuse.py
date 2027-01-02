@@ -12,6 +12,7 @@ import core
 GAP = 5*60      # seconds. Two readings further apart than this say nothing about the time between
 KEEP = {300:2*288, 3600:31*24, 86400:400}     # the seconds in a step, and how many steps are kept
 REST = "rest"   # Everything else
+MOST = 200      # names kept for one computer. Names that come and go cannot fill the database
 NAMES = {"docker.service":"Docker","tailscaled.service":"Tailscale","user.slice":"Signed-in users","init.scope":"systemd itself",
          "atlas":"Atlas, with all its apps",REST:"Everything else"}
 MOUNTS = Path("/proc/self/mountinfo")
@@ -36,31 +37,40 @@ def key(unit,mine):
 
 def label(unit):
     if unit.startswith("container:"): return "Other container running "+unit[10:]
-    return NAMES.get(unit) or unit.removesuffix(".service")
+    return NAMES.get(unit) or unit.removesuffix(".service").removesuffix("@")
 
-def rows(use,before):
-    """The rows of a reading, by the one before it. Memory needs no earlier reading."""
+def rows(use,before,apart=None):
+    """The rows of a reading, by the one before it. Memory needs no earlier reading. apart is the seconds between the two
+    by the reporter's clock."""
     passed = before and use["at"]-before["at"]
-    fresh = bool(before) and 0<passed<=GAP
+    # Far less counted by the computer than went by means that it started again in between.
+    fresh = bool(before) and 0<passed<=GAP and (apart is None or apart-passed<=30)
     def share(now,old):
         if not fresh or now is None or old is None: return None
         # A total below the last one means that it started over since, so all of it was used since then.
         return min(100.0,100*(now-old if now>=old else now)/(passed*1e6*use["cores"]))
-    # A unit that was not there before has used all its total since. One whose total was not read stays unknown.
-    was = {u["name"]:u["cpu_us"] for u in before["units"]} if fresh else {}
+    # A unit that was not there before, or has started again, has used all its total since. One whose total was not read
+    # stays unknown.
+    was = {(u["name"],u.get("run")):u["cpu_us"] for u in before["units"]} if fresh else {}
     found,mine = {},own()
     for u in use["units"]:
         row = found.setdefault(key(u,mine),dict(count=0,cpu=0.0,memory=0))
         row["count"] += 1
-        for name,value in (("cpu",share(u["cpu_us"],was.get(u["name"],0))),("memory",u["memory"])):
+        for name,value in (("cpu",share(u["cpu_us"],was.get((u["name"],u.get("run")),0))),("memory",u["memory"])):
             row[name] = None if value is None or row[name] is None else row[name]+value
     total = dict(cpu=share(use["busy_us"],before["busy_us"]) if fresh else None,memory=use["memory_used"])
     rest = {k:None if total[k] is None else max(0,total[k]-sum(r[k] or 0 for r in found.values())) for k in total}
     return dict(units=found,rest=rest,total=total)
 
-def record(c,source,at,use,before):
+def record(c,source,at,use,before,apart=None):
     """Keep one healthy reading. before is what the reading before it held, or None."""
-    now = rows(use,before)
+    now = rows(use,before,apart)
+    known = {n for n, in c.execute("SELECT DISTINCT unit FROM metric_units WHERE source=? AND step=86400",(source,))}
+    for unit in [u for u in now["units"] if u not in known]:
+        if len(known)<MOST: known.add(unit); continue
+        row,rest = now["units"].pop(unit),now["rest"]      # past the limit it counts under Everything else
+        for figure in ("cpu","memory"):
+            if rest[figure] is not None: rest[figure] += row[figure] or 0
     c.execute("INSERT OR REPLACE INTO metric_units_now VALUES(?,?,?)",(source,at,json.dumps(now,separators=(",",":"))))
     for step,keep in KEEP.items():
         n = int(core.now()//step)

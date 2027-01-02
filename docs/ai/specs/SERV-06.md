@@ -12,9 +12,9 @@
 
 **Left out.** Network, disk and disk space, and containers' names, which need the owner's yes to a program run as administrator. Apps inside Atlas are not told apart.
 
-**How.** linux/reporter.py, still without rights, adds the kernel's running totals to its reading, and of a container the short name of its largest program. Atlas works out shares between two readings. History is kept five-minutely for two days, hourly for 31 and daily for 400.
+**How.** linux/reporter.py, still without rights, adds the kernel's running totals to its reading, and of a container the short name of its largest program. The part of a name after @ is left out. At most 200 names are kept. Atlas works out shares between two readings. History is kept five-minutely for two days, hourly for 31 and daily for 400.
 
-**Affected.** linux/reporter.py, atlas/hostuse.py, monitor.py, recovery.py and the page. Two new tables, no dependency, nothing new leaves the computer.
+**Affected.** linux/reporter.py, atlas/hostuse.py, monitor.py, recovery.py and the page. Two new tables and no dependency. The names are in the database, and so in its backup copies.
 
 **Way back.** Revert the merge. An older Atlas refuses the new figures and the program sends the rest.
 

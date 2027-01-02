@@ -85,16 +85,26 @@ class Reporter(unittest.TestCase):
         return box
     def test_what_each_service_uses(self):
         box = self.groups()
+        self.put("sys/fs/cgroup/system.slice/docker.service/memory.stat","inactive_file 100\nactive_file 50\nslab_reclaimable 50\n")
         u = self.show()["payload"]["usage"]
         tick = os.sysconf("SC_CLK_TCK")
         self.assertEqual((900.55,2,200*1_000_000//tick,2000000*1024),(u["at"],u["cores"],u["busy_us"],u["memory_used"]))
-        self.assertEqual({box:(4000,4850,"python3_-m"),"docker.service":(4000,750,None),"getty"+AT+"tty1.service":(4000,150,None),"user.slice":(4000,550,None)},
+        self.assertEqual({box:(4000,4850,"python3_-m"),"docker.service":(4000,700,None),"getty"+AT+".service":(4000,150,None),"user.slice":(4000,550,None)},
             {x["name"]:(x["cpu_us"],x["memory"],x.get("program")) for x in u["units"]})
         self.assertNotIn("SECRET-ARGUMENT",json.dumps(u),"only the program's short name is read")
         # A figure that cannot be read is missing, and the rest of the row stays.
         (self.root/"sys/fs/cgroup/system.slice/docker.service/memory.current").unlink()
         docker = next(x for x in self.show()["payload"]["usage"]["units"] if x["name"]=="docker.service")
         self.assertEqual((4000,None),(docker["cpu_us"],docker["memory"]))
+    def test_an_atlas_that_knows_all_but_the_newest_words_still_gets_the_rest(self):
+        import reporter
+        sent = []
+        def send(base,token,body):
+            sent.append(json.loads(json.dumps(body["reading"]["payload"])))
+            if "usage" in sent[-1]: raise reporter.Refused("Atlas refused the reading: 422")
+        self.groups(); self.put("sys/class/power_supply/ADP/type","Mains\n"); self.put("sys/class/power_supply/ADP/online","0\n")
+        with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root)]): reporter.main()
+        self.assertEqual([(True,"battery"),(False,"battery")],[("usage" in p,p.get("power")) for p in sent])
     def test_atlas_takes_the_figures_per_service(self):
         self.groups(); self.run_tool()
         c, = [c for c in self.api("status/units")["computers"] if c["source"]=="box"]

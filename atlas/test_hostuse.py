@@ -50,6 +50,21 @@ class HostUse(ApiCase):
         self.assertEqual(10,self.row("new.service")["cpu"],"a new unit used all of it since the last reading")
         self.assertIsNone(self.row("quiet.service")["cpu"],"not read before, so unknown and not zero")
 
+    def test_a_unit_that_started_again_is_counted_from_nothing(self):
+        run = lambda n,cpu:dict(DOCKER(cpu),run=n)
+        self.send(use(1000,0,run(1,5_000_000)))
+        self.send(use(1060,0,run(2,29_000_000)))      # more than before, and still all of it since the start
+        self.assertAlmostEqual(100*29/240,self.row("docker.service")["cpu"])
+        self.send(use(1061,0,run(2,30_000_000)),seconds=200)
+        self.assertIsNone(self.row("docker.service")["cpu"],"the computer counted far less time than went by")
+
+    def test_names_that_come_and_go_cannot_fill_the_database(self):
+        with patch.object(hostuse,"MOST",2):
+            self.send(use(1000,0,DOCKER(0),unit("a.service",0,1)))
+            self.send(use(1060,0,DOCKER(0),unit("b.service",0,7)))
+        self.assertEqual({"docker.service","a.service","rest"},{n for n, in self.sql("SELECT unit FROM metric_units")})
+        self.assertNotIn("b.service",str(self.shown()))
+
     def test_a_gap_stays_a_gap(self):
         self.send(use(1000,0,DOCKER(0)))
         self.send(use(5000,90_000_000,DOCKER(60_000_000)),seconds=4000)

@@ -24,3 +24,4 @@
 .use-head>span:first-child,.use-row>summary>span:first-child{overflow-wrap:anywhere}.use-total{font-weight:600}.use-total>span+span,.use-row>summary>span+span{text-align:right;font-variant-numeric:tabular-nums}
 .use-row .tiles{grid-template-columns:1fr 1fr;margin-bottom:8px}.use small{display:block;margin-top:6px}
 @media(max-width:599px){.use-head,.use-total,.use-row>summary{grid-template-columns:minmax(0,1fr) 72px 68px}.use-row .tiles{grid-template-columns:1fr}}
+.use-head button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--open)}
