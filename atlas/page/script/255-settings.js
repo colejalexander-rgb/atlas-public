@@ -1,5 +1,5 @@
 // Settings (FRAME-01). Atlas's own are here, and each app keeps its own under its last tab. Both lead to the other, and nothing is set in two places.
-const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div','')
+const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div',''),setCount=el('p',''),setLog=el('div','')
 settingsBox.id='settings'
 // What opens the Settings tab of an app. An app that is not drawn yet draws it once its records are there.
 const APPSET={'Job Search':()=>{if(hunt.shown)openJobSettings();else{jobs.part='';jobs.view='settings'}},'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},Food:()=>{eat.view='Settings';if(eat.shown)goFood('Settings')},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
@@ -24,14 +24,24 @@ function drawSettings(){
  if(!overview?.identity.scopes.includes('owner'))return
  if(!settingsBox.children.length){
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split'
-  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('What’s new',newsPast),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
+  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('What’s new',newsPast),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople,activityCard());split.append(left,right);settingsBox.append(el('h2','Settings'),split)
   setPeople.className='host';setPeople.replaceChildren(el('h3','Who can sign in'),...signInsView(),devicesBox)
  }
  const apps=(overview.apps||[]).join(),places=tabs.join()
  if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...(overview.apps||[]).map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
  if(setElse.said!==places){setElse.said=places;setElse.replaceChildren(...ELSEWHERE.filter(([,t])=>tabs.includes(t)).map(([name,t,line])=>setRow(name,line,t,()=>goTo(t),'Open '+t+' for: '+name)))}
  if(!setLook.contains?.(document.activeElement))lookSet()
+ setCount.textContent=many(overview.audit_count,'recorded event')+'.'
  return setPeople.again?.()
+}
+// What was done and what was refused. Folded, and only the owner has this page.
+function activityCard(){
+ const current=session,box=el('details',''),show=(text,kind)=>{const n=el('button',text);n.type='button';n.style.margin='4px 8px 4px 0';n.onclick=async()=>{
+   try{const rows=await api('audit?kind='+kind);if(current===session)setLog.replaceChildren(...eventList(rows,kind))}
+   catch(e){if(current===session)setLog.replaceChildren(el('p','The events are unavailable. '+e.message))}
+  };return n}
+ box.className='host';box.append(el('summary','Activity'),setCount,show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),setLog)
+ return box
 }
 function signInsView(){
  const current=session
@@ -55,4 +65,4 @@ function signInsView(){
  if(!signInBox.children.length)signInBox.append(...signInForm())
  return [list,people,signInBox]
 }
-function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse])b.replaceChildren();setApps.said=setElse.said='';setPeople.again=null}
+function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse,setLog,setCount])b.replaceChildren();setApps.said=setElse.said='';setPeople.again=null}

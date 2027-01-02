@@ -70,7 +70,7 @@ def entering(b,url):
     page = b.new_page(); page.set_default_timeout(8000); page.goto(url); page.evaluate(HOLD,"/v1/ledger/screen"); page.fill("#token",TOKEN); page.click("#connect")
     page.wait_for_function("()=>window.held.length"); page.wait_for_timeout(300)
     expect(not page.locator("#token").is_visible() and page.locator("body.signed").count()==1,"the sign-in form stays while Finance is on its way"); expect("Signed in to Atlas" in text(page,"#ws-message"),"nothing says that the sign-in worked")
-    expect("What was done" in page.evaluate("[...ws.children].filter(n=>n.section==='Records').map(n=>n.textContent).join()"),"Records waits for Finance"); page.evaluate("release()"); page.close()
+    expect("AI usage by agents" in page.evaluate("[...ws.children].filter(n=>n.section==='Usage').map(n=>n.textContent).join()"),"Usage waits for Finance"); page.evaluate("release()"); page.close()
 
 def checks(b,url,api):
     # The check every 30 seconds draws what is new and leaves the rest alone, so the keyboard keeps its place and nothing is read out again (PAGE-2).
@@ -104,12 +104,15 @@ def checks(b,url,api):
 
 def records(page,b,url,api):
     # In words, with an empty state, and the raw rows one tap away.
-    section(page,"Records"); expect("No shared note is stored." in text(page) and "[]" not in text(page),"records: nothing is not said in words")
+    section(page,"Development"); expect("Project index" not in text(page),"records: a project index with nothing in it")
+    section(page,"Settings"); page.locator("#settings summary",has_text="Activity").click(); expect("recorded event" in text(page) and "[]" not in text(page),"records: the count is not said in words")
     page.get_by_text("View recent events (owner)").click(); page.get_by_text("Recent events, newest first").wait_for(); seen = text(page)
     expect("By owner" in seen and '"seq"' not in seen,"records: events are not in words"); page.get_by_text("As data",exact=True).click(); expect('"seq"' in text(page),"records: the raw rows are gone")
     phone = b.new_page(); sign_in(phone,url,api.post("identities",name="sample-denied",scopes=["read"])["token"]); phone.evaluate("api('audit').catch(()=>{})"); phone.wait_for_timeout(300); phone.close()
     page.get_by_text("View denied requests (owner)").click(); page.get_by_text("Denied requests, newest first").wait_for(); expect("By sample-denied · refused with status 403" in text(page),"records: a denied request does not say who and why")
-    api.post("memory",revision=1,project="LONG",note="first line\n"+"x"*300); page.evaluate("refresh()"); page.get_by_text("first line").wait_for()
+    api.post("memory",revision=1,project="LONG",note="first line\n"+"x"*300); page.evaluate("refresh()"); section(page,"Development")
+    page.locator(".item",has_text="LONG").locator("summary").click(); page.get_by_text("first line").wait_for()
+    page.evaluate("refresh()"); page.get_by_text("first line").wait_for()      # it stays open
     for width,theme in looks(page,SIZES): expect(not sideways(page),f"records {width} {theme} scrolls sideways"); picture(page,f"records-{width}-{theme}")
 
 def denied(url,api,b):
@@ -118,7 +121,7 @@ def denied(url,api,b):
     for width,theme in ((390,"dark"),(1440,"dark")):
         page = b.new_page(viewport=dict(width=width,height=844))
         if width==1440: token = api.post("identities",name="sample-desk",scopes=["read","task"])["token"]
-        sign_in(page,url,token); section(page,"Records"); page.get_by_text("synthetic private note",exact=False).wait_for(); picture(page,f"denied-before-{width}")
+        sign_in(page,url,token); section(page,"Development"); page.locator(".item",has_text="SAMPLE").locator("summary").click(); page.get_by_text("synthetic private note",exact=False).wait_for(); picture(page,f"denied-before-{width}")
         api.post(f"identities/{'sample-phone' if width==390 else 'sample-desk'}/revoke"); page.evaluate("checkStatus()"); page.wait_for_timeout(400); picture(page,f"denied-after-{width}")
         expect("synthetic private note" not in page.content(),f"UI-3 denied: private notes stay on the page at {width}"); expect(page.locator("#token").is_visible(),f"UI-2 denied: no way to sign in again at {width}")
         expect("no longer accepted" in text(page,"#ws-message"),f"UI-2 denied: the page says: {text(page,'#ws-message')} {text(page,'#status')}"); page.close()

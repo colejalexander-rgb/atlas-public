@@ -103,17 +103,17 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 - **Accepted work** shows what became of results you accepted. Once set up, accepting one opens a pull request at GitHub, where anyone can read it. Nothing is merged.
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
+- **Project index** shows each project’s next step and shared note.
 - **Lines of code** shows the project's size by area or model. Press a row to hide it; drag the strip to zoom.
 
 ![A feature on a wide screen, as a drawing. The agreed plan leads to four jobs, then to the checks, the independent review, the owner's decision and the deployment.](images/atlas-chain.png)
 
-## Status, Network, Records and Settings
+## Status, Network and Settings
 
 - An open app follows what changes in Atlas by itself, within seconds.
 - **Status** shows the computer Atlas runs on, live and in graphs up to 1 year, its uptime, drive and copies, and the **services** Atlas runs by itself.
 - To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
 - **Network** shows NextDNS counts, once that is set up.
-- **Records** has the history.
-- **Settings** has **What’s new** after updates, Atlas's colors, the alerts on your phone, the devices that can sign in and the limited sign-ins, where **Revoke** cancels one. It also leads to the settings of each app, and each app's settings lead back.
+- **Settings** has **What’s new** after updates, Atlas's colors, the alerts on your phone, the devices that can sign in and the limited sign-ins, where **Revoke** cancels one. **Activity** lists what was done and refused. It links to each app's settings, and back.
 
 **Chat** with ChatGPT is built and off. A practice copy with made-up data has more screens. [docs/ai/atlas.md](../ai/atlas.md) says how to start one.
