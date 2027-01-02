@@ -13,8 +13,9 @@ def report(url,**payload):
     post(url,"status/report",reading=dict(id="sample-server",kind="host",mode="active",last_attempt="success",last_attempt_at=now,last_success_at=now,max_age_minutes=5,payload=dict(condition="up",**payload)))
 def usage(step):
     """Made-up totals of three services. One of them is busy between two readings."""
-    unit = lambda name,cpu,mb:dict(name=name,cpu_us=cpu,memory=mb*1000000)
-    return dict(at=1000+60*step,cores=4,busy_us=step*60000000,memory_used=3000000000,units=[unit("docker.service",step*2400000,120),unit("tailscaled.service",step*1200000,60),
+    unit = lambda name,cpu,mb:dict(name=name,cpu_us=cpu,memory=mb*1000000,disk=cpu//4)
+    box = dict(unit("docker-"+"e"*64+".scope",0,40),program="words",net=step*90000)
+    return dict(at=1000+60*step,cores=4,busy_us=step*60000000,memory_used=3000000000,disk_total=step*12000000,net_total=step*600000,units=[box,unit("docker.service",step*2400000,120),unit("tailscaled.service",step*1200000,60),
         unit("sample-busy.service",step*36000000,900),unit("system-a-service-with-a-very-long-name-that-must-wrap-somewhere.service",0,5)])
 def earlier(path):
     """A week of hours before now, as a reporter that had run that long would have left them."""
@@ -100,7 +101,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for want in ("Everything else","Whole computer","25%","3 GB","cannot be told apart"):
         expect(want in uses.inner_text(),f"the table does not say {want}")
     rows.first.click(); uses.locator("svg[aria-label^='7 days']").first.wait_for(timeout=15000)
-    expect(uses.locator(".use-row[open] .plot svg").count()==2,"a row does not show its two graphs")
+    expect(uses.locator(".use-row[open] .tile").count()==4 and uses.locator(".use-row[open] .plot svg").count()>=3,"a row does not show its graphs")
+    for want in ("Disk","Network","KB/s"): expect(want in uses.inner_text(),f"the table does not say {want}")
     rows.first.focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(600)
     expect(uses.locator(".use-row[open]").count()==1 and page.evaluate("document.activeElement.parentElement.className")=="use-row","a new reading closes the row or takes the keyboard")
     uses.get_by_role("button",name="Largest processor first").focus(); page.keyboard.press("Enter")
