@@ -41,7 +41,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 ## Pull requests
 
 - Start from a [ticket](.github/ISSUE_TEMPLATE/ticket.yml) opened by Cole's account: one per pull request, at most three open, no shared files.
-- For Cole's yes, title "Waits for the owner: …", which Atlas lists.
+- Title one needing a yes "Waits for the owner: …".
 - A visible change adds a note in `atlas/whats-new/` ([how](docs/ai/ARCHITECTURE.md#a-note-for-each-visible-change)).
 - One change each, from current main, with the template. Stack one on another only when it truly depends on it, and name that one.
 - Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
@@ -59,7 +59,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 - Be concise, direct and candid. Lead with what changed for the person using it. Recommend clearly, and challenge an assumption when the evidence supports it.
 - Say which work is completed, verified, proposed or blocked. Leave technical detail out of routine updates.
-- Use short steps or a small table. Explain tradeoffs before foundational choices. Decide reversible details within scope yourself.
+- Use short numbered steps or a small table. Explain tradeoffs before foundational choices. Decide reversible details within scope yourself.
 
 ## Substantial work
 
@@ -67,7 +67,7 @@ Cole gives every agent standing permission to start subagents where they would a
 
 - For a substantial feature one coordinator leads, usually with two to five workers. It keeps goal, architecture and roadmap in view, settles shared interfaces first, picks model and effort, starts independent work at the same time and dependent work in order, hands substantial building to workers, reads the actual diffs, integrates, verifies and tells Cole of real decisions and open risks.
 - An assignment states the objective, context, scope and exclusions, the files it owns, dependencies, acceptance criteria, checks and the report expected back. Two workers never edit the same files. Use separate branches or worktrees.
-- Start a fresh thread on stale context, and hand over objective, state, commits, decisions, checks, open issues and next actions. Never rely only on the conversation. When Cole must start one, give a ready-to-use prompt.
+- Start a fresh thread on cluttered or stale context, and hand over objective, state, commits, decisions, checks, open issues and next actions. Never rely only on the conversation. When Cole must start one, give a ready-to-use prompt.
 - When interrupted, resume from the recorded commit and first open check.
 
 | Work | Model | Effort |

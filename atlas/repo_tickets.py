@@ -35,7 +35,7 @@ class Trouble(Exception):
     """GitHub gave no usable answer. The text is one of the reasons the page has words for."""
 
 _lock = threading.Lock()
-EMPTY = dict(read=None,tried=None,trouble=None,tickets=[],closed=[],changes=[],since=None,others=0,more=False)
+EMPTY = dict(read=None,tried=None,trouble=None,tickets=[],closed=[],changes=[],since=None,done_since=None,others=0,more=False)
 _held = dict(EMPTY)
 def reset(): _held.update(EMPTY)
 
@@ -116,25 +116,29 @@ def read():
                 if len(found)<100: break
             else: more = True
             recent = dict(state="closed",sort="updated",direction="desc")
-            pulls = listed("pulls",**recent); merged = []
+            pulls = listed("pulls",**recent)
             for x in pulls:
                 if x["merged_at"] and mine(x):
-                    change(x,"merged",x["merged_at"],str(x["merge_commit_sha"])); merged.append(changes[x["number"]]["merged"])
-            for x in listed("issues",**recent):
+                    change(x,"merged",x["merged_at"],str(x["merge_commit_sha"]))
+            ended = listed("issues",**recent)
+            for x in ended:
                 if "pull_request" in x or not mine(x) or x["state_reason"]!="completed": continue
                 at = datetime.fromisoformat(when(x["closed_at"])).timestamp()
                 if core.now()-at<DONE:
                     closed.append(dict(number=number_of(x),title=shown(x["title"],160,"(no title)"),area=area(x["title"],x["body"]),
                         url=f"https://github.com/{REPO}/issues/{x['number']}",opened_at=when(x["created_at"]),closed_at=when(x["closed_at"])))
         except (KeyError,TypeError,ValueError,AttributeError): raise Trouble("broken") from None
-    # With a full page of closed changes, older ones exist, and what they did is not known.
-    since = min(merged,default=core.now()) if len(pulls)>=100 else None
-    return dict(tickets=[tickets[n] for n in sorted(tickets)],closed=sorted(closed,key=lambda t:t["number"]),changes=[changes[n] for n in sorted(changes)],since=since,others=len(others),more=more)
+    # With a full page, older ones exist. The pages are sorted by the last change, so its oldest says how far back they reach.
+    try:
+        since = min(datetime.fromisoformat(when(x["updated_at"])).timestamp() for x in pulls) if len(pulls)>=100 else None
+        done_since = min(datetime.fromisoformat(when(x["updated_at"])).timestamp() for x in ended) if len(ended)>=100 else None
+    except (KeyError,TypeError,ValueError,AttributeError): raise Trouble("broken") from None
+    return dict(tickets=[tickets[n] for n in sorted(tickets)],closed=sorted(closed,key=lambda t:t["number"]),changes=[changes[n] for n in sorted(changes)],since=since,done_since=done_since,others=len(others),more=more)
 
 def refresh(live,most=0):
-    """Read GitHub when that is due. most: do not ask again while the last reading is younger than this."""
+    """Read GitHub when that is due. most: do not try again sooner than this after the last try, whatever came of it."""
     with _lock:
-        if live and due(core.now()) and not (most and _held["read"] is not None and 0<=core.now()-_held["read"]<most and not _held["trouble"]):
+        if live and due(core.now()) and not (most and _held["tried"] is not None and 0<=core.now()-_held["tried"]<most):
             try: found = read(); _held.update(found,read=core.now(),tried=core.now(),trouble=None)
             except Trouble as e: _held.update(tried=core.now(),trouble=str(e))
 
@@ -148,13 +152,14 @@ def state_of(ticket,changes,until,since,planned,closed):
     links = [dict(number=x["number"],url=x["url"]) for x in mine]
     waiting = [x for x in done if until is None or x["merged"]>until]
     note = "Whether it runs here is not known." if done and until is None else None
+    older = since is not None and datetime.fromisoformat(ticket["opened_at"]).timestamp()<since
     if closed:
-        if not done: return None
+        if not done: return dict(state="unknown",note="Its changes were not read.",changes=links) if older else None
         return dict(state="merged" if waiting else "live",note=note,changes=links)
     if any(x["state"]=="open" for x in mine): state,note = "in review",None
     elif mine and len(done)<len(mine): state,note = "building",None
     elif done: state = "merged" if waiting else "installed"
-    elif since is not None and datetime.fromisoformat(ticket["opened_at"]).timestamp()<since: state,note = "unknown","Its older changes were not read."
+    elif older: state,note = "unknown","Its older changes were not read."
     else: state = "planned" if ticket["number"] in planned else "asked"
     return dict(state=state,note=note,changes=links)
 
@@ -171,7 +176,7 @@ def view(live,commit=None):
         got = state_of(t,changes,until,since,planned,closed)
         return got and dict({k:v for k,v in t.items() if k!="plans"},**got)
     return dict(state="off" if not live else "current" if current else "unknown",trouble=_held["trouble"],read_at=iso(at),tried_at=iso(_held["tried"]),
-        tickets=[told(t,False) for t in _held["tickets"]],done=[x for t in _held["closed"] if (x := told(t,True))],others=_held["others"],more=_held["more"],areas=AREAS,url=f"https://github.com/{REPO}/issues")
+        tickets=[told(t,False) for t in _held["tickets"]],done=[x for t in _held["closed"] if (x := told(t,True))],others=_held["others"],more=_held["more"],done_since=iso(_held["done_since"]),areas=AREAS,url=f"https://github.com/{REPO}/issues")
 def asking():
     return setting("LIVE_STATUS")=="on" and setting("TICKETS")!="off"      # the checks in a browser set it, to ask nothing
 
@@ -181,4 +186,5 @@ def listing(authorization:str|None=Header(None)):
         authenticate(c,authorization,"owner"); commit = follow.installed(c)
     live = asking(); refresh(live)
     with _lock: found = view(live,commit); waiting = needs_me.pulls(_held["changes"],found["state"])
-    with store(False) as c: return dict(found,needs=needs_me.view(c,waiting,found["state"]))
+    # A list that was cut off may miss a change that waits.
+    with store(False) as c: return dict(found,needs=needs_me.view(c,waiting,"unknown" if found["more"] and found["state"]=="current" else found["state"]))

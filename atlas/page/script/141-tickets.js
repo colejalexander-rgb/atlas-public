@@ -22,7 +22,7 @@ function needsView(n){
  ring.append(el('span',n.notify.on?'Your phone is told when something starts waiting. ':'Your phone is not told when something starts waiting. '),
   action(n.notify.on?'Stop telling my phone':'Tell my phone',()=>api('needs-me/notify',{on:!n.notify.on})))
  if(n.notify.on&&!n.notify.phones)ring.append(el('span',' No phone gets alerts yet. Turn them on in Settings.'))
- return [...(n.waiting.length?[list]:[el('p',unknown.length?'Nothing else is known to wait for you.':'Nothing in Atlas or at GitHub waits for you.')]),
+ return [...(n.waiting.length?[list]:[el('p',unknown.length?'Nothing else is known to wait for you.':'No approval, task, proposal, feature, update or change at GitHub waits for you.')]),
   ...unknown.map(t=>el('p',t)),item('Your to-do list','unknown',n.todo.why),ring]
 }
 // What is not current says so before any ticket, and an old list never reads as "nothing open".
@@ -35,7 +35,7 @@ function ticketsView(d){
   const some=d.tickets.filter(t=>t.area===area);if(!some.length)return []
   return [foldUp('tickets '+area,area+' · '+some.length,ticketList(some))]
  })
- const done=d.done?.length?[foldUp('tickets done','Closed as done, last 14 days · '+d.done.length,ticketList(d.done))]:[]
+ const done=[...(d.done?.length?[foldUp('tickets done','Closed as done, last 14 days · '+d.done.length,ticketList(d.done))]:[]),...(d.done_since?[el('p','Closed tickets older than '+ago(d.done_since)+' may be missing here.')]:[])]
  const all=el('a','All issues at GitHub'),more=el('p','');all.href=d.url;all.className='service-open';all.target='_blank';all.rel='noopener noreferrer';more.append(all)
  return [...head,...(d.state==='current'&&!d.tickets.length?[el('p',d.more?'No ticket is among those that were read.':'No ticket is open.')]:[]),...groups,...done,
   ...(d.more?[el('p','There are more than could be read here.')]:[]),
@@ -54,13 +54,14 @@ function drawNeeds(key,make){
  needsShown=key;needsBox.replaceChildren(el('h2','Needs me'),...make())
 }
 const clearNeeds=()=>{needsShown='';needsBox.replaceChildren()}
-function lostTickets(why){ticketsAsked++;if(needsBox.children.length)drawNeeds('lost '+why,()=>[el('p','What waits for you is unknown. '+why)]);if(ticketsBox.children.length)drawTickets('lost '+why,()=>[el('p','Nothing is known about the open tickets. '+why)])}
+function lostTickets(why){ticketsAsked++;if(needsBox.children.length||tab==='Development'&&overview?.identity.scopes.includes('owner'))drawNeeds('lost '+why,()=>[el('p','What waits for you is unknown. '+why)]);if(ticketsBox.children.length)drawTickets('lost '+why,()=>[el('p','Nothing is known about the open tickets. '+why)])}
 function forgetTickets(){ticketsAsked++;clearNeeds();ticketsShown='';ticketsBox.className='';ticketsBox.replaceChildren()}
 // Back after a while: like the open changes, the list keeps its room and cannot be read until the next answer.
-function hideTickets(){ticketsAsked++;if(tab==='Development'&&ticketsBox.children.length)ticketsBox.className='tickets-box asking'}
+function hideTickets(){ticketsAsked++;if(needsBox.children.length)drawNeeds('asking',()=>[el('p','Reading what waits for you…')]);if(tab==='Development'&&ticketsBox.children.length)ticketsBox.className='tickets-box asking'}
 async function loadTickets(){
  const current=session,mine=++ticketsAsked,old=()=>current!==session||mine!==ticketsAsked
  if(!overview.identity.scopes.includes('owner')){ticketsShown='';ticketsBox.replaceChildren();clearNeeds();return}
+ if(!needsBox.children.length)drawNeeds('asking',()=>[el('p','Reading what waits for you…')])
  if(!ticketsBox.children.length){ticketsShown='';ticketsBox.replaceChildren(el('h2','Tickets'),el('p','Loading tickets…'))}
  try{const d=await api('repo-tickets',undefined,false,10);if(old())return;const{needs,...list}=d;if(needs)drawNeeds(JSON.stringify(needs),()=>needsView(needs));drawTickets(JSON.stringify(list),()=>ticketsView(list))}
  catch(e){if(!old())lostTickets(e.message)}

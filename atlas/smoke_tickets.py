@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     check("none-read",["No ticket is among those that were read.","There are more than could be read here."],["No ticket is open"])
     given.append(answer())
     check("none",["No ticket is open."],["unknown"])
-    assert "Nothing in Atlas or at GitHub waits for you." in needs(page).inner_text()
+    assert "No approval, task, proposal, feature, update or change at GitHub waits for you." in needs(page).inner_text()
     # Back from another section, the earlier list is gone before the next answer is there.
     held = []; page.unroute("**/v1/repo-tickets"); page.route("**/v1/repo-tickets",lambda r:held.append(r))
     section(page,"Status"); section(page,"Development")

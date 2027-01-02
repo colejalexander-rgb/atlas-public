@@ -6,13 +6,16 @@ to-do list is kept in a private project, which Atlas has no key for, so it reads
 The notice is off until the owner turns it on. The switch and what already waited are kept beside the phones, in push.json,
 which no backup holds, so a restored copy or a second Atlas tells nothing.
 """
-import json, sys
+import contextlib, json, sys, threading
 from fastapi import APIRouter, Header
 import core, sections
 from core import Request, authenticate, fail, mutate, store
 
 router = APIRouter(prefix="/v1/needs-me")
 BACKGROUND = 30*60      # seconds between readings of GitHub that no open page asked for
+_looking = threading.Lock()      # one look at a time, or an older one could forget what a newer one told
+# The notice names the kind only: a lock screen and a sign-in that may only read see it.
+KINDS = dict(approval="an approval",task="a task",feature="a feature",proposal="a proposal",update="an update",pr="a pull request")
 TODO = dict(state="unknown",why="Your to-do list is in your private notes. Atlas has no key for them, which needs your yes.")
 
 def item(key,title,line,url=None): return dict(key=key,title=title,line=line,url=url)
@@ -29,9 +32,10 @@ def tasks(c,practice):
         # Without the practice parts, only what an agent works on counts, as on Today.
         if not practice and not (t.get("agent") or c.execute("SELECT 1 FROM attempts WHERE task=? AND agent IS NOT NULL",(id,)).fetchone()): continue
         gone = any((c.execute("SELECT status FROM tasks WHERE id=?",(x,)).fetchone() or [""])[0]=="cancelled" for x in t.get("blocked_by") or [])
+        # What lasts counts also while a mode holds the job back for a while, or it would be told anew each time.
         why = (t["held"] if t.get("held")
-            else "Its last try passed. Accept it, send it back or cancel it" if t["status"]=="review" and not (t.get("needs_review") and t.get("review")!="approved")
-            else None if t["status"] in ("review","running") or t.get("waits")
+            else None if t["status"]=="running"
+            else ("Its last try passed. Accept it, send it back or cancel it" if not (t.get("needs_review") and t.get("review")!="approved") else None) if t["status"]=="review"
             else "A job it waits for was cancelled" if gone
             else "Out of tries" if t.get("max_attempts") is not None and t["attempts"]>=t["max_attempts"]
             else "It cannot start where it should" if t.get("missing") else None)
@@ -53,18 +57,26 @@ def update(c):
     import follow
     r = follow.row(c)
     said = r["report"]
-    if not (said and said["holds"] and said["behind"] and follow.listening(r)): return []
-    return [item("update:"+said["newest"],"An update of Atlas needs your yes","Under Development, Atlas version")]
+    if not said: return []
+    if not follow.listening(r):
+        # Every sign-in of the updater revoked: the owner switched it off.
+        signins,working = c.execute("SELECT count(*),sum(revoked=0) FROM identities WHERE name GLOB 'updater-*'").fetchone()
+        if signins and not working: return []
+        raise LookupError("the updater is silent")
+    holds = sorted(said["holds"])
+    if not (holds and said["behind"]) or r["pull"] and set(holds)<=set(r["pull"]["accept"]): return []
+    # Named by what it asks, so that each further merge is not a new thing.
+    return [item("update:"+",".join(holds),"An update of Atlas needs your yes","Under Development, Atlas version")]
 
 def recorded(c):
-    """What Atlas's own records say waits. A part that cannot be read is left out and named, never counted as nothing."""
-    practice,out,unread = sections.practice(),[],[]
+    """What Atlas's own records say waits, by part. None for a part that cannot be read, which is never counted as nothing."""
+    practice,out = sections.practice(),{}
     parts = (("approvals",lambda:approvals(c,practice)),("tasks",lambda:tasks(c,practice)),("features",lambda:features(c,practice)),
              ("proposals",lambda:proposals(c)),("updates",lambda:update(c)))
     for name,part in parts:
-        try: out += part()
-        except Exception as error: unread.append(name); print("Needs me, unread:",name,type(error).__name__,file=sys.stderr)
-    return out,unread
+        try: out[name] = part()
+        except Exception as error: out[name] = None; print("Needs me, unread:",name,type(error).__name__,file=sys.stderr)
+    return out
 def pulls(changes,state):
     """The open changes whose title says that they wait for the owner."""
     import repo_tickets
@@ -83,40 +95,51 @@ def keep(**values):
         push.save({**data,"needs":{**(kept if isinstance(kept,dict) else {}),**values}})
 def view(c,waiting_pulls,github):
     import push
-    found,unread = recorded(c); kept = held()
+    parts = recorded(c); kept = held()
+    found,unread = [x for part in parts.values() for x in part or []],[k for k,v in parts.items() if v is None]
     return dict(waiting=found+waiting_pulls,unread=unread,github=github,todo=TODO,
         notify=dict(on=bool(kept and kept.get("on")),phones=len(push.status()["devices"]) if kept is not None else 0))
 
 def current():
     """What waits now, by source. None for a source that could not be read whole."""
     import repo_tickets
-    with store(False) as c: found,unread = recorded(c)
+    with store(False) as c: parts = recorded(c)
     live = repo_tickets.asking()
     repo_tickets.refresh(live,BACKGROUND)
     with repo_tickets._lock:
         at = repo_tickets._held["read"]
-        good = live and not repo_tickets._held["trouble"] and at is not None and 0<=core.now()-at<BACKGROUND+repo_tickets.FRESH
+        good = live and not repo_tickets._held["trouble"] and not repo_tickets._held["more"] and at is not None and 0<=core.now()-at<BACKGROUND+repo_tickets.FRESH
         waiting = pulls(repo_tickets._held["changes"],None) if good else None
-    return dict(atlas=None if unread else found,github=waiting)
+    return dict(parts,github=waiting)
 
+def words(new):
+    """One line for each kind of what is new, with how many."""
+    kinds = [x["key"].split(":",1)[0] for x in new]
+    return [f"Started waiting for you: {KINDS[k] if kinds.count(k)==1 else f'{kinds.count(k)} of the kind '+KINDS[k].split(' ',1)[1]}. See Development" for k in dict.fromkeys(kinds)]
 def tick():
     """Tell once what has started to wait since the last look. The first look of a source only remembers it."""
-    import push, services
+    import push
     if not push.file().is_file() or not (held() or {}).get("on"): return
-    now = current()
-    with push._lock:
-        kept = held()
-        if not kept or not kept.get("on"): return      # switched off meanwhile
-        seen = dict(kept.get("seen") or {}); new = []
-        for source,found in now.items():
-            if found is None: continue
-            if source in seen: new += [x for x in found if x["key"] not in seen[source]]
-            seen[source] = [x["key"] for x in found]
-        # Written first: a notice that is lost to a stop here is better than one told every 20 seconds on a full disk.
-        keep(seen=seen)
-    if new:
-        lines = [x["title"] for x in new]
-        with store() as c: c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,'needs',?)",(core.now(),json.dumps(lines)))
+    with _looking:
+        now = current()
+        with push._lock:
+            kept = held()
+            if not kept or not kept.get("on"): return      # switched off meanwhile
+            before = dict(kept.get("seen") or {}); seen,new = dict(before),[]
+            for source,found in now.items():
+                if found is None: continue
+                if source in seen: new += [x for x in found if x["key"] not in seen[source]]
+                seen[source] = [x["key"] for x in found]
+            if seen==before: return
+            if not new: return keep(seen=seen)
+            # Both or neither: a notice that is not stored is tried again, and one that is stored is not repeated.
+            try:
+                with store() as c:
+                    c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,'needs',?)",(core.now(),json.dumps(words(new))))
+                    keep(seen=seen)
+            except Exception:
+                with contextlib.suppress(Exception): keep(seen=before)
+                raise
 
 class Notify(Request):
     on:bool

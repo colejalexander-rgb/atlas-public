@@ -79,6 +79,13 @@ class States(Case):
     def test_what_older_changes_did_is_unknown_when_they_were_not_read(self):
         self.answers = [[issue(1)]]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(100)]
         self.assertEqual("unknown",self.states()[0][1])
+    def test_a_closed_ticket_whose_change_was_not_read_is_unknown(self):
+        now = repo_tickets.datetime.fromtimestamp(self.clock,repo_tickets.datetime.now().astimezone().tzinfo).isoformat()
+        self.answers = [[]]; self.closed = [done(7,now)]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(100)]
+        found,d = self.states(); self.assertEqual("unknown",found[7]); self.assertIsNone(d["done_since"])
+        repo_tickets.reset(); self.closed = [done(n,now) for n in range(1,101)]
+        self.assertIsNotNone(self.states()[1]["done_since"])
+
     def test_a_change_names_its_tickets_in_set_places(self):
         body = "Mentions #1.\n\n## User outcome and scope\n\nIssue 2 and #3\n\n## Evidence\n\n#4, closes #5"
         self.assertEqual([2,3,5,6],repo_tickets.named_in("Do it (issue 6)",body))

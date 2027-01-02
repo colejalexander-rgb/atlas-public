@@ -35,15 +35,13 @@
 
 2 January 2027. Batch P3 of issue 242, which the owner queued. v1 stands, except as said here.
 
-**Outcome.** Development shows what waits on the owner and whether each ticket is live.
-
 **Rules**
 
-- Each ticket has one state from records: asked, planned (an open issue titled "Plan:" with an "Order" part names it), building (an open draft names it), in review, merged, installed, live (closed as done in the last 14 days, and every change of it runs here). A change names a ticket in its title, its "User outcome and scope" part, or after "Closes". Installed comes from the updater's commit. What cannot be told is unknown.
+- Each ticket has one state from records: asked, planned (an open issue titled "Plan:" with an "Order" part names it), building (an open draft names it), in review, merged, installed, live (closed as done in the last 14 days, and every change of it runs here). A change names a ticket in its title, its "User outcome and scope" part, or after "Closes". Installed comes from the updater's commit. The rest is unknown, unread closed tickets too.
 - Also asked, without a key: the newest 100 closed issues, and 100 closed pull requests for merge commits.
-- Waiting on the owner: an approval, a proposal, a task or feature that only the owner can move, an update that needs a yes, and an open pull request of the owner's account titled "Waits for the owner".
-- The to-do list needs a key the owner has not given. It reads as unknown with that reason, never as empty.
-- The phone notice is off until the owner turns it on. Turning it on tells nothing that already waits. Only then Atlas asks GitHub without an open page, at most every 30 minutes. The switch is kept beside the phones, in no backup and no table.
+- Waiting on the owner: approvals, proposals, tasks and features only the owner can move, an update needing a yes, and the owner's open pull requests titled "Waits for the owner".
+- The to-do list needs a key the owner has not given, so it reads as unknown with that reason.
+- The phone notice is off until the owner turns it on. It says the kind, never a title. Turning it on tells nothing that already waits. Only then Atlas asks GitHub without an open page, at most every 30 minutes. The switch is kept beside the phones, in no backup and no table.
 
 **Way back.** Revert the merge. No stored data changes shape.
 

@@ -90,7 +90,7 @@ The switch is `ATLAS_PASSKEYS`. It works only at the https address, never at 127
 1. Sign in with the owner token. Under **Settings**, **Devices that can sign in**, name the device and press **Add this device**.
 2. Press **Make a code for another device**. On the other device open the same address, choose **Add this device**, and type the code.
 
-**Remove** a lost device under Settings, with another device or the owner token, which belongs in the password manager. If the token leaks, change it and remove unknown devices. Whoever can unlock a device can sign in, and Apple may copy the passkey to your other devices. Approve Windows Hello only after your own press. Treat an open code like a key. Switching passkeys off signs out every page that used one.
+**Remove** a lost device under Settings, with another device or the owner token, which belongs in the password manager. If the token leaks, change it and remove unknown devices. Whoever can unlock a device can sign in, and Apple may copy the passkey to your other devices. Approve Windows Hello only after your own press. Treat an open code like a key. Switching passkeys off signs out every page that used one, for good.
 
 ### Chat with ChatGPT
 
@@ -186,7 +186,7 @@ What holds for every change to them:
 
 Built, set aside and only with the owner's yes, install/offsite_backup.py encrypts each finished copy with [restic](https://restic.net) and sends it with [rclone](https://rclone.org). It has not run with the real Google. `linux/backup.py` does the same to a disk or share ([SETUP.md](setup/SETUP.md#12-encrypted-backup-and-a-restore-test)).
 
-**The password is the only key**, and nobody can reset it. Use 20 or more plain characters, and keep it in the password manager and on paper, never in Google Drive, a chat or this repository. The server holds it too, so it does not protect from whoever controls the server.
+**The password is the only key**, and nobody can reset it: without it the copies are worthless. Use 20 or more plain characters, and keep it in the password manager and on paper, never in Google Drive, a chat or this repository. The server holds it too, so it does not protect from whoever controls the server.
 
 **Your own Google client,** which the plain copies need too:
 
@@ -242,7 +242,7 @@ Atlas calls it linux-host. No file name, serial number or error text is sent. Wi
 
 ## 10. Alerts on your iPhone
 
-Atlas can ring on the iPhone when something breaks, for real readings only. It needs iOS 18.4, Tailscale and the https address of section 4.
+Atlas can ring on the iPhone when something breaks, for real readings only. It needs iOS 18.4 or later, Tailscale and the https address of section 4.
 
 1. In Safari open Atlas's https address. Press Share, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
 2. Open Atlas from the new icon and sign in there. If Face ID is refused, add the phone again there with a code from another device.
@@ -269,7 +269,7 @@ Test it once: disable the timer, wait 25 minutes for the email, and enable it ag
 
 install/nextdns_reporter.py asks NextDNS only for counts of lookups and blocks, for the **Network** page, and changes nothing there. **It has no timer on the server yet:** `server_timers.py` does not write one.
 
-**The key is powerful:** NextDNS has no read-only key. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or a command line.
+**The key is powerful:** NextDNS has no read-only key, so treat it as able to change the account. It stays in ~/AtlasNextDNS/key, readable by you alone, and Atlas never gets it. Never paste it into a chat or a command line.
 
 1. Make a key under **API** on [NextDNS's account page](https://my.nextdns.io/account) and put it into that file: `umask 077; mkdir -p ~/AtlasNextDNS; nano ~/AtlasNextDNS/key`.
 2. `python3 install/nextdns_reporter.py --print` shows what it would send. With several profiles add `--profile` and the ID.

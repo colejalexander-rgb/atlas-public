@@ -5,6 +5,8 @@ import needs_me, push, repo_tickets
 from core import store
 from test_repo_tickets import Case, issue, pull
 
+TASK = "Started waiting for you: a task. See Development"
+
 class NeedsMe(Case):
     def setUp(self):
         super().setUp(); self.answers = [[]]
@@ -41,11 +43,11 @@ class NeedsMe(Case):
         self.switch(True); needs_me.tick()
         self.assertEqual([],self.told())
         self.review("b"); needs_me.tick(); needs_me.tick()
-        self.assertEqual(["Task b"],self.told())
+        self.assertEqual([TASK],self.told())
         self.answers = [[self.waiting_pull(2),self.waiting_pull(5)]]; self.clock += needs_me.BACKGROUND-1; asked = len(self.asked); needs_me.tick()
         self.assertEqual(asked,len(self.asked))
         self.clock += 1; needs_me.tick()
-        self.assertEqual(["Task b","Waits for the owner: change 5"],self.told())
+        self.assertEqual([TASK,"Started waiting for you: a pull request. See Development"],self.told())
 
     def test_an_unread_source_neither_forgets_nor_repeats(self):
         self.answers = [[self.waiting_pull(2)]]; self.switch(True)
@@ -53,6 +55,35 @@ class NeedsMe(Case):
         self.answers = [httpx.Response(500)]; self.clock += needs_me.BACKGROUND; needs_me.tick()
         self.answers = [[self.waiting_pull(2)]]; self.clock += needs_me.BACKGROUND; needs_me.tick()
         self.assertEqual([],self.told())
+
+    def heard(self,holds,behind=1,pull=None,at=0):
+        said = dict(installed="a"*40,newest=f"{behind:040x}",behind=behind,news=[],checks="passed",holds=holds,step="idle",trouble=None,last=None)
+        with store() as c: c.execute("UPDATE updates SET heard=?,report=?,asked=?,pull=?",(self.clock+at,json.dumps(said),pull and self.clock,pull and json.dumps(pull)))
+
+    def test_an_update_is_told_once_and_a_silent_updater_is_unread(self):
+        self.heard([]); self.switch(True)
+        self.heard(["data"]); needs_me.tick(); self.heard(["data"],behind=2); needs_me.tick()
+        self.heard(["data"],at=-3600); self.assertEqual(["updates"],self.needs()["unread"]); needs_me.tick()
+        self.heard(["data"],behind=3); needs_me.tick()
+        self.assertEqual(["Started waiting for you: an update. See Development"],self.told())
+        self.heard(["data"],pull=dict(commit=None,accept=["data"])); self.assertEqual([],self.titles())
+
+    def test_a_job_that_is_out_of_tries_counts_while_a_mode_holds_it(self):
+        held = dict(status="ready",waits="Gaming",max_attempts=1,attempts=1,title="Task",agent="x")
+        with store() as c: c.execute("INSERT INTO tasks(id,title,revision,status) VALUES('a','Task',1,'ready')")
+        with patch.object(needs_me.core,"task",lambda c,id:held): self.assertEqual(["Task"],self.titles())
+
+    def test_a_notice_that_could_not_be_stored_is_tried_again(self):
+        self.switch(True); self.review("a")
+        with patch.object(needs_me,"words",side_effect=OSError):
+            with self.assertRaises(OSError): needs_me.tick()
+        needs_me.tick(); self.assertEqual([TASK],self.told())
+
+    def test_a_failed_reading_is_not_tried_again_for_half_an_hour(self):
+        import httpx
+        self.switch(True); self.answers = [httpx.Response(500)]; self.clock += needs_me.BACKGROUND; needs_me.tick()
+        asked = len(self.asked); self.clock += needs_me.BACKGROUND-1; needs_me.tick()
+        self.assertEqual(asked,len(self.asked))
 
     def test_off_and_on_again_starts_anew(self):
         self.switch(True); self.switch(False); self.review("a"); self.switch(True); needs_me.tick()
