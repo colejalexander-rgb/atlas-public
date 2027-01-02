@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-*State: planned. Waits for its merge and a look on the server.*
+*State: planned. Waits for a look on the server. The to-do list waits for the owner's yes to a key.*
 
 ## TICK-01 v1
 
@@ -30,3 +30,23 @@
 2. TICK-2. A failed, refused, broken, oversized or redirected answer, and a reading older than 10 minutes that could not be renewed, read as unknown, never as current and never as no tickets. The last list stays, marked with its time. Test: atlas/test_repo_tickets.py and atlas/smoke_tickets.py.
 3. TICK-3. Without live readings switched on, no request is sent. Repeated page requests within the limits send none. Another sign-in gets nothing and sends none. Test: atlas/test_repo_tickets.py.
 4. TICK-4. Hostile titles show only as text, and the list fits from 320 to 1440 px in both themes. After disconnect nothing of it is left. Test: atlas/smoke_tickets.py.
+
+## TICK-01 v2
+
+2 January 2027. Batch P3 of issue 242 (issue 232 step 2, issue 238 step 1), which the owner queued. v1 stands, except as said here.
+
+**Outcome.** Development answers "what waits on me" and "is it live" on one screen.
+
+**Rules**
+
+- Each ticket has one state from records: asked, planned (an open issue titled "Plan:" with an "Order" part names it), building (an open draft names it), in review, merged, installed, live (closed as done in the last 14 days, and every change of it runs here). A change names a ticket in its title, its "User outcome and scope" part, or after "Closes". Installed comes from the updater's commit. What cannot be told is unknown.
+- Also asked of GitHub, without a key: the newest 100 closed issues and pull requests, twice, one for merge commits. So at most three kinds of request in 10 minutes.
+- Waiting on the owner: an approval, a proposal, a task or feature that only the owner can move, an update that needs a yes, and an open pull request of the owner's account titled "Waits for the owner".
+- The to-do list needs a key the owner has not given. It reads as unknown with that reason, never as empty.
+- The phone notice is off until the owner turns it on. Turning it on tells nothing that already waits. Only then Atlas asks GitHub without an open page, at most every 30 minutes. The switch is kept beside the phones, in no backup and no table.
+
+**Way back.** Revert the merge commit. No stored data changes shape.
+
+1. TICK-5. Made-up issues and changes give each of the seven states, and unknown where a record is missing. Test: atlas/test_repo_tickets.py.
+2. TICK-6. Each kind of waiting thing is listed, and the to-do list is unknown. Test: atlas/test_needs_me.py and atlas/smoke_tickets.py.
+3. TICK-7. Off, nothing is told. On, each new thing is told once and the backlog never. An unread source neither forgets nor repeats. Test: atlas/test_needs_me.py.
