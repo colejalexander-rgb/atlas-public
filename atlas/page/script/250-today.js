@@ -55,7 +55,7 @@ function leadTo(name,then){
  const mine=trail.app={name}
  goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b}).finally(()=>{if(trail.app===mine)trail.app=null,been()})
 }
-function goFeature(id){opened.add(id);goTo('Development',()=>{const n=[...featuresBox.children].find(n=>n.feature===id);if(n)n.open=true;return n?.firstChild})}
+function goFeature(id){opened.add(id);goTo('Development',()=>{const n=[...featuresBox.querySelectorAll?.('.feature')||[]].find(n=>n.feature===id);if(n){n.open=true;if(n.parentElement!==featuresBox)n.parentElement.open=true}return n?.firstChild})}
 // Each row leads to the thing itself, where its buttons are. Today decides nothing.
 function goNeed(n){
  if(n.kind==='feature')return goFeature(n.id)

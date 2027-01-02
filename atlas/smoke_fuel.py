@@ -38,7 +38,7 @@ def fresh(page): page.evaluate("refresh()"); page.wait_for_timeout(400)
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(viewport=dict(width=1440,height=900)); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); section(page,"Development"); now = time.time()
-    opener = page.get_by_role("button",name="Lines of code"); opener.click()
+    opener = page.locator(".dev-tiles button",has_text="Lines of code"); opener.click()
     plot = page.get_by_role("img",name="Lines of code from",exact=False); last = page.locator(".lc p[aria-live]").inner_text(); plot.focus(); page.keyboard.press("Home")
     expect(" lines" in last and page.locator(".lc p[aria-live]").inner_text()!=last,"LOC-01 the chart cannot be read by keyboard: "+last)
     chart = page.locator(".lc"); figure = lambda: chart.locator(".big").inner_text()

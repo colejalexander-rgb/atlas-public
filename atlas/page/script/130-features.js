@@ -1,5 +1,12 @@
 // What was agreed, what is proven and what still blocks it. The server works all of this out; the page only shows it.
 const short=h=>h?h.slice(0,12):'none',said=e=>e||'none recorded',opened=new Set()
+// What is fine, and what only explains, stays folded. It stays open once opened.
+function foldUp(key,title,...nodes){
+ const d=el('details',''),top=el('summary',title);d.className='fold';top.key=key;d.append(top,...nodes);d.open=opened.has(key)
+ d.ontoggle=()=>{if(!d.isConnected)return;d.open?opened.add(key):opened.delete(key)};return d
+}
+const aboutFold=(key,...nodes)=>{const d=foldUp('about '+key,'About',...nodes);d.className='fold about';return d}
+const guideLink=(text,path)=>{const a=el('a',text);a.className='away';a.href='https://github.com/colejalexander-rgb/atlas-public/blob/main/'+path;a.target='_blank';a.rel='noopener noreferrer';return a}
 function proof(where,label='Open evidence'){
  let u=null;try{u=new URL(where)}catch{}
  if(!u||!/^https:\/\//.test(where))return el('span',said(where))
@@ -51,8 +58,9 @@ function featureView(f,owner,c){
  const box=el('details',''),top=el('summary',''),state=el('span',f.stage),more=el('details',''),v=f.review,o=f.owner,u=f.usage,n=count,good=f.criteria.filter(x=>x.counts).length,stuck=AtlasToday.blocked(f),news=AtlasChain.changed(f)
  box.className='host service feature';box.feature=f.id;box.open=opened.has(f.id);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(f.id):opened.delete(f.id)}
  state.className='state'+(stuck?' stopped':'');top.key=f.id;const line=t=>{const s=el('span',t);s.className='week';return s},dot=t=>t+(t.endsWith('.')?'':'.')
- top.append(el('h3',f.id+' · '+f.title),state,line([f.outdated.length?'0 of '+many(f.criteria.length,'criterion','criteria')+' proven now, '+good+' before a job behind it changed':good+' of '+many(f.criteria.length,'criterion','criteria')+' proven',c.working.length?c.working.join(', ')+' working now':failed||c.unknown?'who works on it now is unknown':'nobody is working on it now',news&&news.text+' '+when(news.at),f.simulated&&'sample data'].filter(Boolean).join(' · ')),line(dot((stuck?'Blocked: '+stuck+'. ':'')+'Next: '+f.next)))
- box.append(top,el('p',f.scope))
+ // One line while closed. What is blocked or not known stays on it.
+ top.append(el('h3',f.id+' · '+f.title),state,line([stuck&&'Blocked: '+stuck,!c.working.length&&(failed||c.unknown)&&'who works on it now is unknown',news&&'changed '+age(news.at*1000)+' ago',f.simulated&&'sample data'].filter(Boolean).join(' · ')))
+ box.append(top,el('p',dot([f.outdated.length?'0 of '+many(f.criteria.length,'criterion','criteria')+' proven now, '+good+' before a job behind it changed':good+' of '+many(f.criteria.length,'criterion','criteria')+' proven',c.working.length?c.working.join(', ')+' working now':failed||c.unknown?'who works on it now is unknown':'nobody is working on it now',news&&news.text+' '+when(news.at)].filter(Boolean).join(' · '))),el('p',dot('Next: '+f.next)),el('p',f.scope))
  if(f.blockers.length)box.append(el('h3','What blocks completion'),...f.blockers.map(b=>item(b.text,b.who)))
  const list=el('ol','');list.className='stages';for(const s of c.stages)s.names=Object.fromEntries(c.stages.map(x=>[x.id,x.title]));list.append(...c.stages.map((s,i)=>stageView(f,s,i+1)))
  const legend=el('p','A dashed line is work that went back, or a result that is outdated. Choose a box to read it in the list.');legend.className='chain-note'
@@ -65,7 +73,7 @@ function featureView(f,owner,c){
   for(const d of f.deviations)if(d.owner_accepted_commit!==f.commit)box.append(act('Accept deviation '+d.number,'settle',{number:d.number}))
   if(f.stage==='waiting for the owner'&&f.blockers.every(b=>b.name==='owner decision'))box.append(act('Accept this commit','decide',{decision:'accepted',source:'Atlas page'}))
   if(!['accepted','complete'].includes(f.stage)&&!(o&&o.decision==='rejected'&&o.commit===f.commit))box.append(act('Reject this commit','decide',{decision:'rejected',source:'Atlas page'}))
-  if(f.stage==='accepted')box.append(act('Mark complete','complete',{}))
+  if(f.stage==='accepted')box.append(press('Mark complete',()=>{opened.add('finished features');return api('features/'+f.id+'/complete',{revision:f.revision,commit:f.commit})}));
  }
  // The made-up workers of the walkthrough take one step at a press. The decision stays the owner's.
  const step=f.id!=='recipe-filters'||!owner||bare||o||f.outdated.length?'':f.criteria.some(x=>x.result?.status==='failed'&&x.result.commit===f.commit)?['correct','correct what failed']:f.stage==='waiting for review'?['approve','have it reviewed']:''
@@ -100,18 +108,20 @@ function drawFeatures(always){
  }
  const list=JSON.stringify([owner,bare,...[...cards].map(([id,c])=>[id,c.said])]);growth.cards=cards
  if(growth.drawn===list&&featuresBox.children.length>1)return
- growth.drawn=list;const has=id=>growth.data.some(f=>f.id===id)
- featuresBox.replaceChildren(el('h2','Features'),el('p',(bare?'':'Sample data. ')+'Nothing here merges or deploys. Atlas refuses completion until every check, the review and your decision are in.'),...[...cards.values()].map(c=>c.node),
+ growth.drawn=list;const has=id=>growth.data.some(f=>f.id===id),done=f=>f.stage==='complete',finished=growth.data.filter(done)
+ featuresBox.replaceChildren(el('h2','Features'),...growth.data.filter(f=>!done(f)).map(f=>cards.get(f.id).node),
+  ...(finished.length?[foldUp('finished features','Finished · '+finished.length,...finished.map(f=>cards.get(f.id).node))]:[]),aboutFold('features',el('p','Nothing here merges or deploys. Atlas refuses completion until every check, the review and your decision are in.')),
   ...(growth.data.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare?[...(has('JOB-02')?[]:[action('Add the JOB-02 sample',()=>api('features/sample',{}))]),...(has('recipe-filters')?[]:[action('Add a made-up feature to follow',()=>api('features/walkthrough',{step:'start'}))])]:[]))
  if(held)[...featuresBox.querySelectorAll('button,summary')].find(n=>n.key===held)?.focus({preventScroll:true})
+ tellFeatures()
 }
-function dropFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
+function dropFeatures(){sayTile('features');growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
 function forgetFeatures(){dropFeatures();growth.busy=0;opened.clear();backForms.clear()}
 async function loadFeatures(){
  const current=session,mine=++growth.asked,old=()=>current!==session||mine!==growth.asked
  let d
  if(!featuresBox.children.length)featuresBox.replaceChildren(el('p','Loading features…'))
- try{d=await api('features',undefined,false,10)}catch(e){if(!old()){dropFeatures();featuresBox.replaceChildren(el('p','Features are unavailable. '+e.message))}return}
+ try{d=await api('features',undefined,false,10)}catch(e){if(!old()){dropFeatures();featuresBox.replaceChildren(el('p','Features are unavailable. '+e.message));sayTile('features','unknown','They could not be read','warn')}return}
  if(old())return
  growth.data=d.features;drawFeatures()
 }

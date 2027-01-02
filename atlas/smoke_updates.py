@@ -2,7 +2,7 @@
 Each state from 320 to 1440 px in both themes, by keyboard, with a stranger's words, and nothing left after disconnect."""
 import json, os, sqlite3, tempfile, urllib.error, urllib.request
 from datetime import datetime, timezone
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, looks, picture, refold, section, server, sideways, sign_in, unfold
 
 OLD,NEW = "a"*40,"b"*40
 count = 0
@@ -18,11 +18,11 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     errors = []; page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)
     words = lambda:page.locator("#ws-content").inner_text()
     def check(name,wants,never=()):
-        section(page,"Development"); page.evaluate("loadUpdates()"); comes(lambda:all(w in words() for w in wants),True); seen = words()
+        section(page,"Development"); page.evaluate("loadUpdates()"); comes(lambda:(unfold(page),all(w in words() for w in wants))[1],True); seen = words()
         for w in wants: assert w in seen,(name,w,seen[:1500])
         for w in never: assert w not in seen,(name,w,seen[:1500])
         for width,theme in looks(page,(320,390,768,1440)): assert not sideways(page),(name,width,theme); picture(page,f"updates-{name}-{width}-{theme}")
-        print(name+": as expected")
+        refold(page); print(name+": as expected")
     def press(text): page.get_by_role("button",name=text,exact=True).focus(); page.keyboard.press("Enter")
     at = lambda:page.evaluate("document.activeElement.textContent")
 
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
         ("changed",dict(trouble="changed"),["were changed by hand"],["Pull from main"]),
         ("github-away",dict(trouble="github"),["GitHub could not be asked lately","Pull from main"],()),
         ("went-back",dict(last=dict(outcome="went-back",commit=NEW,why="check",at=now())),["went back","The new version did not work, so the version before runs again with its data.","It tried this version already","Pull from main"],["Now it waits"]),
-        ("stuck",dict(last=dict(outcome="stuck",commit=NEW,why="cut-short",at=now())),["needs a person","HOST.md, section 13"],["Pull from main"])): report(**more); check(name,wants,never)
+        ("stuck",dict(last=dict(outcome="stuck",commit=NEW,why="cut-short",at=now())),["needs a person","The guide says what to do."],["Pull from main"])): report(**more); check(name,wants,never)
     # A silent updater offers nothing it cannot do.
     with sqlite3.connect(d+"/test.db") as c: c.execute("UPDATE updates SET heard=heard-3600")
     c.close(); check("silent",["not running","It was last heard","Switch automatic updates off"],["Pull from main"])

@@ -6,6 +6,7 @@ const ENDED={updated:'worked','went-back':'went back',failed:'not installed',stu
 const REASONS={backup:'The backup did not work, so nothing was changed.',build:'The new version could not be built, so nothing was changed.',trial:'The new version failed its trial on a copy, so nothing was changed.',start:'The version before runs again with its data.',check:'The new version did not work, so the version before runs again with its data.','cut-short':'It was cut short, and the version before runs again with its data.',computer:'Something on the computer was in the way.'}
 const TROUBLE={github:'GitHub could not be asked lately, so there may be a newer version.',changed:'Files in Atlas’s folder on the computer were changed by hand. It installs nothing until that is settled.',line:'The installed version is not an earlier version of main. It installs nothing until that is settled.',image:'The code on the computer is newer than the Atlas that runs. It installs nothing until that is settled.'}
 const updateBox=el('div','')
+const UPDATEGUIDE='docs/ai/HOST.md#13-stay-on-the-newest-main'
 // First and Seen: the version when this page was opened, and the one that runs now. Due: a restart may come. Lost: since when Atlas does not answer.
 let updateAsked=0,updateFirst='',updateSeen='',updateShown='',updateNext='',updateDue=false,updateLost=0
 const allOf=(all,and='and')=>all.length<2?all.join(''):all.slice(0,-1).join(', ')+' '+and+' '+all.at(-1)
@@ -31,21 +32,37 @@ function updateView(d){
   out.push(el('p','You asked for it at '+moment(d.pull.asked)+'.'+(first.length?' It waits for '+allOf(first)+', for up to an hour.':busy?'':' It starts within a minute.')),action('Take it back',()=>{updateNext='pull from main';return api('updates/cancel',{},true)}))
  }else if(news&&!busy&&!barred&&r.checks!=='failed'){
   const holding=r.holds.length>0
-  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work. It may change stored data, and this page then says so. An update that would remove stored data asks you first.'))
+  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first, then Atlas is away for about half a minute. A version that fails is undone. It may change stored data, and asks before removing any.'))
  }
  const quiet=d.waits.filter(w=>w!=='page'||!d.pull)
- out.push(item('Automatic updates',auto?'on':'off',auto?'Installs a new version by itself when nobody is using Atlas and nothing runs, at most once an hour.'+(spent?' It tried this version already, so it waits for the next one or for you.':news&&!barred&&!busy&&!d.pull&&!r.holds.length&&r.checks==='passed'&&quiet.length?' Now it waits for '+allOf(quiet.map(w=>WAITS[w]))+'.':''):'New versions are installed only when you ask.'),flip())
- if(r.last)out.push(item('Last update',ENDED[r.last.outcome],short(r.last.commit)+' · '+ago(r.last.at),stuck?'It was cut short and could not be undone by itself. HOST.md, section 13, says what to do.':r.last.outcome==='updated'?r.last.changed?'It changed stored data'+(r.last.changed.length?', in '+allOf(r.last.changed):'')+'.':'':REASONS[r.last.why]||''))
- out.push(facts([['Installed',short(r.installed)],['Newest on main',short(r.newest)],['Updater last heard',ago(d.heard_epoch*1000)]]))
+ out.push(item('Automatic updates',auto?'on':'off',auto?'Installs a new version by itself when nobody is using Atlas and nothing runs, at most once an hour.'+(spent?' It tried this version already, so it waits for the next one or for you.':news&&!barred&&!busy&&!d.pull&&!r.holds.length&&r.checks==='passed'&&quiet.length?' Now it waits for '+allOf(quiet.map(w=>WAITS[w]))+'.':''):''),flip(),...(auto?[]:[aboutFold('updates',el('p','New versions are installed only when you ask.'))]))
+ if(r.last)out.push(item('Last update',ENDED[r.last.outcome],short(r.last.commit)+' · '+ago(r.last.at),stuck?'It was cut short and could not be undone by itself. The guide says what to do.':r.last.outcome==='updated'?r.last.changed?'It changed stored data'+(r.last.changed.length?', in '+allOf(r.last.changed):'')+'.':'':REASONS[r.last.why]||''))
+ if(stuck)out.push(guideLink('Open the guide',UPDATEGUIDE))
+ // An update that worked is history. Any other end stays in sight.
+ if(r.last?.outcome==='updated')out.push(foldUp('last update','Last update worked'+(r.last.changed?' and changed stored data':'')+' · '+age(r.last.at)+' ago',out.pop()))
+ out.push(foldUp('version details','Details',facts([['Installed',short(r.installed)],['Newest on main',short(r.newest)],['Updater last heard',ago(d.heard_epoch*1000)]])))
  return out
+}
+// For the top of the page.
+function tellUpdates(d){
+ const r=d.report
+ if(!r)return sayTile('version','Not set up','New versions are installed by hand')
+ const news=r.behind>0,last=r.last?.outcome,bad=news&&['went-back','failed'].includes(last),on='On '+short(r.installed)
+ if(!d.listening)return sayTile('version','unknown','The updater is not running','warn')
+ if(last==='stuck'||['changed','line','image'].includes(r.trouble))return sayTile('version','Needs a person','It installs nothing','bad')
+ if(r.trouble==='github')return sayTile('version','unknown','GitHub could not be asked','warn')
+ if(!news)return sayTile('version','Up to date',on)
+ const yes=r.step==='idle'&&r.holds.some(h=>!d.pull?.accept?.includes(h))
+ sayTile('version',yes?'Needs your yes':r.behind+' newer',r.checks==='failed'?'Its checks failed':bad?'The last update did not work':on,yes||bad||r.checks==='failed'?'warn':'')
 }
 // Atlas is away while it restarts with a new version. That must not read as a fault, and a fault must not read as a restart for ever.
 function lostUpdates(why){
  updateAsked++;updateLost||=Date.now();if(!updateBox.children.length)return
- const said=!updateDue?why:Date.now()-updateLost<3e5?'Atlas does not answer. It is probably restarting with a new version, which takes a minute or two.':'Atlas has been away for longer than an update takes. On the computer, log.txt in the AtlasUpdater folder says what happened, and HOST.md, section 13, says what to do.'
- drawUpdates('lost '+said,()=>[el('p',said)])
+ const said=!updateDue?why:Date.now()-updateLost<3e5?'Atlas does not answer. It is probably restarting with a new version, which takes a minute or two.':'Atlas has been away for longer than an update takes. On the computer, the updater’s log says what happened, and the guide says what to do.'
+ sayTile('version','unknown','Atlas does not answer','warn')
+ drawUpdates('lost '+said,()=>[el('p',said),...(said.includes('guide says')?[guideLink('Open the guide',UPDATEGUIDE)]:[])])
 }
-function forgetUpdates(){updateAsked++;updateFirst=updateSeen=updateShown=updateNext='';updateDue=false;updateLost=0;updateBox.replaceChildren()}
+function forgetUpdates(){sayTile('version');updateAsked++;updateFirst=updateSeen=updateShown=updateNext='';updateDue=false;updateLost=0;updateBox.replaceChildren()}
 // Drawn only when something else is to be said, so that a check every half minute leaves the keyboard and the reader alone.
 function drawUpdates(key,make){
  if(key===updateShown)return
@@ -57,11 +74,12 @@ function drawUpdates(key,make){
 }
 async function loadUpdates(){
  const current=session,mine=++updateAsked,old=()=>current!==session||mine!==updateAsked
- if(!overview.identity.scopes.includes('owner')){updateShown='';updateBox.replaceChildren();return}
+ if(!overview.identity.scopes.includes('owner')){sayTile('version','Owner only','Not shown to this sign-in');updateShown='';updateBox.replaceChildren();return}
  try{
   const d=await api('updates',undefined,false,10);if(old())return
   const r=d.report;updateLost=0;updateDue=!!r&&(r.step!=='idle'||!!d.pull&&r.checks==='passed')
   if(r){updateFirst||=r.installed;updateSeen=r.installed;drawOld()}
+  tellUpdates(d)
   const {observed_at,...said}=d.report||{};drawUpdates(JSON.stringify([d.auto,d.revision,d.pull,d.listening,d.waits,said,new Date(d.listening?Math.floor(d.heard_epoch/300)*3e5:0)]),()=>updateView(d))
  }catch(e){if(!old())lostUpdates('Nothing is known about Atlas’s own version. '+e.message)}
 }

@@ -142,6 +142,12 @@ def rated(folder):
         c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(dict(json.loads(row[0]) if row else {},scale=[rating.SCALE,done and done[0]])),))
     c.close()
 
+# Every fold of Development, opened to read what it holds and then closed again as it was.
+def unfold(page):
+    page.evaluate("window.wasShut=[...document.querySelectorAll('#ws-content details:is(.fold,.change):not([open])')].map(n=>{n.open=true;return n.firstChild.textContent})"); page.wait_for_timeout(100)
+def refold(page):   # by its words, as the page may have been drawn anew in between
+    page.evaluate("document.querySelectorAll('#ws-content details:is(.fold,.change)[open]').forEach(n=>{if(window.wasShut?.includes(n.firstChild.textContent))n.open=false})"); page.wait_for_timeout(100)
+
 def sideways(page): return page.evaluate("document.documentElement.scrollWidth>innerWidth")
 
 def picture(page,name):

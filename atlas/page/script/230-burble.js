@@ -261,7 +261,7 @@ function burParts(){
 function drawBur(){
  const d=bur.data
  if(!d){burBox.replaceChildren(el('p',bur.lost?'Your Burble settings could not be read. '+bur.lost:'Loading your drop zones…'),...(bur.lost?[action('Try again',loadBur)]:[]));return}
- if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the server with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. docs/ai/apps/burble.md has the steps.'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
+ if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','Bringing them in is done once, on the computer Atlas runs on. An assistant with access there can do it.'),el('p','To bring your settings too, first choose Manage dropzones, then Export settings, in the older app.'),guideLink('Open the steps','docs/ai/apps/burble.md'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
  const first=!bur.parts,q=bur.parts||=burParts()
  if(first){q.body=el('div','');burBox.replaceChildren(q.tabs,q.body)}
  for(const b of q.tabs.children)b.ariaCurrent=String(b.textContent===bur.view)
