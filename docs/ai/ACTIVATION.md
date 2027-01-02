@@ -105,7 +105,7 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 
 Nothing real starts while one of these is missing: the container `agents` (atlas/compose.agents.yaml), the network, the sign-in, the switches of Claude and of each agent in Atlas, and the allowance gauge, switched on and with a reading less than an hour old. The loop goes by the gauge even though Atlas itself lets agents run without it.
 
-The container `agents` holds Docker's control, because it starts the sandboxes. Whoever has that can do anything with Docker on that computer. So it runs only Atlas's own code, and an agent's program and tests run in sandboxes without it. It keeps the sign-in in a volume that Atlas's container and the backup never see. An agent may not change the tests, the rules or the files that keep it in its sandbox (`ATLAS` in atlas/agents_home.py names them).
+The container `agents` holds Docker's control, because it starts the sandboxes. Whoever has that can do anything with Docker on that computer. So it runs exactly the code of the Atlas beside it, taken from that container's image, and an agent's program and tests run in sandboxes without it. It keeps the sign-in in a volume that Atlas's container and the backup never see. An agent may not change the tests, the rules or the files that keep it in its sandbox (`ATLAS` in atlas/agents_home.py names them).
 
 What an agent makes stays in Atlas as a change to read, until the owner accepts it. Then [the sender](HOST.md#16-let-accepted-work-become-a-pull-request), if set up, opens a pull request. No agent merges or installs anything.
 

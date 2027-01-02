@@ -14,7 +14,7 @@ services:
       ATLAS_JOB_FETCH: ${ATLAS_JOB_FETCH:-}   # "on" lets Atlas ask job boards for new postings, see HOST.md
       ATLAS_ADZUNA_ID: ${ATLAS_ADZUNA_ID:-}   # with the key below, lets that fetch ask Adzuna for the employers on Workday, see HOST.md
       ATLAS_ADZUNA_KEY: ${ATLAS_ADZUNA_KEY:-}   # a key of the owner's own, never shown again. Left empty, see JOB-28
-      ATLAS_PRACTICE: ${ATLAS_PRACTICE:-}   # "off" leaves the practice screens and buttons out of the page, see docs/ai/specs/PAGE-01.md
+      ATLAS_PRACTICE: ${ATLAS_PRACTICE:-}   # "off" leaves the practice screens and buttons out of the page, see docs/ai/ARCHITECTURE.md
       ATLAS_LIVE_STATUS: ${ATLAS_LIVE_STATUS:-${RELAY_LIVE_STATUS:-}}
     volumes: ["state:/state"]
 volumes:

@@ -60,11 +60,12 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "docs/human/2-Using-Atlas.md":1700,
 }
 # Words in all of docs together. Raise it only on purpose, with the reason in the pull request.
-TOTAL = 96000
+TOTAL = 98000
 # What was retired, as text that would call it current. Retiring something adds a line.
 RETIRED = (
     (r"\bruns?\b[^.\n]{0,30}\bon (the owner's |your |a |the )?Windows (desktop|computer|PC)\b","Atlas runs on the Linux server. The Windows desktop is only the way back"),
-    (r"\bolder (Job Search )?apps? (still |keeps? )(run|read|fetch|bring)","every older app is switched off"),
+    (r"\b(is a container|hosted|installed|running)\b[^.\n]{0,30}\bon (the owner's |your |a |the )?Windows (desktop|computer|PC)\b","Atlas runs on the Linux server. The Windows desktop is only the way back"),
+    (r"\bolder (Job Search )?apps? (are still |still |keeps? )(run|read|fetch|bring)","every older app is switched off"),
 )
 # Pages that may speak of the desktop: the way back and a second computer.
 WAY_BACK = {f"docs/ai/setup/{n}.md" for n in ("WAY-BACK","install","host-readiness","migration")}

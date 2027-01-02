@@ -74,3 +74,4 @@ The owner adds a phone under **Settings** (atlas/push.py, atlas/alerts.py).
 - Words are encrypted so that only the phone reads them, go only to Apple's push service over https without following redirects, and never name money, postings or places.
 - Only the owner adds, removes or tests a device, five at most. Keys and devices are in no backup, log or answer, and a restored copy or second Atlas sends nothing.
 - A notice goes once to each device. One older than six hours is not sent, nor any from before alerts were turned on. A failed send is retried for six hours and never holds up a check or another device.
+- If Apple refuses the contact address in atlas/push.py, choose another neutral one.

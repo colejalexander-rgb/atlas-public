@@ -135,12 +135,13 @@ def preflight():
     from private import found, private_words
     from dates import problems as undated
     from status import problems as unsaid
-    from docs import problems as astray
+    from docs import problems as astray, changed, unsaid as unpaged
     from updates import gaps
     wrong = []
     if drift := differences(): wrong += ["Copied files need attention:",*drift]
     if leaks := found(words=private_words()): wrong += ["This looks private and does not belong in Git:",*leaks]
     for check in (undated,unsaid,astray,gaps): wrong += check()
+    for said_ in unpaged(changed()): print("warning: "+said_)      # never a failure (issue 206)
     return wrong
 DONE = re.compile(r" \.\.\. (ok|skipped .*)$")
 def said(folder,cmd,output,problem,took):

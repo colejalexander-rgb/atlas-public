@@ -62,7 +62,7 @@ The lists, shaped as example_searches.json, then take a part like this made-up o
 `gone` in job_store.py is the one answer to whether a posting is open. Nothing is deleted.
 
 - A board read whole closes what it no longer lists. Otherwise, and on remote boards, LinkedIn and Indeed, 30 days unseen closes (only days with a real reading count on a board). An empty answer closes nothing, nor do two employers that cannot be told apart.
-- A posting that a newer copy no longer holds leaves the list, unless decided about or seen by a fetch in the two days before it. If 5 or more, over a third, or all would go, none is marked without `--accept-missing`.
+- A posting that a newer copy no longer holds leaves the list, unless decided about or seen by a fetch in the two days before it. If at least 5 and more than a third of them, or all of them, would go, none is marked without `--accept-missing`.
 - Closed stays closed although a copy calls it active, unless the older app saw it later. A fetch that finds it opens it.
 - Same employer, title and place is one job. A repost is offered again as "Listed again" only if nothing was decided, and never twice. Decisions hold across all its postings, and the application leads to the one that was decided on.
 

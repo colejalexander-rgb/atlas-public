@@ -36,7 +36,7 @@ The bank and other connections are in no backup. After a restore you set them up
 If one app's records are damaged, that app alone can go back to a backup, and the others keep everything. This has not been tried on the server, so do it with an assistant. In Atlas's folder:
 
 1. In the folder atlas: `sudo docker compose down`, never with `-v`, which deletes the data.
-2. Back in Atlas's folder: `sudo python3 install/restore_app.py /srv/atlas-backup finance --dry-run`. It changes nothing and says how many rows would go and come. The other names are `job-search`, `gigcheck`, `burble`, `food`, `resale` and `income`.
+2. Back in Atlas's folder: `sudo python3 -B install/restore_app.py /srv/atlas-backup finance --dry-run`. It changes nothing and says how many rows would go and come. The other names are `job-search`, `gigcheck`, `burble`, `food`, `resale` and `income`.
 3. The same without `--dry-run` does it, with the newest copy. For an older one add `--copy` and the file's name.
 4. In the folder atlas: `sudo docker compose up -d --wait`. The same words in the folder above would start another, empty Atlas.
 

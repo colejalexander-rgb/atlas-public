@@ -16,18 +16,18 @@ In your words: "a platform and eventually persistent agent for running various t
 - **Your own experiments:** write the question and the rules, add results, and Atlas says keep going, stop or promising.
 - **Retail arbitrage:** the 20-item test on paper, with costs, fees and your time counted. No real item is in it yet.
 
-**Built and switched off**
+**Built**
 
-- **Surplus auctions:** reads open government auctions in the states you choose. It waits for a free key and has never read the real list.
-- **Strategy lab:** tests thousands of rules for buying weather contracts on past prices, then follows the survivors on paper. One switch, on its own page.
+- **Surplus auctions (switched off):** reads open government auctions in the states you choose. It waits for a free key and has never read the real list.
+- **Strategy lab (switched on):** tests thousands of rules for buying weather contracts on past prices, then follows the survivors on paper. One switch, on its own page.
 
 **Not built:** the agent. It may later suggest ideas, sort data and report.
 
 ## What is next, in order
 
-The first version of the strategy lab is built. It uses no real money.
+The strategy lab runs. It uses no real money.
 
-1. You switch it on, under Income experiments, Strategy lab.
+1. Wait for it to screen its rules.
 2. Then it is clear whether any rule survives, and whether the 20-item test still happens. Until then you don't have to look anything up.
 
 ## What you decided

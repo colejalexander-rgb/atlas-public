@@ -150,7 +150,7 @@ Once Atlas runs, change employers, searches and local jobs on the page, in Job S
 
 Start only the timers that were on. It takes the newest copy. `--copy atlas-DATE.db` names an older one. If it is interrupted, run it again: the old or the new database is in place at every moment. The replaced file stays in the volume as before-restore-DATE.db.
 
-**To go back to an older version** also check out its commit with `sudo -u atlas-updater git -C /srv/atlas checkout COMMIT` and `sudo docker compose build`, before the restore. Use a copy from before the update. The updater's own are in /var/lib/atlas-updater/AtlasUpdater/backups, marked `.before-update`. Switch automatic updates off first, or the same version returns. Enter `git switch main` there before the next update.
+**To go back to an older version** also check out its commit with `sudo -u atlas-updater git -C /srv/atlas checkout COMMIT` and `sudo docker compose build`, before the restore. Use a copy from before the update. The updater's own are in /var/lib/atlas-updater/AtlasUpdater/backups, marked `.before-update`. Switch automatic updates off first, or the same version returns. Run `sudo -u atlas-updater git -C /srv/atlas switch main` before the next update.
 
 **What a restore does, always.** What was recorded since the copy is lost. Every limited sign-in and every device is signed out, and providers, agents and automatic updates are off, so nothing you removed since can come back. Sign in with the owner token, add the devices again and give each program a new sign-in. The connections to the bank and ChatGPT and the keys for alerts are in no copy. A copy that holds a trigger or a view is refused, because Atlas makes none.
 
@@ -194,7 +194,7 @@ Built and set aside, and only with the owner's yes. install/offsite_backup.py en
 2. Set up the consent screen with audience **External**. Left in testing, the sign-in ends after 7 days. **Publish app** ends that, and may want a home page and a privacy page.
 3. Create an OAuth client of type **Desktop app** and keep its ID and secret in the password manager. [rclone's guide](https://rclone.org/drive/#making-your-own-client-id) has each screen. Leave out its step that adds scopes.
 
-Then, as root on the server: `restic version` must say 0.17.1 or later. Make the connection `atlas-drive` with `rclone config create`, scope `drive.file`, in /root/AtlasOffsite/rclone.conf. Run `offsite_backup.py init`, `run /srv/atlas-backup` and `drill --ask`, which brings the copy back with the password you type and must say `"matches": true`. Prove it once more from a download alone with `fetch NEW-FOLDER --repository DOWNLOADED-FOLDER --ask`. Only then make it a timer, and end the unencrypted copies only after a week without a problem and another yes.
+Then, as root on the server: `restic version` must say 0.17.1 or later. Make the connection `atlas-drive` with `rclone config create`, scope `drive.file`, in /root/AtlasOffsite/rclone.conf. Run `python3 -B install/offsite_backup.py init`, `run /srv/atlas-backup` and `drill --ask`, which brings the copy back with the password you type and must say `"matches": true`. Prove it once more from a download alone with `fetch NEW-FOLDER --repository DOWNLOADED-FOLDER --ask`. Only then make it a timer, and end the unencrypted copies only after a week without a problem and another yes.
 
 If somebody may have had the password or the connection, change the Google password, remove the app there, rename the folder AtlasEncrypted and start again with a new password.
 
@@ -259,7 +259,7 @@ A new problem rings within about a minute. The news that one is over arrives wit
 Atlas cannot tell you that its own computer is off. [Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can. The timer atlas-server-checkin checks in every five minutes, and the service emails when the check-ins stop.
 
 - The server stays on, so any silence is a fault, by day and by night. The check has **Period** 5 minutes and **Grace Time** 20 minutes.
-- The check's address is a secret: whoever has it can fake a check-in. It stays in ~/AtlasCheckin/address and is never printed or logged.
+- Whoever has the check's address can fake a check-in, so keep it private. It stays in ~/AtlasCheckin/address and is never printed or logged.
 - The service sees the account's email address, the home's internet address and when the server is on. Nothing else is sent.
 - The email means that the server is off or stuck, or the home's internet is down. It says nothing about Atlas itself.
 

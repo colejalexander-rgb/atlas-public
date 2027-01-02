@@ -232,10 +232,10 @@ To save the folder of another app too, add for example `"include": {"homeassista
 
 Then create the repository, take the first backup and prove that it can be restored. Atlas keeps running:
 
-    sudo python3 linux/backup.py init
-    sudo python3 linux/backup.py run
-    sudo python3 linux/backup.py drill
-    sudo python3 linux/backup.py status
+    sudo python3 -B linux/backup.py init
+    sudo python3 -B linux/backup.py run
+    sudo python3 -B linux/backup.py drill
+    sudo python3 -B linux/backup.py status
 
 `drill` reads every stored byte, restores the newest copy and compares it.
 
@@ -252,10 +252,10 @@ Only after all of that passes. It backs up each night at 3:30 and tests a restor
     sudo systemctl daemon-reload
     sudo systemctl enable --now atlas-backup.timer atlas-backup-drill.timer
 
-It runs as root, so it uses a copy that only root can change. Repeat the two copy lines after each reviewed update. Status shows the hourly copies, not these: `sudo python3 linux/backup.py status` says how old they are. Keep `state` a folder of its own, or the two would overwrite each other's status.
+It runs as root, so it uses a copy that only root can change. Repeat the two copy lines after each reviewed update. Status shows the hourly copies, not these: `sudo python3 -B linux/backup.py status` says how old they are. Keep `state` a folder of its own, or the two would overwrite each other's status.
 
 - It keeps seven daily and four weekly copies, and covers only Atlas's own data and the folders under `include`.
-- `sudo python3 linux/backup.py restore NEW_FILE` writes a file with every sign-in signed out. Included folders land in `NEW_FILE-folders`. Copy them back with the app stopped, with `cp -a`.
+- `sudo python3 -B linux/backup.py restore NEW_FILE` writes a file with every sign-in signed out. Included folders land in `NEW_FILE-folders`. Copy them back with the app stopped, with `cp -a`.
 - restic [advises against](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html) Windows shares. If `drill` ever reports damage, stop and use an external drive.
 
 ### Hourly copies in Google Drive

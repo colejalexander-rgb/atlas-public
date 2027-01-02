@@ -36,7 +36,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 
 - Your own use of the decisions, limits, applying, interviews, results, towns and employer pages, and a week with your own records.
 - A first look at the sources and features not yet seen working on your lists: every fetch source, Rippling and iCIMS, a link added from the real sites, the public employer list, and LinkedIn and Indeed.
-- A yes to the rating settings and to the list of local jobs, each after a look.
+- A yes to the rating settings, after a look.
 - A paid service for Workday employers stays off unless you say yes to paying.
 
 [Drafts](../../ai/specs/JOB-24.md), the [weekly look](../../ai/specs/JOB-25.md) and the [paid service](../../ai/specs/JOB-28.md) say at their top what they wait for.

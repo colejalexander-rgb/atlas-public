@@ -66,6 +66,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 | burble_weather.py, burble_directory.py | Two weather services while viewed, load boards when pressed | |
 | burble_loads.py | Burble's load boards, while a page shows one | |
 | auctions.py | The government's surplus auctions | auctions.json |
+| strategy_lab.py | The exchange's two public daily files | |
 | push.py | Apple's push service | push.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
 
@@ -83,7 +84,7 @@ With `ATLAS_PRACTICE=off`, as installed, no section, button, search result or he
 
 ### A note for each visible change
 
-One file in atlas/whats-new, named `YYYY-MM-DD-short-name.json`, in the same pull request, with `title` (up to 60 characters) and `text` (up to 300): what the owner can now do or will see differently, in plain words, without personal details. A broken file fails the checks, and the running Atlas leaves it out. **Got it** on one device closes a note on all.
+One file in atlas/whats-new, named `YYYY-MM-DD-short-name.json`, in the same pull request, with `title` (up to 60 characters) and `text` (up to 300): what the owner can now do or will see differently, in plain words, without personal details. A broken file fails the checks. **Got it** on one device closes a note on all.
 
 ### Fast with years of data
 
@@ -99,9 +100,9 @@ One file in atlas/whats-new, named `YYYY-MM-DD-short-name.json`, in the same pul
 - An agent's change that adds instructions or start-up settings for an assistant is neither accepted nor sent. The words given to an agent never show in the list of running programs.
 - No draft for an application is made while the owner's name is not filled in, because then it could not be taken out.
 - Requests without a sign-in count as no open page, and cannot make the record grow without end.
-- A page that opened Atlas holds no handle on it.
+- A page that opened Atlas holds no handle on it, and a link to evidence shows its host.
 
-Readings, the live stream and notices have their rules in [monitoring.md](setup/monitoring.md), updates and copies in [HOST.md](HOST.md#13-stay-on-the-newest-main).
+More: [monitoring.md](setup/monitoring.md) and [HOST.md](HOST.md#13-stay-on-the-newest-main).
 
 ## Who retries
 

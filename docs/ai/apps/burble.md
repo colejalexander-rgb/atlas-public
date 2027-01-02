@@ -4,15 +4,15 @@
 
 The weather score of the older Burble app without its requests, used by Atlas's page. **Weather arithmetic, not a safety decision.**
 
-`weather.js` works in Node and in a page: give it weather and the time, and `board()` gives the rows a screen may show. Run `node test.js` in apps/burble for the checks.
+`board()` in weather.js gives the rows a screen may show. Checks: `node test.js` in apps/burble.
 
-Show `shown`, never `label`. `label` is the older app's word, unchanged. `shown` turns into Not known when the weather is missing, old, beyond belief or not labelled as asked for, and `doubts` says why. No-Go stays No-Go.
+Show `shown`, never the older app's `label`. `shown` turns into Not known when the weather is missing, old, beyond belief or not labelled as asked for, and `doubts` says why. No-Go stays No-Go.
 
 The older JavaScript is kept, without its fetching, so that rounding and order stay the same. weather-cases.json holds made-up input and the older answers.
 
 ## Open notes on the older rules
 
-The owner decided on 30 December 2026 to change no scoring rule. The first three can show a good word for poor weather.
+By the owner's decision no scoring rule changes. The first three can flatter poor weather.
 
 | Rule | What it does |
 |---|---|
@@ -46,7 +46,7 @@ atlas/burble_weather.py asks two fixed hosts, api.open-meteo.com and aviationwea
 - Only the owner's sign-in reads or changes them. A change made from an old view is refused. The home position, boards, hidden and corrected drop zones and wishes never show in an audit list, request record, refusal, log, address bar or browser storage.
 - A missing, old or doubtful value never gets a good word or a score, and weather that turns 20 minutes old while shown becomes Not known.
 - The home position has no default. One home box filled without the other is refused. The distance is 25 to 1,000 miles.
-- atlas/burble_import.py brings the older app's settings and list over, both whole or neither, and keeps what was changed in Atlas unless told to replace it. It prints counts only.
+- atlas/burble_import.py brings them over, both whole or neither, keeps what was changed in Atlas unless told to replace it, and prints counts only. In the older app press **Manage dropzones**, **Export settings**, copy its dropzones.json, run it with `--settings` and `--places` to check, add `--url ADDRESS` to import, then delete both copies.
 
 These are never in Git. dropzones.sample.json shows the shape with made-up ocean places. A real file goes at apps/burble/dropzones.json, which Git ignores.
 
@@ -54,7 +54,7 @@ These are never in Git. dropzones.sample.json shows the shape with made-up ocean
 
 A kept board links to `https://dzm.burblesoft.com/jmp?dz_id=` and the drop zone's number, nothing else, in a new tab that cannot reach Atlas.
 
-The names to pick from come from Fourway Solutions' public list at www.fourway.org. It states no terms, so no copy belongs in Git. Atlas reads that one page only at a press, at most once an hour, over https, without redirects, within 20 seconds and 1 MB. It keeps a name and a number per row, refuses a page that looks incomplete, and then holds on to the list it had. The page credits and links the source.
+The names to pick from come from Fourway Solutions' public list at www.fourway.org. It states no terms, so no copy belongs in Git. Atlas reads that one page only at a press, at most once an hour, over https, without redirects, within 20 seconds and 1 MB, checking the certificate in full (the site leaves out its middle one, so Atlas brings that along). It keeps a name and a number per row, refuses a page that looks incomplete, and then holds on to the list it had. The page credits and links the source.
 
 **Boards inside Atlas** (atlas/burble_loads.py) rest on permission from Burble's owner, reported on 1 January 2027, for what Burble's terms otherwise forbid. The limits are Atlas's own:
 
