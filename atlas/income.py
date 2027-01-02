@@ -174,19 +174,21 @@ def weigh(c,slot,side,experiments,today):
     money,costs,demand,used = side["money"],side["costs"],side["demand"],False
     # Only where nothing was typed, so that a typed figure always wins.
     if recorded and money is None and costs is None and side["minutes"]:
-        money,costs,used = max(0,recorded["hourly"]*side["minutes"]//60),0,True
+        money,costs,used = recorded["hourly"]*side["minutes"]//60,0,True      # a losing log stays a loss
         demand = demand or f"{recorded['shifts']} GigCheck shifts"
     name = side["name"] or (linked and linked["name"]) or ""
     lacking = [text for text,missing in (("its name",not name),("evidence that someone pays",not demand),("a stop rule",not side["stop_if"]),
         ("the money it would bring in",money is None),("its costs",costs is None),("your time",not side["minutes"])) if missing]
-    failed = side["stop_met"] or bool(v and v["answer"]=="stop")
-    why = ([*(["You marked its stop rule as met."] if side["stop_met"] else []),*([f"The experiment stopped: {v['why']}."] if v and v["answer"]=="stop" else [])] if failed
+    # One the owner ended before it was promising goes no further either.
+    ended = bool(linked and linked["stage"]=="stopped" and not (v and v["answer"]=="promising"))
+    failed = side["stop_met"] or ended or bool(v and v["answer"]=="stop")
+    why = ([*(["You marked its stop rule as met."] if side["stop_met"] else []),*([f"You ended the experiment: {linked['outcome'] or 'no outcome is written'}."] if ended else [f"The experiment stopped: {v['why']}."] if v and v["answer"]=="stop" else [])] if failed
            else [f"Missing: {', '.join(lacking)}."] if lacking else [])
     state = "blocked" if failed else "inconclusive" if lacking else "comparable"
     net = money-costs if state=="comparable" else None
     old = (date.fromisoformat(today)-date.fromisoformat(side["day"])).days if side["day"] else None
     return dict(side,slot=slot,name=name,state=state,why=why,net=net,hourly=net*60//side["minutes"] if net is not None else None,from_shifts=used and state=="comparable",
-        preview=dict(cents=net,days=side["first_days"]) if net and net>0 else None,old=old if old is not None and old>OLD_DAYS else None,recorded=recorded,
+        preview=dict(cents=net,days=side["first_days"]) if net and net>0 and side["first_days"] is not None else None,old=old if old is not None and old>OLD_DAYS else None,recorded=recorded,
         experiment=v and dict(answer=v["answer"],why=v["why"],done=v["done"],hourly=v["hourly"] if v["passes"] and v["minutes"] else None))
 
 def compared(c,today):
@@ -204,13 +206,16 @@ def read_compare(today:Day,authorization:str|None=Header(None)):
 def save_side(slot:Literal["experiment","gig","idea"],req:Side,today:Day,authorization:str|None=Header(None)):
     def op(c,actor):
         near(today)
-        if sides(c)[slot]["revision"]!=req.revision: fail(409,"This changed somewhere else. Refresh first")
+        was = sides(c)[slot]
+        if was["revision"]!=req.revision: fail(409,"This changed somewhere else. Refresh first")
         new = {k:getattr(req,k) for k in SIDE}
         if slot!="experiment": new["plan"] = ""
         experiments = show(c,today)["experiments"]
         if new["plan"] and new["plan"] not in {e["id"] for e in experiments}: fail(404,"No such experiment")
         if new["choice"]=="go" and weigh(c,slot,dict(new,day=today),experiments,today)["state"]=="blocked": fail(409,"A stop rule has failed, so it cannot go on. Choose wait or drop")
-        c.execute(f"INSERT OR REPLACE INTO income_compare(slot,revision,day,{','.join(COLUMNS)}) VALUES({','.join('?'*(len(COLUMNS)+3))})",(slot,req.revision+1,today,*new.values()))
+        # The day is when the figures were typed. A choice or a tick alone leaves their age.
+        day = was["day"] if was["day"] and all(was[k]==new[k] for k in SIDE if k not in ("choice","stop_met")) else today
+        c.execute(f"INSERT OR REPLACE INTO income_compare(slot,revision,day,{','.join(COLUMNS)}) VALUES({','.join('?'*(len(COLUMNS)+3))})",(slot,req.revision+1,day,*new.values()))
         return dict(slot=slot,revision=req.revision+1)
     return mutate(authorization,"owner",f"income:compare:{slot}",req,op)
 

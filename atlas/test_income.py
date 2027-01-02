@@ -146,7 +146,7 @@ class Income(ApiCase):
         self.assertEqual(401,self.http.get(f"/v1/income?today={TODAY}").status_code)
         first,again = (self.post("owner",f"income/a/records?today={TODAY}",rid="same",id="r3",**HIT).json() for _ in range(2)); self.assertEqual(first,again)
 
-IDEA = dict(name="Made-up service",demand="Two made-up requests",stop_if="No sale in 20 tries",money=30000,costs=6000,minutes=600)
+IDEA = dict(first_days=8,name="Made-up service",demand="Two made-up requests",stop_if="No sale in 20 tries",money=30000,costs=6000,minutes=600)
 
 class Comparison(ApiCase):
     def setUp(self): super().setUp(); self.clock = datetime.fromisoformat(TODAY+"T12:00:00+00:00").timestamp()
@@ -188,11 +188,22 @@ class Comparison(ApiCase):
         self.assertEqual(("comparable",15000,3000,True),(p["state"],p["net"],p["hourly"],p["from_shifts"]))
         self.keep("gig",name="Made-up deliveries",money=100,costs=0,minutes=60); self.assertEqual(100,self.places()["gig"]["net"])      # typed wins
 
+    def test_a_loss_stays_a_loss_and_an_ended_one_blocks(self):
+        """COMPARE-2 and COMPARE-3."""
+        self.ok("owner","gig/shifts",id="s1",day="2026-12-29",platform="Spark",gross_cents=100,miles100=20000,minutes=60)
+        self.keep("gig",name="Made-up deliveries",demand="",money=None,costs=None,minutes=60); p = self.places()["gig"]
+        self.assertEqual(p["recorded"]["hourly"],p["net"]); self.assertLess(p["net"],0); self.assertIsNone(p["preview"])
+        self.keep(first_days=None); self.assertEqual(("comparable",None),(self.places()["idea"]["state"],self.places()["idea"]["preview"]))
+        self.ok("owner","income",id="a",**GUESS); self.ok("owner",f"income/a/stage?today={TODAY}",revision=1,stage="stopped",outcome="Not worth it")
+        self.keep("experiment",plan="a"); p = self.places()["experiment"]; self.assertEqual("blocked",p["state"]); self.assertIn("Not worth it",p["why"][0])
+
     def test_corrections_age_and_clashes(self):
         """COMPARE-5."""
         self.keep(); self.keep(money=10000); self.assertEqual(4000,self.places()["idea"]["preview"]["cents"])
         self.assertIn("changed somewhere else",self.keep(code=409,revision=1,money=1)["detail"]); self.assertEqual(4000,self.places()["idea"]["net"])
         self.assertIsNone(self.places("2027-01-29")["idea"]["old"]); self.assertEqual(31,self.places("2027-01-30")["idea"]["old"])
+        self.clock = datetime.fromisoformat("2027-01-30T12:00:00+00:00").timestamp(); self.keep(money=10000,choice="wait",today="2027-01-30")
+        self.assertEqual(31,self.places("2027-01-30")["idea"]["old"]); self.clock = datetime.fromisoformat(TODAY+"T12:00:00+00:00").timestamp()
         self.assertIn("date differs",self.keep(code=422,today="2026-11-01")["detail"])
 
     def test_only_the_owner(self):

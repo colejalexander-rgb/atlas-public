@@ -1,5 +1,6 @@
 """Comparing ways to earn, and the way from a role to its cash (INCOME-08), in a real browser. Everything here is made up."""
 import contextlib, io, json, os, sys, tempfile, urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 import ledger_settings, test_job_search as kept
 from browser_case import all_jobs, TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, sign_out
@@ -9,13 +10,14 @@ def expect(ok,what): problems.append(what) if not ok else None
 SMALL = "[...document.querySelectorAll('#compare button,#compare summary,#compare select,#compare textarea,#compare input:not([type=checkbox]),#compare label.tick')].filter(n=>n.checkVisibility()&&n.getBoundingClientRect().height<44).map(n=>n.textContent||n.said)"
 NAMELESS = "[...document.querySelectorAll('#compare input,#compare select,#compare textarea')].filter(n=>n.checkVisibility()&&!n.labels.length).length"
 
+TODAY = date.today(); day = lambda n:(TODAY+timedelta(days=n)).isoformat()
 def made_up():
-    """1,000 of cash on 1 January, with one bill of 800 on the 5th and one of 400 on the 12th."""
-    row = lambda id,day,amount,text:{id:dict(id=id,accountId="a",date=day,amount=amount,description=text,counterparty=text,category="uncategorized",status="posted")}
-    bill = lambda id,name,amount,day:dict(id=id,name=name,amount=amount,kind="bill",everyMonths=24,dueDay=day,nextDate=f"2027-01-{day:02}",decision="keep",match=name.lower())
-    return {"finance-data":dict(accounts=dict(a=dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="1000.00",balanceDate="2027-01-01",source="simplefin")),
-            transactions=row("s","2026-12-31","1.00","Paper shop")|row("t","2026-10-02","1.00","Paper shop"),lastSync="2027-01-01T12:00:00.000Z"),
-        "analysis-settings":dict(runway=dict(monthlyIncome=0,everydayMonthly=0,checkedOn="2026-12-30",items=[bill("r","Paper room",800,5),bill("p","Paper power",400,12)])),"budget-settings":dict()}
+    """1,000 of cash today, with one bill of 800 in 4 days and one of 400 in 11."""
+    row = lambda id,when,amount,text:{id:dict(id=id,accountId="a",date=when,amount=amount,description=text,counterparty=text,category="uncategorized",status="posted")}
+    bill = lambda id,name,amount,n:dict(id=id,name=name,amount=amount,kind="bill",everyMonths=24,dueDay=int(day(n)[8:]),nextDate=day(n),decision="keep",match=name.lower())
+    return {"finance-data":dict(accounts=dict(a=dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="1000.00",balanceDate=day(0),source="simplefin")),
+            transactions=row("s",day(-1),"1.00","Paper shop")|row("t",day(-91),"1.00","Paper shop"),lastSync=day(0)+"T12:00:00.000Z"),
+        "analysis-settings":dict(runway=dict(monthlyIncome=0,everydayMonthly=0,checkedOn=day(-2),items=[bill("r","Paper room",800,4),bill("p","Paper power",400,11)])),"budget-settings":dict()}
 
 def call(url,path,**body):
     ask = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
@@ -29,7 +31,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"job-search/add",request_id="job",job=json.dumps(dict(title="Lamp tester",company="Paper Works",pay="$20 an hour",text="Test made-up lamps.")))
     held = lambda:call(url,"ledger/records")["records"]; before = held()
     page = b.new_page(viewport=dict(width=390,height=844)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
-    page.clock.set_fixed_time("2027-01-01T18:00:00"); sign_in(page,url)
+    sign_in(page,url); shown = lambda n:page.evaluate("d=>dayText(d)",day(n))
     box = page.locator("#compare"); fin = page.locator("#fin")
     def has(at,*wants): [expect(comes(lambda:w in at.inner_text(),True),f"missing {w!r}: "+at.inner_text()[:900]) for w in wants]
     def press(at,name): at.get_by_role("button",name=name,exact=True).first.click()
@@ -47,7 +49,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Apps","Job Search"); all_jobs(page); page.locator("#hunt .post",has_text="Lamp tester").click()
     posting = page.locator("#hunt"); posting.get_by_role("button",name="Try its pay in Finance").click()
     what.wait_for(); has(what,"Trying pay for Lamp tester at Paper Works","$41,600 a year","Type what you would take home")
-    what.get_by_label("Take-home each payday").fill("1200"); what.get_by_label("How often").select_option("once"); what.get_by_label("First payday").fill("2027-01-15"); has(out,"Short from Jan 12, 2027","$1,000.00")
+    what.get_by_label("Take-home each payday").fill("1200"); what.get_by_label("How often").select_option("once"); what.get_by_label("First payday").fill(day(14)); has(out,"Short from "+shown(11),"$1,000.00")
 
     # To the comparison, with nothing known yet.
     press(what,"Compare ways to earn meanwhile"); box.wait_for(); has(box,"Paper only","Inconclusive","Missing:")
@@ -75,8 +77,22 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     idea.get_by_label("Money it would bring in",exact=False).fill("150"); press(idea,"Save"); has(idea,"$100.00 left after costs")
     press(idea,"Preview in Finance: A service or software idea"); has(out,"$1,100.00")
 
+    # A change made elsewhere: refused once, and saving again keeps it in the fields not touched here.
+    def reopen():
+        press(what,"Compare ways to earn meanwhile"); box.wait_for(); change = idea.get_by_text("Change: A service or software idea"); change.wait_for()
+        if not idea.locator("details",has=page.locator("form")).evaluate("n=>n.open"): change.click()
+    side = lambda:next(x for x in call(url,"income/compare?today="+day(0))["slots"] if x["slot"]=="idea")
+    reopen(); idea.get_by_label("Costs",exact=False).first.fill("60"); now = side()
+    call(url,"income/compare/idea?today="+day(0),request_id="else",revision=now["revision"],next_test="Typed elsewhere",**{k:now[k] for k in ("plan","name","demand","uncertainty","stop_if","first_days","minutes","money","costs","stop_met","choice")})
+    press(idea,"Save"); has(idea,"changed somewhere else"); press(idea,"Save"); has(idea,"$90.00 left after costs")
+    expect((side()["next_test"],side()["costs"])==("Typed elsewhere",6000),f"COMPARE-5 a change made elsewhere is lost: {side()}")
+    # A new role starts its own pay, and earnings already tried keep their mark.
+    press(box,"Back to the role: Lamp tester"); posting.get_by_role("button",name="Try its pay in Finance").click(); what.wait_for(); has(what,"before tax")
+    expect(what.get_by_label("Take-home each payday").input_value()=="","a role starts with the pay of the one before")
+    reopen()
+
     # COMPARE-2. A met stop rule takes the preview away.
-    press(what,"Compare ways to earn meanwhile"); idea.get_by_label("The stop rule has been met").check(); press(idea,"Save"); has(idea,"Blocked","marked its stop rule")
+    idea.get_by_label("The stop rule has been met").check(); press(idea,"Save"); has(idea,"Blocked","marked its stop rule")
     expect(not idea.get_by_role("button",name="Preview in Finance: A service or software idea").count(),"COMPARE-2 a blocked one previews")
     # COMPARE-6. A read that fails keeps what is shown and calls it old. Then back to the role.
     page.route("**/v1/income/compare?**",lambda r:r.abort()); page.evaluate("loadWays()"); has(box,"this may be old","Made-up service"); page.unroute("**/v1/income/compare?**")

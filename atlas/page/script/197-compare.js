@@ -1,6 +1,6 @@
 // Three ways to earn on paper, and the way from a role to its cash (INCOME-08). Atlas does the sums. Only a press puts
 // a figure into the Finance what-if, which keeps nothing: no hoped-for money reaches the records.
-const compareBox=el('div',''),ways={data:null,lost:'',read:'',asked:0,views:null},journey={role:null,earn:null}
+const compareBox=el('div',''),ways={data:null,lost:'',read:'',asked:0,views:null},journey={role:null,trying:false,earn:null}
 compareBox.id='compare'
 const SIDES={experiment:'An experiment you have',gig:'Temporary gig work',idea:'A service or software idea'}
 const CHOICE=[['','Not decided'],['go','Go on'],['wait','Wait'],['drop','Drop']]
@@ -19,6 +19,7 @@ function sideShown(s){
  if(g)lines.push(el('p','GigCheck: '+many(g.shifts,'shift')+' since '+dayText(g.since)+', '+dollarsOf(g.hourly)+' an hour after car costs, before tax.'+(s.from_shifts?' The figures above use this.':'')))
  if(x)lines.push(el('p','Its own record: '+x.answer+', '+x.why+'.'+(x.hourly==null?'':' '+dollarsOf(x.hourly)+' an hour on its records.')))
  if(s.revision)lines.push(el('p','Your choice: '+CHOICE.find(([v])=>v===s.choice)[1].toLowerCase()+'.'+(s.choice==='go'&&s.state==='blocked'?' A stop rule has failed since you chose it.':'')))
+ if(s.state==='comparable'&&s.net>0&&!s.preview)lines.push(el('p','Write the days to first money to preview it in Finance.'))
  if(s.old)lines.push(el('p','Typed '+many(s.old,'day')+' ago. Check that it still holds.'))
  const rows=[['Evidence that someone pays',s.demand],['Days to first money',s.first_days],['Your time, minutes',s.minutes],['Money it would bring in',s.money==null?null:dollarsOf(s.money)],['Costs',s.costs==null?null:dollarsOf(s.costs)],['Uncertainty',s.uncertainty],['Next free test',s.next_test],['Stop rule',s.stop_if]]
  if(s.revision){const more=el('details','');more.className='rules';more.append(el('summary','What is written down'),facts(rows.map(([k,v])=>[k,v===null||v===''?'not written':v])));lines.push(more)}
@@ -28,6 +29,9 @@ function sideCard(slot){
  const card=el('div',''),head=el('div',''),title=el('h3',SIDES[slot]),state=el('span',''),name=el('b',''),body=el('div',''),acts=el('div',''),fold=el('details',''),sum=el('summary','')
  card.className='host plan';fold.className='rules';head.className='head';state.className='standing';head.append(title,state);acts.className='acts'
  let known=-1,edited=false,shown
+ // What was filled in, so that after a change made elsewhere the fields nobody touched here take the new values.
+ const held=s=>({plan:s.plan,name:s.name,demand:s.demand,uncertainty:s.uncertainty,next_test:s.next_test,stop_if:s.stop_if,choice:s.choice,first_days:String(s.first_days??''),minutes:String(s.minutes??''),money:inDollars(s.money),costs:inDollars(s.costs),stop_met:s.stop_met}),was={}
+ const fill=(s,all)=>{for(const [k,value] of Object.entries(held(s))){const x=n[k];if(!x)continue;const at=k==='stop_met'?'checked':'value';if(all||x[at]===was[k])x[at]=value;was[k]=value}}
  const f=gigForm('Write it down','Save',async()=>{
   const current=session,body={revision:known,stop_met:n.stop_met.checked,choice:n.choice.value}
   for(const k of ['plan','name','demand','uncertainty','next_test','stop_if'])body[k]=n[k]?n[k].value.trim():''
@@ -39,7 +43,7 @@ function sideCard(slot){
    if(e.status!==409)throw e
    await loadWays();const now=ways.data.slots.find(s=>s.slot===slot)
    if(now.revision===known)throw e
-   known=now.revision;throw Error('This was changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
+   fill(now,false);known=now.revision;throw Error('This was changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
   }
   if(current!==session)return
   edited=false;await loadWays();return ways.lost?'Saved. It could not be read again yet.':'Saved.'
@@ -58,16 +62,16 @@ function sideCard(slot){
   state.textContent=STATE[s.state];state.className='standing'+(s.state==='blocked'?' hot':s.state==='comparable'?' good':'');name.textContent=s.name||'Nothing written yet'
   const said=JSON.stringify(s)
   if(said!==shown){
-   shown=said;const held=card.contains?.(document.activeElement)&&document.activeElement.tagName==='BUTTON'
+   shown=said;const onPreview=acts.contains?.(document.activeElement)
    body.replaceChildren(...sideShown(s))
    const go=s.preview&&jobButton('Preview in Finance',()=>previewCash(shownSide(slot)));if(go)go.ariaLabel='Preview in Finance: '+SIDES[slot]
-   acts.replaceChildren(...(go?[go]:[]));if(held)(go||sum).focus({preventScroll:true})
+   acts.replaceChildren(...(go?[go]:[]));if(onPreview)(go||sum).focus({preventScroll:true})
   }
+  // The list of experiments changes without this place changing.
+  const names=JSON.stringify(experiments)
+  if(n.plan&&names!==n.plan.listed){const chosen=known<0?s.plan:n.plan.value;n.plan.listed=names;n.plan.replaceChildren(option('','Choose'),...experiments.map(e=>option(e.id,e.name)));n.plan.value=chosen}
   if(edited||s.revision===known)return
-  known=s.revision
-  if(n.plan){n.plan.replaceChildren(option('','Choose'),...experiments.map(e=>option(e.id,e.name)));n.plan.value=s.plan}
-  for(const k of ['name','demand','uncertainty','next_test','stop_if','choice'])n[k].value=s[k]
-  n.first_days.value=s.first_days??'';n.minutes.value=s.minutes??'';n.money.value=inDollars(s.money);n.costs.value=inDollars(s.costs);n.stop_met.checked=s.stop_met
+  known=s.revision;fill(s,true)
  }
  return card
 }
@@ -94,20 +98,21 @@ function openWays(){
 }
 // The posting's own button. Only its pay as listed is shown in Finance, and nothing of Finance comes back.
 function tryPay(o,p){
- const b=jobButton('Try its pay in Finance',()=>{journey.role={id:hunt.open,title:o.title,company:o.company,pay:p.pay};journey.earn=null;(fin.whatif??={}).income='pay';openWhatIf()},'try pay')
+ const b=jobButton('Try its pay in Finance',()=>{journey.role={id:hunt.open,title:o.title,company:o.company,pay:p.pay};journey.trying=true
+  const draft=fin.whatif??={};for(const k of ['amount','each','first','every','keep'])delete draft[k];draft.income='pay';openWhatIf()},'try pay')
  return b
 }
 // One earning, in place of any before it, so that a second press does not count it twice.
 function previewCash(s){
- const when=new Date();when.setDate(when.getDate()+Math.max(1,s.preview.days??0))
- journey.earn={name:s.name};Object.assign(fin.whatif??={},{extra:(s.preview.cents/100).toFixed(2),from:s.preview.days==null?'':localDay(when.getTime()),often:'once',last:''});openWhatIf()
+ const when=new Date();when.setDate(when.getDate()+Math.max(1,s.preview.days))
+ journey.earn={name:s.name};Object.assign(fin.whatif??={},{extra:(s.preview.cents/100).toFixed(2),from:localDay(when.getTime()),often:'once',last:''});openWhatIf()
 }
 // What the what-if card says about where its figures came from.
 function journeyNotes(){
  const r=journey.role,e=journey.earn,out=[]
- if(r)out.push(el('p','Trying pay for '+flat(r.title)+' at '+flat(r.company)+'. Pay listed: '+flat(r.pay||'not given')+'. Type what you would take home and your first payday.'))
+ if(r&&journey.trying)out.push(el('p','Trying pay for '+flat(r.title)+' at '+flat(r.company)+'. Pay listed: '+flat(r.pay||'not given')+'. Type what you would take home and your first payday.'))
  if(e)out.push(el('p','Temporary earnings come from “'+flat(e.name)+'” on paper, before tax. Lower them for tax, and leave them out if that money is already in your balance or saved income.'))
  out.push(jobRowOf(jobButton('Compare ways to earn meanwhile',openWays),...(r?[backToRole()]:[])))
  return out
 }
-function forgetWays(){ways.asked++;Object.assign(ways,{data:null,lost:'',read:'',views:null});Object.assign(journey,{role:null,earn:null});compareBox.replaceChildren()}
+function forgetWays(){ways.asked++;Object.assign(ways,{data:null,lost:'',read:'',views:null});Object.assign(journey,{role:null,trying:false,earn:null});fin.whatifOpen=null;compareBox.replaceChildren()}
