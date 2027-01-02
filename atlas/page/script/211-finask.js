@@ -56,7 +56,9 @@ function finTicks(setting,draft,choices=finChoices(setting)){
  const covers=(a,b)=>a!==b&&finFits(a.word,b.word)
  const ticks=choices.list.map(c=>{
   const also=choices.list.filter(o=>covers(c,o)).map(o=>o.name)
-  return {c,id:'c:'+c.word,n:box('c:'+c.word,c.label+(also.length?' · a tick also covers '+also.join(', '):''),stored.some(w=>finFits(w,c.word)))}
+  // A stored word that also fits a box covering this one was that box's tick, not this one's.
+  const chosen=stored.some(w=>finFits(w,c.word)&&!choices.list.some(o=>covers(o,c)&&finFits(w,o.word)))
+  return {c,id:'c:'+c.word,n:box('c:'+c.word,c.label+(also.length?' · a tick also covers '+also.join(', '):''),chosen)}
  })
  const own=new Map(ticks.map(t=>[t,t.n.checked]))
  const covered=t=>ticks.some(o=>o!==t&&own.get(o)&&covers(o.c,t.c))
@@ -76,9 +78,12 @@ function finTicks(setting,draft,choices=finChoices(setting)){
 }
 const finAnswer=(setting,words)=>({op:'answer',setting,words}),ANSWERED='Saved your answer.'
 function finQuestion(setting){
- const choices=finChoices(setting);if(!choices)return null   // the card already says which settings are missing
+ const choices=finChoices(setting)
+ // Where other settings are missing too, the card says that instead. Otherwise the question says why it has nothing to tick.
+ if(!choices&&fin.work.plan.missing.some(n=>!n.startsWith('plan.')))return null
  const ask=ASK[setting],ticks=finTicks(setting,fin.ticks[setting]??={},choices),box=el('div',''),said=el('p',''),row=el('div','');box.className='ask';said.role='status';row.className='jobgo'
  box.append(el('h4',ask.question),el('p',ask.note),...ticks.nodes)
+ if(!ticks.words){box.append(said);return box}
  const press=words=>finSend('change',{change:JSON.stringify(finAnswer(setting,words))},ANSWERED,'ask-'+setting,said)
  const none=finButton(ask.none,'',()=>press([]));fin.openers.set('ask-'+setting,none)
  if(ticks.boxes.length){const save=finButton('Save ticked','Save ticked: '+ask.question,()=>{const words=ticks.words();if(words.length)press(words);else said.textContent='Tick what applies first, or press “'+ask.none+'”.'});save.className='primary';row.append(save)}

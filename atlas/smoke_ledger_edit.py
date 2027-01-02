@@ -171,7 +171,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A word also fits longer names that hold it. The box it covers is ticked with it, and says so, before anything is saved.
     press("Change: Repeating charges that are not bills"); wide = cash.get_by_label(re.compile("^Lantern ·")); other = cash.get_by_label(re.compile("^Lantern tv"))
     expect("a tick also covers Lantern tv" in words() and not other.is_checked(),"ASK-2 covering is not said: "+words()); wide.check(); expect(other.is_checked() and other.is_disabled(),"ASK-2 the covered box")
-    wide.uncheck(); expect(not other.is_checked() and other.is_enabled(),"ASK-2 the covered box goes back"); press("Cancel")
+    wide.uncheck(); expect(not other.is_checked() and other.is_enabled(),"ASK-2 the covered box goes back")
+    # Opened again after a save, the covered box is still not a choice of its own.
+    wide.check(); press("Save"); comes(lambda:"lantern" in stored()["plan"]["neverBills"],True); expect("lantern tv" not in stored()["plan"]["neverBills"],"ASK-2 stored: "+str(stored()["plan"]))
+    press("Change: Repeating charges that are not bills"); wide.uncheck(); expect(not other.is_checked(),"ASK-2 a covered box stays ticked after a save"); press("Cancel")
     # Settings says what holds and opens the change beside the figure.
     fin.page.get_by_role("group",name="Finance").get_by_role("button",name="Settings").click()
     page.get_by_role("button",name="Change: Cards that leave purchases out",exact=True).click()
