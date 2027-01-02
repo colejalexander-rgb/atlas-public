@@ -78,6 +78,7 @@ SECONDS = {
     "smoke_chat.py":35,
     "smoke_crewmap.py":18,
     "smoke_endday.py":12,
+    "smoke_whatif.py":8,
     "smoke_features.py":10,
     "smoke_finance.py":21,
     "smoke_food.py":12,
