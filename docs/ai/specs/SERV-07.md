@@ -13,7 +13,7 @@
 **Exclusions.** Nothing installs or starts it by itself. Atlas is unchanged.
 
 1. LIGHT-1. It asks the kernel to wake within 2 microseconds and holds that while it runs.
-2. LIGHT-2. Stopped, killed or removed, the request is gone at once. Enabled, it is back after a restart of the server and after a crash.
-3. LIGHT-3. Of the devices it reaches that one file only.
+2. LIGHT-2. Stopped or disabled, the request is gone at once. Enabled, it is back after a restart of the server and after its program ends in any other way.
+3. LIGHT-3. Of the hardware devices it reaches that one only.
 
 **Rollback target.** Disable the service.
