@@ -10,6 +10,8 @@ The rules come first, in [AGENTS.md](../../AGENTS.md).
 | How a change is made and checked | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | How Atlas is built | [ARCHITECTURE.md](ARCHITECTURE.md), [atlas.md](atlas.md) |
 | How a screen looks | [DESIGN.md](DESIGN.md) |
+| What Cole already said yes to, and what was decided | [DECISIONS.md](DECISIONS.md) |
+| Traps found while building | [NOTES.md](NOTES.md) |
 | What was agreed | [SPEC.md](SPEC.md), [specs](specs), ticket plans in [designs](designs) |
 | What is built and waiting | `python tools/status.py` |
 | The computer Atlas runs on | [HOST.md](HOST.md), [SERVER.md](setup/SERVER.md), [switches](SWITCHES.md), real AI in [ACTIVATION.md](ACTIVATION.md) |
