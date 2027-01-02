@@ -40,7 +40,7 @@ function lookWords(k,d){
 }
 function lookBox(){
  if(!look.box){
-  const q=look,tiles=q.tiles=el('div',''),list=q.list=el('div','');q.box=el('div','');q.box.className='joblooks';tiles.className='looktiles';tiles.role='group';tiles.ariaLabel='What Atlas looks for';list.className='day-card lookrules';list.id='lookrules';q.box.append(tiles,list)
+  const q=look,tiles=q.tiles=el('div',''),list=q.list=el('div','');q.box=el('div','');q.box.className='joblooks';tiles.className='looktiles';tiles.role='group';tiles.ariaLabel='What Atlas looks for';list.className='day-card lookrules';list.id='lookrules';q.box.append(tiles,roleBox(),list)
   drawLooks()
  }
  return look.box
@@ -51,13 +51,14 @@ async function loadLooks(){
  try{d=await api('job-search/looks',undefined,false,15);if(!d||!('looks' in d))throw Error('Atlas sent nothing to show.')}catch(e){lost=e.message;d=null}
  if(current!==session||mine!==look.asked)return
  look.lost=lost;if(d)look.data=d
- drawLooks()
+ drawLooks();loadRoles()
 }
 function drawLooks(){
  const q=look,d=q.data,w=d?.looks;if(!q.box)return
  const now=JSON.stringify([d,q.lost,q.open]);if(q.drawn===now)return;const fresh=q.known!==JSON.stringify(d);q.drawn=now;q.known=JSON.stringify(d)
  const held=q.box.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
  q.list.hidden=!q.open||!w
+ if(roles.box)roles.box.hidden=!w
  if(!w){q.tiles.replaceChildren(...(q.lost?[el('p','What Atlas looks for could not be read. '+q.lost),jobButton('Try again',loadLooks,'looks again')]:d?[]:[el('p','Reading what Atlas looks for…')]));q.box.hidden=!!d&&!q.lost;return}      // without settings the page says so itself
  q.box.hidden=false
  const titles=Object.values(w.titles).flat(),left=Object.entries(d.left).reduce((n,[k,v])=>n+(k==='family'?0:v),0)

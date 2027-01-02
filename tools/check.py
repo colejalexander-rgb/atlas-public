@@ -60,7 +60,6 @@ SPECS = {
     'docs/ai/specs/SPEED-04.md': ('1ae0fda749ff', 'SPEED-04 v1', {'SPEED-1','SPEED-2','SPEED-3','SPEED-4'}),
     'docs/ai/specs/SPEED-03.md': ('b22721308f4b', 'SPEED-03 v1', {'YEARS-1','YEARS-2','YEARS-3','YEARS-4','YEARS-5'}),
     'docs/ai/specs/JOB-33.md': ('ede112eba42e', 'JOB-33 v1', {'ROLE-1','ROLE-2','ROLE-3','ROLE-4','ROLE-5','ROLE-6','ROLE-7','ROLE-8'}),
-    'docs/ai/specs/SPEED-05.md': ('7fd7d319b798', 'SPEED-05 v1', {'KEEP-1','KEEP-2','KEEP-3','KEEP-4'}),
 }
 
 

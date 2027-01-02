@@ -63,7 +63,7 @@ function fillLimits(){
   for(const k of Object.keys(lim.draft.look_for)){const box=el('details',''),s=el('summary',''),said=()=>s.textContent=k+', '+many(lim.draft.look_for[k].length,'title');said();box.append(s,limitList('Add a title to '+k,()=>lim.draft.look_for[k],said));look.append(box)}
   form.append(out,look);bar.append(effect,said,buttons)
   lim.box.replaceChildren(el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
-  limitEffect(d.effect);limitButtons()
+  limitEffect(d.effect);limitButtons();roleWanted()
  }
  setSums()
  if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||jobTop())?.focus({preventScroll:true})
