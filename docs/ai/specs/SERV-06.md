@@ -6,17 +6,17 @@
 
 ## SERV-06 v2
 
-2 January 2027. Stage 2 of issue 227, batch S3 of issue 242. Owner acceptance is pending. Extends the processor and memory table.
+2 January 2027. Stage 2 of issue 227, batch S3 of issue 242. Owner acceptance is pending.
 
-**Outcome.** The table also shows disk (read and written) and network (received and sent) per second, with history.
+**Outcome.** The table also shows disk and network per second, with history.
 
-**Left out.** Disk space, which needs a program run as administrator and the owner's yes.
+**Left out.** Disk space, which needs an administrator program and the owner's yes.
 
-**How.** linux/reporter.py sends each unit's bytes on real drives (io.stat) and, of a container with its own network, its counters from /proc. Totals count real drives and cards. A service on the computer's network is unknown. Containers also count local traffic, and readings are a moment apart, so where rows pass the total by 5% Everything else is unknown. Behind disk encryption a service's disk is unknown.
+**How.** reporter.py sends each unit's bytes on real drives (io.stat) and, of a container with its own network, its counters from /proc. Totals count real drives and cards. Anything else is unknown, as is disk per unit behind encryption. Containers also count local traffic: where rows pass a total by 5%, Everything else is unknown.
 
-**Affected.** reporter.py, atlas/hostuse.py, monitor.py, recovery.py and the page. One new table, no dependency.
+**Affected.** reporter.py, hostuse.py, monitor.py, recovery.py, the page. One new table, no dependency.
 
-**Way back.** Revert the merge. An older Atlas gets the other figures and ignores the table.
+**Way back.** Revert the merge. The new table stays unused.
 
 | ID | Input, made up | Expected |
 | --- | --- | --- |
