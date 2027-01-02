@@ -5,7 +5,7 @@
 .plot svg{display:block;flex:1;min-width:0;height:64px;touch-action:pan-y}.plot svg *{vector-effect:non-scaling-stroke}.plot-base{stroke:var(--line)}.plot-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}.plot-dot{stroke-width:4}.plot-wash{fill:var(--accent);opacity:.1}.plot-mark{stroke:var(--soft)}.plot-axis{display:flex;justify-content:space-between;gap:4px;margin:2px 0 0 34px;container-type:inline-size}.plot-axis small{font-size:11px;white-space:nowrap}.plot-axis small:first-child,.plot-axis small:last-child{flex:1}.plot-axis small:last-child{text-align:right}
 /* The middle time only where it fits under the middle. */
 @container (max-width:160px){.plot-axis small:nth-child(2):not(:last-child){display:none}}
-@media(max-width:599px){#hosts>.spans button{padding:0 6px}}
+@media(max-width:599px){#hosts>.spans button{padding:0 3px}}
 .panel{background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:12px 14px;margin-top:10px;min-width:0}.panel .row{flex-wrap:wrap;gap:2px 12px}
 .panels{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:start}
 .uptime{display:flex;gap:2px;height:28px;margin-top:10px;align-items:flex-end}.uptime i{flex:1;height:100%;border-radius:2px;background:var(--ok)}.uptime i.part{background:var(--warn);height:70%}.uptime i.none{background:var(--line);height:4px}
