@@ -189,8 +189,11 @@ class Shared(Case):
             repo_tickets.reset(); self.every.clear(); d = self.list()
             self.assertEqual(3,len(self.every))
             self.assertEqual((before["tickets"],[]),(d["tickets"],d["missing"]))
-        repo_tickets.file().write_text("{broken","utf-8"); repo_tickets.reset(); self.every.clear()
-        self.assertEqual(before["tickets"],self.list()["tickets"]); self.assertEqual(6,len(self.every))
+        good = json.loads(repo_tickets.file().read_text("utf-8"))
+        older = dict(good,version=0); short = json.loads(json.dumps(good)); del next(iter(short["pulls"]["items"].values()))["commit"]
+        for given in ("{broken",json.dumps(older),json.dumps(short),json.dumps(dict(good,pulls=dict(good["pulls"],reach=None)))):
+            repo_tickets.file().write_text(given,"utf-8"); repo_tickets.reset(); self.every.clear()
+            self.assertEqual(before["tickets"],self.list()["tickets"]); self.assertEqual(6,len(self.every))
     def test_what_is_new_is_still_looked_for_when_a_long_read_is_not(self):
         self.answers = [[issue(1)]]; self.pulls = [pull(40,"Issue 1","2026-12-31T10:00:00Z")]
         self.list()

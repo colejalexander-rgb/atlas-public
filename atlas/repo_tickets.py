@@ -50,16 +50,25 @@ def reset(): _held.update(empty())
 # The closed lists are also written beside the database, in no backup, so that a restart does not read them all again. They
 # hold what GitHub shows anyone, and a file that cannot be read or written costs only that reading.
 def file(): return Path(database()).with_name("tickets-cache.json")
+KEPT = 1      # raised when what is kept, the page size or how a title is read changes, so that an older file is read anew
+FIELDS = dict(issues={"number","title","area","url","opened_at","closed_at"},pulls={"number","title","url","tickets","state","merged","commit"})
 def load():
     try:
         kept = json.loads(file().read_text("utf-8"))
-        found = {name:dict(empty_list(),**{k:kept[name][k] for k in ("mark","reach","asked","etag","job")},items={int(n):x for n,x in kept[name]["items"].items()}) for name in ("issues","pulls")}
+        if kept["version"]!=KEPT: return
+        found = {}
+        for name,needed in FIELDS.items():
+            one = {k:kept[name][k] for k in ("items","mark","reach","asked","etag","job")}
+            numbers = [one[k] for k in ("mark","reach","asked") if one["mark"] is not None]
+            if not all(isinstance(x,(int,float)) for x in numbers) or not all(needed<=x.keys() for x in one["items"].values()): return
+            if one["job"] is not None and not {"page","stop","deep","newest","etag","got"}<=one["job"].keys(): return
+            found[name] = dict(empty_list(),**dict(one,items={int(n):x for n,x in one["items"].items()}))
     except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError): return
     _held.update(found)
 def save():
     new = file().with_name("tickets-cache.new")
     try:
-        new.write_text(json.dumps({name:_held[name] for name in ("issues","pulls")}),"utf-8"); os.replace(new,file())
+        new.write_text(json.dumps(dict(version=KEPT,**{name:_held[name] for name in FIELDS})),"utf-8"); os.replace(new,file())
     except OSError: pass
 
 WAITS_TITLE = re.compile(r"\bwaits? for the owner\b",re.I)
@@ -268,7 +277,7 @@ def view(live,commit=None):
     if at is not None and not complete(ended): missing.append("Recently closed tickets could not all be read yet.")
     reach = ended["reach"]
     return dict(missing=missing,state="off" if not live else "current" if current else "unknown",trouble=_held["trouble"],read_at=iso(at),tried_at=iso(_held["tried"]),
-        tickets=[told(t,False) for t in _held["tickets"]],done=[x for t in recently_closed() if (x := told(t,True))],others=_held["others"],more=_held["more"],
+        tickets=[told(t,False) for t in _held["tickets"]],done=[x for t in recently_closed() if at is not None and (x := told(t,True))],others=_held["others"],more=_held["more"],
         done_since=iso(reach) if complete(ended) and reach>now-DONE else None,areas=AREAS,url=f"https://github.com/{REPO}/issues")
 def asking():
     return setting("LIVE_STATUS")=="on" and setting("TICKETS")!="off"      # the checks in a browser set it, to ask nothing
