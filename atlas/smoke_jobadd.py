@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import all_jobs, TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -39,17 +39,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.unroute("**/add/read"); page.route("**/add/read",lambda r:r.fulfill(json=dict(job=None,why="It may be closed"))); press("Read the link").click(); says("It may be closed."); expect([field(n).input_value() for n in ("Title","Employer",SAYS)]==["","My own name for it",""],"ADD-1 the job before stays")
     page.unroute("**/add/read"); page.route("**/add/read",lambda r:r.fulfill(json=dict(job=READ,why=None))); press("Read the link").click(); says("What you typed stays"); expect(field("Where it is done").input_value()=="hybrid","ADD-1 where it is done")
     # Typing stays through a reading of the page and a visit to another view.
-    page.evaluate("loadJobs()"); page.locator(".jobviews button",has_text="Today").click(); page.locator(".jobviews button",has_text="All jobs").click(); page.locator("#hunt").get_by_role("button",name="Add a job").click(); expect(field("Title").input_value()=="Fern Keeper","ADD-6 typing is lost")
+    page.evaluate("loadJobs()"); all_jobs(page); page.locator("#hunt").get_by_role("button",name="Add a job").click(); expect(field("Title").input_value()=="Fern Keeper","ADD-6 typing is lost")
     # ADD-6. A lost answer counts once.
     before = held(); page.route("**/job-search/add",lambda r:(r.fetch(max_retries=2),r.abort())); press("Save this job").click(); says("Atlas did not answer"); page.unroute("**/job-search/add"); press("Save this job").click(); says("“Fern Keeper” is saved."); comes(title,"Apply: Fern Keeper"); expect(title()=="Apply: Fern Keeper" and held()==before+1,f"ADD-6 {title()} {held()}"); says("The closest of your 3."); every("saved")
     press("Back").click(); page.locator("#hunt").get_by_role("button",name="Back to the list").click(); add = page.locator("#hunt").get_by_role("button",name="Add a job"); comes(add.count,1); add.click(); expect(field("Title").input_value()=="","the form starts empty again")
     # ADD-2. Typing alone, and what is missing.
     press("Save this job").click(); says("The title is missing."); field("Title").fill(EVIL); press("Save this job").click(); says("The employer is missing."); field("Employer").fill("Unbroken"*12); field(SAYS).fill(EVIL); press("Save this job").click(); comes(title,"Apply: "+EVIL); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"ADD-8 a hostile title"); every("hostile")
     # ADD-3. One that is held is opened.
-    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); field(LINK).fill("https://jobs.example.invalid/1?utm_source=mail"); field("Title").fill("seed packer"); field("Employer").fill("Sample Gardens, as I know it"); n = held(); press("Save this job").click(); hunt = page.locator("#hunt")
+    page.locator(".jobviews button",has_text="Jobs").click(); press("Add a job").click(); field(LINK).fill("https://jobs.example.invalid/1?utm_source=mail"); field("Title").fill("seed packer"); field("Employer").fill("Sample Gardens, as I know it"); n = held(); press("Save this job").click(); hunt = page.locator("#hunt")
     expect(comes(lambda:"Atlas holds this job already" in hunt.inner_text() and "What the posting said" in hunt.inner_text(),True) and held()==n,"ADD-3 a held job: "+hunt.inner_text()[:500]); expect("Seed Packer" in hunt.inner_text(),"ADD-3 the job that is held")
-    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); expect(field("Title").input_value()=="seed packer","ADD-6 typing is lost with a held job"); press("Empty the form").click(); expect(field("Title").input_value()+field(LINK).input_value()=="" and page.evaluate("document.activeElement.key")=="add url","ADD-6 the form is emptied")
+    page.locator(".jobviews button",has_text="Jobs").click(); press("Add a job").click(); expect(field("Title").input_value()=="seed packer","ADD-6 typing is lost with a held job"); press("Empty the form").click(); expect(field("Title").input_value()+field(LINK).input_value()=="" and page.evaluate("document.activeElement.key")=="add url","ADD-6 the form is emptied")
     # ADD-7.
-    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); field("Title").fill("Zebra"); page.click("#disconnect"); expect(page.evaluate("!adding.box&&!adding.fields") and not any("Zebra" in u or "Fern" in u for u in asked) and "Zebra" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"ADD-7 typing outlives the sign-in"); expect(not errors,"page errors: "+str(errors[:3]))
+    page.locator(".jobviews button",has_text="Jobs").click(); press("Add a job").click(); field("Title").fill("Zebra"); page.click("#disconnect"); expect(page.evaluate("!adding.box&&!adding.fields") and not any("Zebra" in u or "Fern" in u for u in asked) and "Zebra" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"ADD-7 typing outlives the sign-in"); expect(not errors,"page errors: "+str(errors[:3]))
 
 print("\n".join(problems) or "JOB-16 in the browser: all checks passed"); sys.exit(bool(problems))

@@ -57,10 +57,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     def other(r): call(url,"job-search/decide",request_id="o",posting=id(1),version=about(1)["version"],change='{"resume_variant":"Other"}'); r.abort()
     page.route("**/job-search/decide",other); ready(); press("I sent the note").click(); says("Couldn’t confirm this change."); page.unroute("**/job-search/decide")
     # Everything about it, and back, without going round for ever.
-    press("Change its stage or next step").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Back to Today",exact=True).wait_for(); hunt.get_by_role("button",name="Your application").click(); comes(title,"Your application: Seed Packer 1"); press("Back").click(); hunt.get_by_role("button",name="Back to Today",exact=True).click()
+    press("Change its stage or next step").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Back to your picks",exact=True).wait_for(); hunt.get_by_role("button",name="Your application").click(); comes(title,"Your application: Seed Packer 1"); press("Back").click(); hunt.get_by_role("button",name="Back to your picks",exact=True).click()
     comes(lambda:"Seed Packer 1" not in title(),True); expect(page.evaluate("jobs.view")=="decide","the way back goes round")
     # The quiet application on Today leads here, and one from before has no copy.
-    page.locator(".jobviews button",has_text="Today").click(); box.locator(".jobsteps summary").click(); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
+    page.locator(".jobviews button",has_text="Jobs").click(); box.locator(".jobsteps summary").click(); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
     # APPLY-8. A hostile posting is text, and long words fit.
     box.locator(".jobline-pick",has_text="onerror").click(); press("Get ready to apply").click(); says("not a safe web link"); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"APPLY-8 a hostile title"); every("hostile")
     # The posting page leads here and back.

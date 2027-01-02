@@ -34,7 +34,7 @@ async function refresh(first){
  place('Work')
  ws.append(agentsBox)
  if(can('task'))ws.append(giveBox)
- if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox,notesBox)
+ if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox,notesBox,ownerHost)
  place('Agents')
  // What needs you, then the version, then changes and features side by side, then what is only looked up.
  const pair=el('div',''),left=el('div','');pair.className='dev-pair';left.append(changesBox);if(can('owner'))left.append(changeFormBox)

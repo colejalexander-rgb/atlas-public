@@ -2,9 +2,12 @@
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
 const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0,aside:false,asideTop:false,only:'',asking:0}
 jobDay.id='jobday';allJobs.append(huntBox)
-const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',resumes:'Resumes',settings:'Settings'}
+const JOBVIEWS={today:'Jobs',applied:'Applied',resumes:'Resumes',settings:'Settings'}
+// The two lists under Jobs: the picks, and every posting (issue 219).
+const JOBLISTS={today:'Picked',all:'All jobs',saved:'Saved'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
-const jobTab=(v=jobs.view)=>v==='decide'?'today':v==='add'?jobTab(adding.from||'today'):v==='apply'?jobTab(applying.from||'today'):v
+const jobListOf=(v=jobs.view)=>v==='decide'?'today':v==='add'?jobListOf(adding.from||'today'):v==='apply'?jobListOf(applying.from||'today'):v
+const jobTab=v=>jobListOf(v)==='all'?'today':jobListOf(v)
 const jobMoney=v=>'$'+Math.round(v).toLocaleString('en-US')
 const daysAgo=t=>{const d=new Date(t),now=new Date();d.setHours(0,0,0,0);now.setHours(0,0,0,0);return Math.round((now-d)/864e5)}
 const inWeek=()=>{const d=new Date();d.setDate(d.getDate()+7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -30,7 +33,7 @@ async function moreJobs(){
 }
 const jobEnd=lost=>{const d=jobs.data;if(d)jobs.end?.tell(d.picks.length,d.waiting,jobs.more,lost)}
 // What the page is drawn from.
-const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.aside,jobs.asideTop,jobs.only,jobNarrow(),seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
+const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,!!hunt.saved,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.aside,jobs.asideTop,jobs.only,jobNarrow(),globalThis.matchMedia?.('(min-width:900px)').matches,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
 // The job after this one in the list that was not put off. When it is not read yet, jobs.at keeps what was there, and the next reading shows the first that was not, unless the owner opened another meanwhile.
 function jobAfter(id){
  const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id),on=p=>!jobs.later.includes(p.id),next=l.slice(i+1).find(on);jobs.at=null
@@ -66,17 +69,20 @@ function drawJobs(fresh){
  if(jobs.view==='all'&&hunt.stale&&hunt.shown)Promise.resolve().then(()=>{if(hunt.stale&&jobs.view==='all')loadHunt()})
  showTag()
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p){if(jobs.at&&jobs.at.id===jobs.shown)jobs.at.id=p.id;jobShows(p.id)}}
- if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
+ if(jobs.view!=='settings')setting.part=setting.group=''      // opened again, its part reads again
  const now=jobsNow();if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
  const held=jobDay.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
  // These parts stay, so that a screen reader hears what is said in the second.
- if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),tolds:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews apptabs';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';q.tolds.className='jobtolds';q.tolds.append(q.told);jobDay.append(q.row,q.tolds,q.body)}
+ if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),lists:el('div',''),tolds:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews apptabs';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.lists.className='jobswitch';q.lists.role='group';q.lists.ariaLabel='Which jobs';q.told.append(q.said,q.undo);q.body.className='jobbody';q.tolds.className='jobtolds';q.tolds.append(q.told);jobDay.append(q.row,q.lists,q.tolds,q.body)}
  const {row,said}=jobs.parts,views=[],body=[]
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
-  if(empty&&!['all','resumes','settings'].includes(k))continue
-  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>{jobs.only='';jobs.asideTop=false;k==='settings'?openJobSettings():k==='all'&&hunt.saved?leaveSaved():turnJobs(k)},'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
+  if(empty&&k==='applied')continue
+  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:0,b=jobButton(name,()=>{jobs.only='';jobs.asideTop=false;k==='settings'?openJobSettings():turnJobs(k)},'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
  }
+ // Which of the two lists. Without records there is only one, and beside a narrow page's open pick there is no room for it.
+ const listed=jobListOf()==='all'&&hunt.saved?'saved':jobListOf(),lists=jobs.parts.lists;lists.hidden=!!empty||!JOBLISTS[listed]||jobs.view==='decide'&&jobNarrow()
+ lists.replaceChildren(...(lists.hidden?[]:Object.entries(JOBLISTS).map(([k,name])=>{const b=jobButton(k==='saved'&&d?.saved?name+' · '+d.saved:name,()=>{jobs.only='';jobs.asideTop=false;k==='saved'?openSaved():k==='all'&&hunt.saved?leaveSaved():turnJobs(k)},'list '+k);b.ariaCurrent=String(k===listed);return b})))
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
  const own={settings:settingBox,apply:applyBox,add:addBox,resumes:recordBox}[jobs.view]      // these keep their fields while the rest is drawn again
@@ -92,11 +98,13 @@ function drawJobs(fresh){
 }
 // back is the posting that was open, when this is the way back from it.
 function turnJobs(view,back){
+ // A press in the switch keeps the keyboard there.
+ const from=jobDay.contains?.(document.activeElement)&&String(document.activeElement.key).startsWith('list ')&&document.activeElement.key
  look.want='';if(!back){jobs.from='';jobs.told={}}
  if(jobs.view==='all'&&!hunt.saved)hunt.listY=scrollY
  if(hunt.open)closeQuietly()
  jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs();else loadLooks()
- const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:true})
+ const b=[...jobDay.querySelectorAll?.('.jobviews button,.jobswitch button')||[]].find(b=>b.key===(from||'view '+jobTab(view))),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:true})
  if(row)jobSpot(row,back)
 }
 // The place in the list that a job was opened from. Coming back from that job leads there, and from another one to its own row.
@@ -216,7 +224,7 @@ function jobSteps(d){
 }
 async function openSaved(){
  const current=session
- if(!hunt.saved)hunt.saved={size:hunt.size,y:hunt.listY||0}
+ if(!hunt.saved)hunt.saved={size:hunt.size,y:(jobs.view==='all'?globalThis.scrollY:hunt.listY)||0}
  const saved=hunt.saved;hunt.size=25;turnJobs('all');await loadHunt(true)
  if(current===session&&hunt.saved===saved&&jobs.view==='all')hunt.parts?.count.focus({preventScroll:true})
 }
@@ -245,8 +253,8 @@ function jobToday(d){
  desk.className='jobdesk'+(p?jobs.view==='decide'?' one':'':' bare');side.className='jobside';list.className='day-card joblist';title.className='jobtitle';title.tabIndex=-1;title.key='title'
  const aside=jobAside(d)      // opened from its count it stands above the picks, whose list has no end to scroll past
  list.append(title,jobSift(d),...(jobs.asideTop?aside:[]),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',jobs.role||jobs.industry?'Other jobs may be waiting. Choose all types and all industries to see them.':d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs),...(jobs.asideTop?[]:aside));jobEnd()
- const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
- side.append(next,jobRowOf(jobButton(d.saved?'Saved · '+d.saved:'Saved',openSaved,'saved'),jobButton('Source document and resumes',()=>turnJobs('resumes'),'resumes')),list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
+ const waits=owning.data?.owner?.waiting,next=jobCard('What to do next',...(waits?[jobRowOf(jobButton(many(waits,'ticket waits','tickets wait')+' for you',()=>openOwner(),'owner tickets'))]:[]),...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
+ side.append(next,list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
  return [...(d.problem?[jobRowOf(el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years.'),jobButton('Open Job Search settings',()=>openJobSettings(),'fix settings'))]:[]),jobStrip(d,true),desk]
 }
 // The posting beside what Atlas knows of the owner. Unknown says so.
