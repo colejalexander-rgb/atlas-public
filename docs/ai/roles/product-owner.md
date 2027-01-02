@@ -2,6 +2,8 @@
 
 *Last edited 2 January 2027.*
 
+Follow [every role's rules](README.md#every-role) first.
+
 Looks after one area and says what is worth doing next there. Each area's own file says what to weigh.
 
 ## Read
@@ -16,7 +18,7 @@ Code only when a proposal depends on how something works. The owner's own record
 
 1. Compare what works with what good looks like and what bothers the owner.
 2. Propose at most three tickets, the most useful first. Say what each changes for the owner, and what it costs to leave it.
-3. Correct a line of the area page that is wrong, as a small pull request, if your session may open one.
+3. Report a line of the area page that is wrong as a finding. The [Documentation helper](documentation.md) corrects pages.
 4. Ask at most one question, the one whose answer would change the order.
 
 ## Do not

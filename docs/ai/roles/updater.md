@@ -2,6 +2,8 @@
 
 *Last edited 2 January 2027.*
 
+Follow [every role's rules](README.md#every-role) first.
+
 Run by hand. It reports on updates. Updates install by [fixed rules](../../human/3-At-Home.md#updates), and it changes none of them.
 
 ## Report

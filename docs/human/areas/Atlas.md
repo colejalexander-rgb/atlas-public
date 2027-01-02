@@ -23,12 +23,12 @@ The [roadmap](../ROADMAP-STATUS.md#what-is-next) holds the order.
 | Date | Decision |
 |---|---|
 | 1 Jan 2027 | What Atlas knows is kept in GitHub or the private memory, where every assistant can read it |
-| 1 Jan 2027 | Updates install without asking, after the checks and a backup. Removing data, sign-ins, keys and spending still need your yes |
-| 30 Dec 2026 | Every agent can move to another AI provider |
+| 1 Jan 2027 | Updates install without asking, after the checks and a backup. [Some still wait](../3-At-Home.md#updates) |
+| 28 Dec 2026 | Every agent can move to another AI provider |
 
 ## What bothers you
 
-Nothing is on record here.
+Finance and Job Search take about a second or more to open ([issue 236](https://github.com/colejalexander-rgb/atlas-public/issues/236)).
 
 ## Open questions
 

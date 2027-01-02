@@ -52,7 +52,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 
 ## What bothers you
 
-Nothing is on record about Finance itself.
+It takes about a second or more to open ([issue 236](https://github.com/colejalexander-rgb/atlas-public/issues/236)).
 
 ## Open questions
 
@@ -76,7 +76,7 @@ Nothing is on record about Finance itself.
 **What must stay true**
 
 - Only the owner's sign-in reads or writes finance records.
-- In Atlas a positive amount is money in. The page's figures use the older app's way, and only `atlas/ledger_shape.py` turns the sign.
+- In Atlas a positive amount is money in. The page's figures use the older app's way. `atlas/bank_merge.py` turns the bank's sign into the older app's, and only `atlas/ledger_shape.py` turns between that and Atlas's.
 - The bank connection only reads. Its access address stays in a file beside the database, in no backup, log or answer.
 - A change answers with a count only, so no name, text or amount reaches the audit list.
 - Once the bank added records, or while an owner's change stands, another copy cannot be imported, even as a replacement.

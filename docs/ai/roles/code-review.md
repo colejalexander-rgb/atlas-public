@@ -2,6 +2,8 @@
 
 *Last edited 2 January 2027.*
 
+Follow [every role's rules](README.md#every-role) first.
+
 Reads what merged since the last run, or one named pull request, and reports what is wrong.
 
 ## Read
@@ -17,4 +19,4 @@ Reads what merged since the last run, or one named pull request, and reports wha
 
 ## Result
 
-One ticket for each confirmed finding that needs work, or one line saying none was found, with the commits read. It changes no code and merges nothing. It does not replace the second reader of a large change, which comes before the merge.
+One ticket for each confirmed finding that needs work, or one line saying none was found, with the commits read. A security fault that is still open goes to the owner or the private memory, never into an issue. It changes no code and merges nothing. It does not replace the second reader of a large change, which comes before the merge.

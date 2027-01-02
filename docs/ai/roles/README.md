@@ -8,7 +8,7 @@ A role file tells an assistant how to do one job. Any AI provider's tool can fol
 |---|---|
 | Product Owner: [Job Search](owner-job-search.md), [Finance](owner-finance.md), [Income experiments](owner-income-experiments.md), [Food](owner-food.md), [Burble](owner-burble.md), [Atlas itself](owner-atlas.md) | On request |
 | [Documentation](documentation.md) | Weekly and on request |
-| [Code review](code-review.md) | Weekly and on request |
+| [Code review](code-review.md) | On request. Weekly once scheduled |
 | [Updater](updater.md) | By hand only |
 
 ## Every role

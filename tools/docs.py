@@ -72,7 +72,7 @@ WAY_BACK = {f"docs/ai/setup/{n}.md" for n in ("WAY-BACK","install","host-readine
 # The notes of each area, one page each, and the role files (ROLE-01). A page x-y.md has the role owner-x-y.md.
 AREA_PAGES,ROLES,ROOM = "docs/human/areas/","docs/ai/roles/",8000     # characters of one area page
 HELPERS = ("product-owner","documentation","code-review","updater")
-PROVIDERS = re.compile(r"(?i)\b(claude|codex|chatgpt|anthropic|openai|gemini|copilot)\b")
+PROVIDERS = re.compile(r"(?i)\b(claude|codex|chatgpt|anthropic|openai|gemini|copilot|opus|sonnet|haiku|fable|gpt|grok)\b")
 PAST = re.compile(r"(?i)(^|/)(history|archive)/")
 # Code, and the pages that describe it. A change to the first without the second is a warning, never a failure.
 DESCRIBES = {
