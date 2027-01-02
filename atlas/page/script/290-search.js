@@ -96,7 +96,7 @@ document.addEventListener('keydown',e=>{
 })
 const practice=['nav','#view','#demo-row','#msg']
 // Each area clears what it holds and shows. smoke_ownapps.py looks for anything that is left, in memory too.
-const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetMonitor,forgetLive,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetNotes,forgetFeatures,forgetChanges,forgetSent,forgetServices,forgetApps,forgetAtlasSettings,forgetSettings,forgetUpdates,forgetNews,forgetGig,forgetResale,forgetIncome,forgetFood,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
+const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetMonitor,forgetLive,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetNotes,forgetFeatures,forgetChanges,forgetTickets,forgetSent,forgetServices,forgetApps,forgetAtlasSettings,forgetSettings,forgetUpdates,forgetNews,forgetGig,forgetResale,forgetIncome,forgetFood,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes
