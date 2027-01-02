@@ -44,6 +44,7 @@ The owner adds, changes and retires services. Retiring keeps the history. An add
 - A reading older than five minutes is unknown. Hours without a check count apart and never as up. Totals are running totals, and the first one adds nothing.
 - Atlas lists its own timed jobs by itself: the bank sync, job fetching, the daily copy from the older Job Search while there is one, the pull request reader and the allowance reader. One failed try is not enough for a notice. For 30 minutes after a start, a job that is only late counts as running.
 - A job the owner retired stays retired.
+- A job that is not set up or is switched off raises nothing. A reader is set up only while its sign-in works. The pull request reader is also told after an hour with no list from GitHub.
 
 [SERVICES.md](SERVICES.md) adds another app.
 
@@ -54,6 +55,8 @@ The owner adds, changes and retires services. Retiring keeps the history. An add
 - A service on a host that is down or planned to be off raises nothing of its own. That needs its "Runs on" to be the host's exact name.
 - A silence that began before Atlas started is told only after 15 minutes.
 - Retiring ends a line without calling it a recovery.
+- Memory is told at 90% or more on average over half an hour, and is over below 85%. A disk under 90% is told when it rose 5 points in a day and would be full within a week.
+- An updater or NextDNS reader that goes quiet is told.
 
 ## Watching from outside
 

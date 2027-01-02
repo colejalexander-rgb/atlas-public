@@ -3,6 +3,9 @@
 Every minute each job that is set up sends one reading, as a reporter outside Atlas would, so the list, its history and its
 notices hold for these too. Nothing here runs, restarts or changes a job. The reasons are fixed words: no error text, name,
 address or amount of a job reaches a reading. Nothing is sent while live readings are off.
+
+A job that is not set up, or that the owner switched off, has no current reading, so it raises no notice (MON-02). A reader
+counts as set up only while the sign-in that it sends with works, and a restore revokes them all.
 """
 import asyncio, sys, uuid
 from datetime import datetime
@@ -22,16 +25,20 @@ UNREAD = "Atlas cannot read how this job is doing"
 def moment(text): return datetime.fromisoformat(text).timestamp()
 
 # One for each job. added is when it was listed, or None. Each gives None when the job is not set up, and otherwise
-# when it last went well, what else is wrong, and when it began to try lately, where that is kept.
+# when it last went well, what else is wrong, when it began to try lately, where that is kept, and other words for late.
+# False is a job that is set up and cannot send a reading, so that its silence is told.
 # A job that never went well counts from when it was set up or listed.
 def bank_sync(added):
     data = bank.status()      # a file, so the database is not held for it
-    if not data["connected"]: return None
+    if not data["connected"]:
+        # A file that cannot be read is no disconnect, which deletes the file.
+        if bank.file().exists() and not bank.load(): return False
+        return None
     return moment(data["last_good"] or data["since"]),None,bank.times(bank.load())
 def job_fetching(added):
     if not job_fetch.allowed(): return None
     with store(False,patient=True) as c:
-        if job_fetch.problem(c): return None
+        if job_fetch.problem(c): return False if c.execute("SELECT 1 FROM job_searches").fetchone() else None
         data = job_fetch.state(c)
     last,tries = data.get("last"),job_fetch.times(data)
     if not last: return added or core.now(),None,tries
@@ -44,15 +51,23 @@ def job_copy(added):
     if added is None and (not row or core.now()-row[0]>COPY): return None
     return row[0] if row else added,None,()
 def allowance_reader(added):
-    # The time of its last reading. A restore forgets which sign-in was the reader and keeps this, so a reader that was
-    # not set up again on a new computer is still told.
-    with store(False,patient=True) as c: heard, = c.execute("SELECT max(sent) FROM allowance_readers").fetchone()
-    if heard is None or added is None and core.now()-heard>COPY: return None
+    # The time of the last reading of a provider whose reader is named and signed in.
+    with store(False,patient=True) as c:
+        named,heard = c.execute("SELECT count(*),max(a.sent) FROM allowance_readers a JOIN identities i ON i.name=a.reader AND i.revoked=0").fetchone()
+    if not named or heard is None or added is None and core.now()-heard>COPY: return None
     return heard,None,()
 def pr_reader(added):
     with store(False,patient=True) as c:
-        heard, = c.execute("SELECT max(tried) FROM change_latest JOIN change_projects USING(repo) WHERE simulated=0").fetchone()
-    return None if heard is None else (heard,None,())
+        # A sign-in that a restore or the owner revoked is no reader. The owner's own is in no list of identities, and old marks
+        # what came with a restored copy.
+        rows = c.execute("""SELECT l.tried,l.at,l.trouble,p.added FROM change_latest l JOIN change_projects p USING(repo)
+            WHERE p.simulated=0 AND (l.actor IN (SELECT name FROM identities WHERE revoked=0) OR l.actor='owner' AND l.old=0)""").fetchall()
+    if not rows: return None
+    now,heard = core.now(),max(r[0] for r in rows)
+    # It is heard from, but no try for any project brings a list. Then the newest list is what counts, not the last try.
+    if now-heard<=3600 and all(trouble for _,_,trouble,_ in rows):
+        return max(at or since for _,at,_,since in rows),None,(),"It runs, but has had no list from GitHub for an hour"
+    return heard,None,()
 
 # An ID, a name, the check, how long it may go without going well, how often it tries by itself, and the words for late.
 JOBS = (("atlas-bank-sync","Bank sync",bank_sync,13*3600,bank.EVERY,"No good sync for 13 hours"),
@@ -81,6 +96,12 @@ def send(id,name,state,reason):
         elif row[0] is not None: return
         services.take(c,ACTOR,services.Report(request_id=uuid.uuid4().hex,service=id,simulated=False,state=state,reason=reason,observed_at=services.iso(core.now())),notice=False)      # the check every 30 seconds tells them together
 
+def forget(id):
+    """Take the last reading of a job that is not set up away, so that no notice waits for the next one. Its history stays."""
+    with store(False,patient=True) as c: held = c.execute("SELECT 1 FROM service_latest WHERE service=? AND actor=?",(id,ACTOR)).fetchone()
+    if held:
+        with store() as c: c.execute("DELETE FROM service_latest WHERE service=? AND actor=?",(id,ACTOR))
+
 def said(job,error): print("Atlas job reading failed:",job,type(error).__name__,file=sys.stderr)
 def turn(catching_up):
     """Send one reading for each job. One that fails holds up no other."""
@@ -94,8 +115,11 @@ def turn(catching_up):
         if retired is not None: continue
         try:
             try:
-                if not (found := check(added)): continue
-                state,reason = judge(*found,limit,every,late,"service:"+id in told,catching_up)
+                found = check(added)
+                if found is None and added is not None: forget(id)
+                if not found: continue
+                good,wrong,tries,*words = found
+                state,reason = judge(good,wrong,tries,limit,every,words[0] if words else late,"service:"+id in told,catching_up)
             except Exception as error:
                 said(id,error)
                 if added is None: continue      # it may never have been set up
