@@ -31,7 +31,8 @@ function drawSettings(){
  if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...(overview.apps||[]).map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
  if(setElse.said!==places){setElse.said=places;setElse.replaceChildren(...ELSEWHERE.filter(([,t])=>tabs.includes(t)).map(([name,t,line])=>setRow(name,line,t,()=>goTo(t),'Open '+t+' for: '+name)))}
  if(!setLook.contains?.(document.activeElement))lookSet()
- setCount.textContent=many(overview.audit_count,'recorded event')+'.'
+ const events=many(overview.audit_count,'recorded event')+'.'
+ if(setCount.textContent!==events){setCount.textContent=events;setLog.replaceChildren()}      // an opened list would be old beside a new count
  return setPeople.again?.()
 }
 // What was done and what was refused. Folded, and only the owner has this page.

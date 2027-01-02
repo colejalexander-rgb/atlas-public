@@ -103,7 +103,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [DASH-01](specs/DASH-01.md) | Atlas Development dashboard | installed | The first real feature recorded in it |
 | [LIVE-01](specs/LIVE-01.md) | Atlas live | installed | Step 2's second reader and update |
 | [MON-01](specs/MON-01.md) | Server monitoring on Status | installed | The owner's look at the page |
-| [PAGE-01](specs/PAGE-01.md) | Only real things on the page | installed | A look at the rest of the page on the owner's copy |
+| [PAGE-01](specs/PAGE-01.md) | Only real things on the page | installed | V2 to be installed, and for a look at the rest of the page on the owner's copy |
 | [SERV-01](specs/SERV-01.md) | Services list and history | installed |  |
 | [SERV-02](specs/SERV-02.md) | Notices when a listed service stops | installed | Readings from the older apps, if any stay in use |
 | [SERV-03](specs/SERV-03.md) | Readings from the listed apps | practice | A list of real apps. Its schedule is for Linux only |

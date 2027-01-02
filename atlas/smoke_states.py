@@ -110,7 +110,8 @@ def records(page,b,url,api):
     expect("By owner" in seen and '"seq"' not in seen,"records: events are not in words"); page.get_by_text("As data",exact=True).click(); expect('"seq"' in text(page),"records: the raw rows are gone")
     phone = b.new_page(); sign_in(phone,url,api.post("identities",name="sample-denied",scopes=["read"])["token"]); phone.evaluate("api('audit').catch(()=>{})"); phone.wait_for_timeout(300); phone.close()
     page.get_by_text("View denied requests (owner)").click(); page.get_by_text("Denied requests, newest first").wait_for(); expect("By sample-denied · refused with status 403" in text(page),"records: a denied request does not say who and why")
-    api.post("memory",revision=1,project="LONG",note="first line\n"+"x"*300); page.evaluate("refresh()"); section(page,"Development")
+    api.post("memory",revision=1,project="LONG",note="first line\n"+"x"*300); page.evaluate("refresh()"); page.get_by_text("Recent events, newest first").wait_for(state="detached"); page.get_by_text("Denied requests, newest first").wait_for(state="detached")
+    section(page,"Development")
     page.locator(".item",has_text="LONG").locator("summary").click(); page.get_by_text("first line").wait_for()
     page.evaluate("refresh()"); page.get_by_text("first line").wait_for()      # it stays open
     for width,theme in looks(page,SIZES): expect(not sideways(page),f"records {width} {theme} scrolls sideways"); picture(page,f"records-{width}-{theme}")

@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: installed. Waits for a look at the rest of the page on the owner's copy.*
+*State: installed. Waits for v2 to be installed, and for a look at the rest of the page on the owner's copy.*
 
 ## PAGE-01 v1
 
