@@ -138,6 +138,7 @@ SPECS = {
     'docs/ai/specs/JOB-29.md': ('2bb0130da42d', 'JOB-29 v1', {'CAREERS-1','CAREERS-2','CAREERS-3','CAREERS-4','CAREERS-5','CAREERS-6','CAREERS-7','CAREERS-8'}),
     'docs/ai/specs/JOB-31.md': ('673e85af0e82', 'JOB-31 v1', {'RECORD-1','RECORD-2','RECORD-3','RECORD-4','RECORD-5','RECORD-6','RECORD-7','RECORD-8'}),
     'docs/ai/specs/JOB-30.md': ('830a065e09a7', 'JOB-30 v4', {'SCORE-1','SCORE-2','SCORE-3','SCORE-4','SCORE-5','SCORE-6','SCORE-7','SCORE-8','SCORE-9'}),
+    'docs/ai/specs/JOB-32.md': ('a55dbc7c753c', 'JOB-32 v3', {'SHOW-1','SHOW-2','SHOW-3','SHOW-4'}),
     'docs/ai/specs/DOCS-02.md': ('4b799bc0815d', 'DOCS-02 v1', {'FOLD-1','FOLD-2','FOLD-3','FOLD-4','FOLD-5','FOLD-6'}),
     'docs/ai/specs/JOB-27.md': ('2a64703e0aa2', 'JOB-27 v1', {'LOOK-1','LOOK-2','LOOK-3','LOOK-4','LOOK-5','LOOK-6','LOOK-7','LOOK-8','LOOK-9','LOOK-10','LOOK-11'}),
     'docs/ai/specs/JOB-24.md': ('580521aaab79', 'JOB-24 v2', {'DRAFT-1','DRAFT-2','DRAFT-3','DRAFT-4','DRAFT-5','DRAFT-6','DRAFT-7','DRAFT-8','DRAFT-9','DRAFT-10','DRAFT-11'}),

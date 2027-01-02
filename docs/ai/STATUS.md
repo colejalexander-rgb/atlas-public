@@ -47,6 +47,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-29](specs/JOB-29.md) | Employers' own careers sites | development | The independent review, the update and the sites on the owner's list |
 | [JOB-30](specs/JOB-30.md) | A score that means the chance of being hired, and how it is calculated | development | The independent review and the update |
 | [JOB-31](specs/JOB-31.md) | One master record for every resume, with files and a kept copy | development | The update |
+| [JOB-32](specs/JOB-32.md) | Where each fact comes from, and a job and a due follow-up on a phone | development | The independent review and the update |
 
 ## Finance
 

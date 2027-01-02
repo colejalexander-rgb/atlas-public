@@ -78,11 +78,13 @@ function applySteps(d){
   draftBox(),
   applyPart('2. Send it yourself',el('p','Atlas never applies for you. The answers to copy are on this page.'),original(d.url),jobRowOf(went,jobButton('Open everything about it',()=>showJob(d.id))))]
 }
+// The wording with its names filled in. Without the day it was sent, " on {day}" goes.
+const filledNote=(wording,names,applied)=>{const fill={title:flat(names.title),company:flat(names.company),day:applied?dayOf(applied):''};return (applied?wording:wording.replace(/ on \{day\}/g,'')).replace(/\{(title|company|day)\}/g,(_,k)=>fill[k])}
 function applySent(d){
  const n=d.decision,open=['applied','recruiter_screen','interview','offer'].includes(n.status),out=talkParts(d)
  if(open&&!d.talk?.offer&&!d.talk?.talks.some(t=>!talkOver(t))){
-  const box=el('textarea',''),label=el('label','Follow-up note'),own=applyOwn(),fill={title:flat(d.copy?.title||d.title),company:flat(d.copy?.company||d.company),day:n.applied_at?dayOf(n.applied_at):''}
-  box.className='field';box.rows=9;box.key='note';box.value=own.note??(n.applied_at?d.note:d.note.replace(/ on \{day\}/g,'')).replace(/\{(title|company|day)\}/g,(_,k)=>fill[k]);box.oninput=()=>{own.note=box.value};label.append(box)
+  const box=el('textarea',''),label=el('label','Follow-up note'),own=applyOwn()
+  box.className='field';box.rows=9;box.key='note';box.value=own.note??filledNote(d.note,{title:d.copy?.title||d.title,company:d.copy?.company||d.company},n.applied_at);box.oninput=()=>{own.note=box.value};label.append(box)
   const went=jobButton('I sent the note',()=>{const day=inWeek();return doJob(d,{note:'Sent a follow-up.',day:today(),next_action:'Follow up',next_action_at:day},'Noted. The next follow-up is on '+dayOf(day+'T12:00')+'.',null,'note')},'note sent'),copy=jobButton('Copy the note',()=>applyCopy(box.value,box,'The note'),'copy note');copy.className='solid'
   out.push(applyPart('Follow up',el('p',n.next_action?'Your next step: '+n.next_action+(n.next_action_at?' on '+dayOf(n.next_action_at.slice(0,10)+'T12:00'):'')+'.':'No next step is set.'),label,el('p','Atlas sends nothing. Copy it into your own mail.'),jobRowOf(copy,went)))
  }

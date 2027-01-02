@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Header, Query
-import core, job_decisions, job_industry, job_list, job_store
+import core, job_apply, job_decisions, job_industry, job_list, job_store
 from adapters.jobsearch import gate
 from core import authenticate, fail, store
 from job_list import paid, yearly
@@ -15,6 +15,7 @@ from job_records import Moment
 from job_store import SENT, lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
+ASIDE = 200      # left-out jobs listed under "worth a look" (JOB-32)
 PAGE,LEARNS,QUIET,SOON,SAME_WORK = 25,90,7,7,3        # picks read at a time, days a reason counts, days without an answer, days ahead, refusals of one kind
 OPEN = SENT[:4]
 ANSWERS = ("recruiter_screen","interview","offer","rejected")     # as in JOB-01
@@ -110,10 +111,16 @@ def standings(c,every,day,since):
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
     # The next steps that stand for an interview (JOB-18). One whose day has passed is not late.
     about_step = job_list.talked(c)
+    held_talks = {id:(json.loads(talks or "[]"),offer is not None) for id,talks,offer in c.execute("SELECT id,json_extract(data,'$.talks'),json_extract(data,'$.offer') FROM job_talks")}
     for row,p in job_list.lines(c,every):
         step = next_day(row["next_action_at"]); talk,accepted = about_step(row["id"],row["next_action"],row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=talk,accepted=accepted)
+        # The names for the follow-up note, as the application's page fills them in (JOB-32).
+        copy = job_apply.copy_of(c,row) or {}
+        # Where the application's page offers no note, neither does Today: with an offer written down, or a talk still to come (the page tells which).
+        talks,offer = held_talks.get(row["id"],((),False))
+        if not offer: a["fill"] = dict(title=copy.get("title") or p["title"],company=copy.get("company") or p["company"],applied_at=row["applied_at"],**(dict(talks=talks) if talks else {}))
         if row["status"] in job_list.PREPARING: saved.append(a)
         if row["status"] not in SENT: continue
         events = stages(c,row)
@@ -132,7 +139,8 @@ def steps(rows):
         # Once the owner has accepted only the first day is left to come.
         if r["accepted"] and (days is None or days<0): continue
         kind = "after" if r["talk"] and days<0 else "late" if days is not None and days<0 else "offer" if r["status"]=="offer" and days is None else "today" if days==0 else "quiet" if r["quiet"] else "soon" if days is not None and days<=SOON else None
-        if kind: found.append(dict({k:r[k] for k in ("id","title","company","status","next_action","next_day","days","silent")},kind=kind))
+        follow = "fill" in r and r["status"] in OPEN and (kind=="quiet" or kind in ("late","today") and r["next_action"]=="Follow up")
+        if kind: found.append(dict({k:r[k] for k in ("id","title","company","status","next_action","next_day","days","silent")},kind=kind,**({"fill":r["fill"]} if follow else {})))
     order = ("after","late","offer","today","quiet","soon")
     return sorted(found,key=lambda s:(order.index(s["kind"]),s["days"] or 0,-s["silent"],s["id"]))
 
@@ -148,7 +156,8 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         own_day(day,since)
         every,known = job_list.shown(c),facts(c)
         _,own,problem = job_store.saved(c); own = own or {}
-        found,left = candidates(c,every,known,own); worth_ = len(found); names = job_list.role_names(own)
+        found,left = sift(c,every,known,own); left.sort(key=lambda x:(-(x[0]["rank"] or 0),x[0]["id"]))      # the best of the left out, should the list be cut
+        aside = [dict(id=p["id"],title=p["title"],company=p["company"],why=why) for p,why in left[:ASIDE]]; left = dict(Counter(why for _,why in left)); worth_ = len(found); names = job_list.role_names(own)
         found = job_list.of_industry(c,job_list.of_role(found,names,min(role,len(names)+1)),industry)
         if sort!="best": job_list.arrange(found,sort)      # "best" is the order sift() made
         part,marks = job_list.part_of(found,start,size); picks,hiding = [],job_decisions.hidings(c)
@@ -159,8 +168,10 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         if start: return dict(picks=picks,waiting=len(found),**marks)
         decided = decided_since(c,since); applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in counted(a["events"]))
+        due = steps([a for a in applied if a["open"]]+saved)
+        for a in applied: a.pop("fill",None); a.update(answered=reached(a,ANSWERS),offer=reached(a,("offer",)))
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),unfiltered=worth_,**marks,left_out=left,problem=problem,
+        return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),unfiltered=worth_,**marks,left_out=left,aside=aside,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
-            way=dict(found=len(every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
-            steps=steps([a for a in applied if a["open"]]+saved),saved=len(saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))
+            way=dict(found=sum(not job_list.set_aside(p) for p in every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
+            steps=due,saved=len(saved),applications=applied,note=job_apply.held(c)["note"] if any("fill" in s for s in due) else None,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))
