@@ -1,5 +1,7 @@
-/* The settings of Job Search (JOB-23): the parts at the left and the open one beside them. On a narrow page one of the two shows. */
+/* The settings of Job Search (JOB-23): the three groups at the left and the open one beside them. On a narrow page one of the two shows.
+   A group is a row for each part, with what it holds now. One part is open at a time. */
 .jobset{display:grid;gap:20px;min-width:0}.jobsetnav,.jobsetpane{display:grid;gap:4px;align-content:start;min-width:0}.jobsetpane{gap:14px}.jobsetpane>*{min-width:0}#jobday .jobsetnav button{display:grid;justify-content:start;gap:1px;padding:10px 12px;text-align:left;border-color:transparent}.jobsetnav .jobtitle{margin:0 0 8px}.jobsetnav small{font-weight:400}.jobsetnav b{font-weight:500}.jobsetpane .jobback{justify-self:start}
+.jobsetrows{display:grid;gap:8px}.jobsetrows>.jobsetrow{min-width:0;margin:0;padding:12px 14px}.jobsethead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.jobsethead>div{min-width:0}.jobsethead h4{margin:0;font-size:16px}.jobsethead small{display:block;color:var(--soft);overflow-wrap:anywhere}.jobsetbody{min-width:0}.jobsetrow.open>.jobsetbody{margin-top:12px}.jobsetbody:empty{display:none}
 .jobplaces[data-show=employers]>[data-part=searches],.jobplaces[data-show=searches]>[data-part=employers]{display:none}
 @container jobs (max-width:899px){.jobset.index .jobsetpane,.jobset:not(.index) .jobsetnav{display:none}#jobday .jobsetnav button{border-color:var(--line);background:var(--sheet);padding:12px 14px}.jobsetnav{gap:8px}.jobsetnav button[aria-current=true]{color:var(--ink)}}
 @container jobs (min-width:900px){

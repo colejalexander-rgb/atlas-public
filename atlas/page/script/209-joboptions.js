@@ -48,7 +48,7 @@ async function loadOptions(k){
  const current=session,mine=opt.asked=(opt.asked||0)+1,p=optPart(k);let d=null,lost=''
  try{d=await api('job-search/options',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||mine!==opt.asked||Object.values(opt.parts).some(p=>p.busy))return
- if(!d){if(p.form)optSay(k,'Not read again. '+lost);else optAlone(p,el('p','These settings could not be read. '+lost),jobRowOf(jobButton('Try again',()=>loadOptions(k),'options again')));return}
+ if(!d){if(p.form)optSay(k,'Not read again. '+lost);else optAlone(p,el('p','These settings could not be read. '+lost),jobRowOf(jobButton('Try again',()=>loadOptions(k),'options again')));setSums();return}
  // A press whose answer was lost shows here as saved. What was typed after it stays.
  const late=[]
  for(const [j,q] of Object.entries(opt.parts)){
@@ -60,13 +60,14 @@ async function loadOptions(k){
  const typed=Object.keys(opt.parts).filter(j=>!late.some(([l])=>l===j)&&optTyped(j))
  optHeld(d);for(const k of Object.keys(opt.parts)){if(!typed.includes(k))fillOption(k,late.some(([l])=>l===k));else optButtons(k)}
  for(const [j,before] of late)optSay(j,before?'Your earlier press was saved after all.':'Your earlier press was kept after all.')
+ setSums()
  lookWanted()
 }
 function optAlone(p,...n){const held=p.box.contains(document.activeElement);p.box.replaceChildren(...n);if(held&&document.activeElement===document.body)jobFocus()}
 // Drawn again only when it says something new, so that the keyboard stays where it is.
 function fillOption(k,again){
  const d=opt.data,p=optPart(k),o=OPTIONS[k],now=JSON.stringify([d.problem,o.held(d),o.also(d)]);if(p.drawn===now&&!again)return;p.drawn=now
- if(d.problem){p.form=null;optAlone(p,el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save them the first time.'));return}
+ if(d.problem){p.form=null;optAlone(p,el('p',flat(d.problem)+'. They are saved once where Atlas runs, before this page can change them.'));return}
  const held=p.box.contains(document.activeElement)&&(document.activeElement.key||'title'),said=p.said=el('p',''),wrong=p.wrong=el('p',''),bar=el('div','');p.buttons=el('div','')
  p.draft=o.draft(o.held(d));p.fields={};p.adds=[];p.unsure='';p.undoing=p.clash=false;p.form=el('div','');p.form.className='limitgroups';bar.className='limitbar';said.role=wrong.role='status';wrong.className='warn';bar.append(wrong,said,p.buttons)
  o.form(p,d);p.box.replaceChildren(el('p',o.intro),p.form,bar);p.first=optRaw(p);optButtons(k)
@@ -114,7 +115,7 @@ async function saveOption(k,back){
  settingsMoved(from,r.revision,opt);const next=d&&!d.problem?d:{...opt.data,revision:r.revision,...(k==='towns'?t.value:{local:t.value})};
  for(const [j,q] of Object.entries(opt.parts))if(j!==k&&q.before?.revision===from)q.before.revision=r.revision
  optHeld(next)
- p.before=back||!was?null:{value:was,revision:r.revision};fillOption(k,true);optSay(k,back?'Undone. It is as it was before.':o.saved)
+ p.before=back||!was?null:{value:was,revision:r.revision};fillOption(k,true);setSums();optSay(k,back?'Undone. It is as it was before.':o.saved)
 }
 // A list of words as on the page of the limits, for one of these pages.
 const optList=(k,p,name,words,after,whole)=>limitList(name,words,after,{whole,busy:()=>p.busy,adds:p.adds,tried:()=>optTouch(k),typed:()=>optButtons(k)})
@@ -177,6 +178,7 @@ async function loadHidden(){
  hid.list.replaceChildren(...(!d?[el('p','The list could not be read. '+lost),jobRowOf(jobButton('Try again',loadHidden,'hidden again'))]:d.employers.length?d.employers.map(e=>{
   const r=el('div',''),t=el('div',''),b=jobButton('Show again',()=>hideEmployer(e.name,false),'show '+e.name);r.className='placeline';b.ariaLabel='Show '+flat(e.name)+' again';t.append(el('b',flat(e.name)),el('small','Hidden on '+dayOf(e.since)+' · '+(e.jobs?many(e.jobs,'job')+' of the list':'no job of the list now')));r.append(t,b);return r}):[el('p','No employer is hidden.')]))
  if(held){const all=[...hid.list.querySelectorAll('button')];(all[Math.min(at,all.length-1)]||hid.name).focus({preventScroll:true})}
+ setSums()
  return !!d
 }
 function hiddenSay(text,undo){hid.said.textContent=text;hid.told.className='jobtold'+(text?'':' quiet');hid.undo.replaceChildren(...(undo?[jobButton('Undo',undo,'undo hidden')]:[]))}

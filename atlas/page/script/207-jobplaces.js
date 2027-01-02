@@ -45,7 +45,7 @@ function drawKnown(){
  const get=jobButton(busy?'Getting the list…':d.day?'Get it again':'Get the list',getKnown,'get known');get.ariaDisabled=String(!!busy)
  if(d.day)p.append(many(d.employers,'employer').replace(/^\d+/,d.employers.toLocaleString('en-US'))+' from the employer registry by the career-ops contributors, under CC BY 4.0. Atlas keeps the names and links it can read. Got on '+dayText(d.day)+'.')
  else p.append('To find employers by name, Atlas can get a public list of about 36,000: the employer registry by the career-ops contributors, under CC BY 4.0. It is about 35 MB from GitHub, and nothing about you is sent.')
- k.by.replaceChildren(p,from,...(d.fetching?[jobRowOf(get)]:d.day?[]:[el('p','Fetching is switched off on the PC, so Atlas gets nothing from outside.')]));k.drawn=k.getting
+ k.by.replaceChildren(p,from,...(d.fetching?[jobRowOf(get)]:d.day?[]:[el('p','Fetching is switched off, so Atlas gets nothing from outside.')]));k.drawn=k.getting
  if(held>=0)(onButton?k.by.querySelector('button'):k.by.querySelectorAll('a,button')[held])?.focus({preventScroll:true})
 }
 async function getKnown(){
@@ -71,7 +71,7 @@ async function loadPlaces(){
  placeBox();const current=session,mine=seekin.asked=(seekin.asked||0)+1;let d,lost=''
  try{d=await api('job-search/places',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||mine!==seekin.asked||seekin.busy)return
- if(lost){if(seekin.data)placeSay('said','Not read again. '+lost);else seekin.parts.state.replaceChildren(el('p','Your lists could not be read. '+lost),jobButton('Try again',loadPlaces,'again'));return}
+ if(lost){if(seekin.data)placeSay('said','Not read again. '+lost);else seekin.parts.state.replaceChildren(el('p','Your lists could not be read. '+lost),jobButton('Try again',loadPlaces,'again'));setSums();return}
  placeHeld(d)
 }
 // What Atlas holds now. Changes can be taken back one after another, the newest first, while nothing was changed elsewhere.
@@ -90,18 +90,19 @@ function serviceSays(v){
 }
 const searchName=s=>flat(s.term)+', '+(s.remote?'remote':s.location?'within '+many(s.distance,'mile')+' of '+flat(s.location):'anywhere')
 function drawPlaces(){
+ setSums()
  const d=seekin.data,q=seekin.parts,held=seekin.box.contains(document.activeElement)&&document.activeElement,key=held&&held.key,open=!!q.employers.querySelector('details')?.open
  for(const n of seekin.body)n.hidden=!!d.problem
- if(d.problem){q.state.replaceChildren(el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save the lists again.'));return}
- q.state.replaceChildren(el('p','Atlas reads these from the next fetch on. After a change that fetch looks at every posting again, so it takes longer.'+(d.at?' Last fetched '+bankWhen(d.at)+'.':'')),...(d.fetching?[]:[el('p','Fetching is switched off on the PC, so nothing here is read. HOST.md says how to switch it on.')]))
+ if(d.problem){q.state.replaceChildren(el('p',flat(d.problem)+'. They are saved again where Atlas runs, not on this page.'));return}
+ q.state.replaceChildren(el('p','Atlas reads these from the next fetch on. After a change that fetch looks at every posting again, so it takes longer.'+(d.at?' Last fetched '+bankWhen(d.at)+'.':'')),...(d.fetching?[]:[el('p','Fetching is switched off, so nothing here is read. It is switched on where Atlas runs.')]))
  const list=d.employers.map((e,n)=>({...e,n})).sort((a,b)=>a.name.localeCompare(b.name)),bad=list.filter(placeBad),good=list.filter(e=>!placeBad(e)),paused=good.filter(e=>!e.on).length
  const all=el('details',''),s=el('summary',many(good.length,'employer')+(bad.length?' without trouble':'')+(paused?', '+paused+' paused':''));s.key='all employers';all.open=open||good.length<=12;all.append(s,...good.map(placeRow))
  q.employers.className='day-card';q.employers.replaceChildren(el('h4','Employers, '+list.length),...(list.length?[]:[el('p','None yet. Add one by the link of its jobs page.')]),...(bad.length?[el('p',bad.length===1?'One was not read:':bad.length+' were not read:'),...bad.map(placeRow)]:[]),...(good.length?[all]:[]),...(list.some(e=>e.site==='Workday')?[el('p',list.some(e=>e.last?.why===WORKDAY_CHECKS||e.last?.later===WORKDAY_CHECKS)?'Workday checks for automated visitors. Atlas does not try to get past that, so it leaves Workday alone and looks once a month whether the check is gone.':'Workday asks to be read slowly, so its employers are asked about once a day, some in each fetch, and postings there are looked at again when their turn comes.')]:[]),...(list.some(e=>e.site==='Workday')&&d.service?[el('p',serviceSays(d.service))]:[]),...(list.length?[el('p','A paused employer is not read. What was found there stays under All jobs as it was last seen.')]:[]))
  const chips=(kind,rows,name)=>{const c=el('div','');c.className='chips';c.append(...rows.map((r,n)=>{const b=jobButton(name(r),e=>placeOnce(e)&&changePlace({do:'take',kind,n},'Taken away: '+name(r)+'.',{do:'back',kind,n,entry:r.entry}),'take '+kind+' '+n),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+name(r);return b}));return c}
  const sites=k=>{const a=d.asked[k];return a?k+': '+(a.ok?a.found==null?flat(a.why):many(a.found,'posting')+' found last time'+(a.why?', only partly read: '+flat(a.why):''):'not read last time: '+flat(a.why)):''},went=['LinkedIn','Indeed'].map(sites).filter(Boolean)
- q.searches.replaceChildren(el('p',d.asking&&d.fetching?'Each search is asked about once a day.':'Switched off on the PC, so these are not asked yet. HOST.md says how to switch it on.'),chips('searches',d.searches,searchName),...(went.length?[el('p',went.join('. ')+'.')]:[]))
+ q.searches.replaceChildren(el('p',d.asking&&d.fetching?'Each search is asked about once a day.':'Switched off, so these are not asked yet. They are switched on where Atlas runs.'),chips('searches',d.searches,searchName),...(went.length?[el('p',went.join('. ')+'.')]:[]))
  q.words.replaceChildren(chips('words',d.words,w=>flat(w.term)),...(sites('Himalayas')?[el('p',sites('Himalayas')+'.')]:[]))
- q.boards.hidden=!d.boards.length;q.boards.className='day-card';q.boards.replaceChildren(el('h4','Other remote boards'),...d.boards.map(b=>el('p',b.name+(b.groups.length?': '+b.groups.map(g=>g.replaceAll('-',' ')).join(', '):''))),el('p','These are changed on the PC, as HOST.md says.'))
+ q.boards.hidden=!d.boards.length;q.boards.className='day-card';q.boards.replaceChildren(el('h4','Other remote boards'),...d.boards.map(b=>el('p',b.name+(b.groups.length?': '+b.groups.map(g=>g.replaceAll('-',' ')).join(', '):''))),el('p','These are changed where Atlas runs, not on this page.'))
  q.undo.replaceChildren(...(seekin.backs.length?[jobButton('Undo',v=>placeOnce(v)&&changePlace(seekin.backs.at(-1),'That is undone.',null),'undo')]:[]))
  if(held&&!held.isConnected)placeFocus(key)
 }

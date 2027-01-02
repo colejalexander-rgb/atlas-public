@@ -32,8 +32,8 @@ def main():
         says("All of it is checked.")
         press("Close the source document").click(); expect(not box.locator(".day-card",has_text="Operations Analyst").count(),"RECORD-9 a closed document shows its entries")
         # One press from another tab shows the source document and the versions (RECORD-9).
-        tab("Today"); tab("Resumes"); says("Source document"); says("Resume versions"); views(page,"closed")
-        tab("Today"); press("Source document and resumes").click(); says("All of it is checked."); press("Open the source document").click(); says("The source document"); expect(not box.locator(".recordopen input[type=checkbox]").count(),"RECORD-9 a checked line has a box")
+        tab("Jobs"); tab("Resumes"); says("Source document"); says("Resume versions"); views(page,"closed")
+        tab("Resumes"); says("All of it is checked."); press("Open the source document").click(); says("The source document"); expect(not box.locator(".recordopen input[type=checkbox]").count(),"RECORD-9 a checked line has a box")
         # A change of one entry, typed words kept over a reading.
         box.locator(".day-card",has_text="Operations Analyst").get_by_role("button",name="Change",exact=True).click(); field("Lines, one fact on each").fill("Reconciled 450 claim payments a week\nWrote the test cases"); page.evaluate("loadRecord()"); page.wait_for_timeout(300); expect(field("Lines, one fact on each").input_value().startswith("Reconciled 450"),"RECORD-8 a reading takes what is typed"); press("Save").click(); says("Saved."); says("Reconciled 450 claim payments a week")
         # Another tab saved this entry meanwhile, and another one is opened over typed words.
@@ -52,7 +52,7 @@ def main():
             with page.expect_download() as got: press(name).click()
             with open(got.value.path(),"rb") as f: expect(f.read(4).startswith(start) and got.value.suggested_filename.startswith("Resume - Analyst."),"RECORD-5 the file "+name)
         # On the page for applying, and kept with the application.
-        tab("Today"); box.locator(".jobline-pick").first.click(); press("Get ready to apply").click(); says("Made from your record."); expect(box.locator("select").first.input_value()=="Analyst","RECORD-8 the version is chosen")
+        tab("Jobs"); box.locator(".jobline-pick").first.click(); press("Get ready to apply").click(); says("Made from your record."); expect(box.locator("select").first.input_value()=="Analyst","RECORD-8 the version is chosen")
         with page.expect_download(): press("Download PDF").click()
         views(page,"apply"); page.wait_for_timeout(700); press("I sent it").click(); says("marked as applied"); tab("Applied"); box.locator("button",has_text="Garden").first.click(); page.get_by_role("button",name="Your application",exact=True).click(); says("that you downloaded for this job.")
         with page.expect_download() as got: press("Download Word").click()

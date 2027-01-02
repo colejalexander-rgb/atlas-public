@@ -93,9 +93,11 @@ function recordEntry(e){
  const head=el('div',''),under=el('p',recordUnder(e)),box=applyPart(recordHead(e),under)
  const marked=record.marked||=new Set(),open=x=>!x.checked||marked.has(x.id),few=record.show==='check'
  const tick=(x,label,line)=>{const t=draftTick('Checked',x.checked,'checked '+x.id);t.tick.ariaLabel=label;t.tick.onchange=()=>{const entries=recordCopy(),entry=entries.find(n=>n.id===e.id),on=line?entry.lines.find(l=>l.id===line.id):entry;on.checked=t.tick.checked;if(t.tick.checked)on.ask='';marked.add(x.id);saveRecord(entries,'Saved.')};return t}
- head.className='recordline';head.append(el('p','The heading and dates'),...(open(e)?[tick(e,'Checked: the heading of '+recordHead(e))]:[]));if(!few||open(e))box.append(head)
+ // A checked one keeps a quiet way back, so that the document is not a page of tick boxes.
+ const untick=(x,words,line)=>{const b=jobButton('Untick',()=>{const entries=recordCopy(),entry=entries.find(n=>n.id===e.id),on=line?entry.lines.find(l=>l.id===line.id):entry;on.checked=false;marked.add(x.id);saveRecord(entries,'Unticked. It stays out of the files until you tick it again.')},'checked '+x.id);b.className='untick';b.ariaLabel='Untick: '+words;return b}
+ head.className='recordline';head.append(el('p','The heading and dates'),open(e)?tick(e,'Checked: the heading of '+recordHead(e)):untick(e,'the heading of '+recordHead(e)));if(!few||open(e))box.append(head)
  if(e.ask){const p=el('p',e.ask);p.className='draftwarn';box.append(p)}
- for(const l of e.lines){if(few&&!open(l))continue;const row=el('div',''),t=el('div','');row.className='recordline';t.append(el('p',l.text));if(l.ask){const p=el('small',l.ask);p.className='draftwarn';t.append(p)}row.append(t,...(open(l)?[tick(l,'Checked: '+l.text,l)]:[]));box.append(row)}
+ for(const l of e.lines){if(few&&!open(l))continue;const row=el('div',''),t=el('div','');row.className='recordline';t.append(el('p',l.text));if(l.ask){const p=el('small',l.ask);p.className='draftwarn';t.append(p)}row.append(t,open(l)?tick(l,'Checked: '+l.text,l):untick(l,l.text,l));box.append(row)}
  const all=!e.checked||e.lines.some(l=>!l.checked)
  box.append(jobRowOf(jobButton('Change',()=>{if(!recordLeaves('entry'))return;record.editing=e.id;record.form=recordEditor(e);drawRecord();record.form.querySelector('input').focus()},'change '+e.id),...(all?[jobButton('All of it is right',()=>{const entries=recordCopy(),entry=entries.find(n=>n.id===e.id);for(const x of [entry,...entry.lines]){if(!x.checked)marked.add(x.id);x.checked=true;x.ask=''}saveRecord(entries,'Saved.')},'all '+e.id)]:[])))
  return box
