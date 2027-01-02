@@ -1,19 +1,45 @@
 // One computer on Status: how it is now, its graphs, its uptime, its drive and its copies. MON-01.
-const TIMES=[['24h','24 hours','24 h ago'],['7d','7 days','7 days ago'],['30d','30 days','30 days ago'],['1y','1 year','1 year ago']]
+const TIMES=[['12h','12 hours'],['24h','24 hours'],['7d','7 days'],['30d','30 days'],['1y','1 year']]
 const graphs=new Map(),graphAt=new Map()
 let span='24h',graphAsks=0,hostsDrawn=null
 const stamp=(t,short)=>new Date(t).toLocaleString([],short?{month:'short',day:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 const lasted=s=>s<3600?many(Math.round(s/60),'min','min'):s<172800?many(Math.round(s/3600),'hour'):many(Math.round(s/86400),'day')
+// The figures at the foot and the head of a graph: round ones that hold what it shows, so that a small change can be seen.
+// A share starts at nothing and shows at least a tenth. A temperature starts near its own lowest and shows at least ten degrees.
+function plotScale(values,unit){
+ const low=Math.min(...values),high=Math.max(...values)
+ if(unit==='%')return [0,Math.min(100,codeTop(Math.max(10,high)))]
+ let from=Math.floor(low/5)*5,to=Math.ceil(high/5)*5
+ if(to-from<10)to+=5
+ if(to-from<10)from-=5
+ return [from,to]
+}
+const plotY=(v,from,to)=>62-Math.min(1,Math.max(0,(v-from)/(to-from)))*58
+// A graph between its figures and faint lines at the top and the middle, with the times under it. The figures are words beside
+// the drawing, which is stretched to the tile's width and would stretch them with it.
+function ruled(svg){
+ const frame=el('div',''),side=el('div',''),axis=el('div',''),marks=[el('small',''),el('small',''),el('small','')]
+ frame.className='plot-frame';side.className='plot-side';side.ariaHidden='true';side.append(...marks);axis.className='plot-axis'
+ svg.append(drawing('line',{x1:0,x2:200,y1:4,y2:4,class:'plot-grid'}),drawing('line',{x1:0,x2:200,y1:33,y2:33,class:'plot-grid'}),drawing('line',{x1:0,x2:200,y1:62,y2:62,class:'plot-base'}))
+ frame.append(side,svg)
+ // Top, middle, foot. Written only when it differs, since the live graphs come here four times a second.
+ const figures=(from,to,unit)=>[to,(from+to)/2,from].forEach((v,i)=>{const words=from==null?'':+v.toFixed(1)+(unit==='%'?'%':'°');if(marks[i].textContent!==words)marks[i].textContent=words})
+ const times=words=>axis.replaceChildren(...words.map(w=>el('small',w)))
+ return {frame,axis,figures,times}
+}
+// Clock times for hours, dates for days and months.
+const axisTime=(t,of)=>new Date(t).toLocaleString([],of==='1y'?{month:'short',year:'numeric'}:of==='7d'||of==='30d'?{month:'short',day:'numeric'}:{hour:'numeric',minute:'2-digit'})
 // A line over time. A stretch without readings is a break in it, never a zero. Pointing at it names the value there.
-function graph(points,key,top,unit,note,of,missing){
+function graph(points,key,unit,note,of,missing){
  const W=200,H=64,seen=points.map((p,i)=>[i,p[key]]).filter(x=>x[1]!=null),box=el('div','')
  box.className='plot'
  if(!seen.length){box.append(el('small',missing));return box}
- const x=i=>(i/Math.max(1,points.length-1)*W).toFixed(1),y=v=>(H-2-Math.min(v,top)/top*(H-6)).toFixed(1)
+ const values=seen.map(s=>s[1]),[from,to]=plotScale(values,unit)
+ const x=i=>(i/Math.max(1,points.length-1)*W).toFixed(1),y=v=>plotY(v,from,to).toFixed(1)
  const runs=[];seen.forEach(p=>{const run=runs[runs.length-1];if(run&&run[run.length-1][0]===p[0]-1)run.push(p);else runs.push([p])})
  const svg=drawing('svg',{viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:'none',role:'img'})
- svg.ariaLabel=`Lowest ${Math.round(Math.min(...seen.map(s=>s[1])))}${unit}, highest ${Math.round(Math.max(...seen.map(s=>s[1])))}${unit}`
- svg.append(drawing('line',{x1:0,x2:W,y1:H-2,y2:H-2,class:'plot-base'}))
+ svg.ariaLabel=`${TIMES.find(s=>s[0]===of)[1]}: lowest ${Math.round(Math.min(...values))}${unit}, highest ${Math.round(Math.max(...values))}${unit}, drawn from ${from}${unit} to ${to}${unit}`
+ const rule=ruled(svg);rule.figures(from,to,unit);rule.times([axisTime(points[0].at,of),axisTime(points[points.length>>1].at,of),'now'])
  for(const run of runs){
   const at=run.map(([i,v])=>x(i)+','+y(v)).join(' ')
   if(run.length===1)svg.append(drawing('line',{x1:x(run[0][0]),x2:x(run[0][0]),y1:y(run[0][1]),y2:y(run[0][1]),class:'plot-line plot-dot'}))
@@ -26,16 +52,18 @@ function graph(points,key,top,unit,note,of,missing){
   mark.setAttribute('x1',x(i));mark.setAttribute('x2',x(i));note.textContent=stamp(p.at,of==='1y')+': '+(p[key]==null?'no reading':Math.round(p[key])+unit)
  }
  svg.onpointerleave=()=>{mark.setAttribute('x1',-9);mark.setAttribute('x2',-9);note.textContent=said}
- const axis=el('div','');axis.className='plot-axis';axis.append(el('small',TIMES.find(s=>s[0]===of)[2]),el('small','now'))
- box.append(svg,axis)
+ box.append(rule.frame,rule.axis)
  return box
 }
-function tile(name,now,history,key,top,unit){
+function tile(name,now,history,key,unit){
  // Figures of another range than the chosen one are never drawn under its name.
  const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':right?'No history yet':'Loading…'
  const box=el('div',''),points=right&&history.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
- const note=el('small',peaks.length?'peak '+Math.round(Math.max(...peaks))+unit:' '),big=el('strong',orUnknown(now,unit))
- box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,top,unit,note,of,missing))
+ // The scale follows the line, which is averages, or one busy moment would flatten the rest. A single reading above it is said so.
+ const drawn=points.map(p=>p[key]).filter(v=>v!=null),peak=peaks.length?Math.max(...peaks):null
+ const over=peak!=null&&drawn.length&&peak>plotScale(drawn,unit)[1]
+ const note=el('small',peak!=null?'peak '+Math.round(peak)+unit+(over?', off scale':''):' '),big=el('strong',orUnknown(now,unit))
+ box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,unit,note,of,missing))
  return box
 }
 // Thirty days as one strip. A day with no reading, a whole one and one with a gap differ in shade and height.
@@ -61,7 +89,7 @@ function monitorCard(h){
  const up=h.uptime_s==null?null:lasted(h.uptime_s),condition=h.feed==='paused'?'paused':h.planned?h.condition+' (planned)':h.condition
  const title=el('h2',h.id+(h.simulated?' · sample data':''))
  head.append(title,el('p',[condition==='up'?'running':condition,'up '+orUnknown(up),'last contact '+ago(h.last_contact)].join(' · ')))
- tiles.append(tile('CPU',h.cpu_pct,g.now,'cpu',100,'%'),tile('Memory',h.memory_pct,g.now,'memory',100,'%'),tile('Temperature',h.temp_c,g.now,'temp',100,' °C'),tile('Disk',h.disk_pct,g.now,'disk',100,'%'))
+ tiles.append(tile('CPU',h.cpu_pct,g.now,'cpu','%'),tile('Memory',h.memory_pct,g.now,'memory','%'),tile('Temperature',h.temp_c,g.now,'temp',' °C'),tile('Disk',h.disk_pct,g.now,'disk','%'))
  const drive=el('div',''),bar=el('div',''),fill=el('i',''),copies=el('div','')
  drive.className=copies.className='panel';bar.className='meter';fill.style.width=(h.disk_pct||0)+'%';bar.append(fill)
  drive.append(el('h3','Drive'),bar,lines([['Used',orUnknown(h.disk_pct,'%')],
