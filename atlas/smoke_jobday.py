@@ -170,6 +170,14 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Issue 236. Apps opens the app used last, and reads nothing of another first.
     open_app(desktop,"Finance"); first = []; sign_in(desktop,url); desktop.on("request",lambda r:first.append(r.url) if "/job-search/" in r.url else None); section(desktop,"Apps"); desktop.locator("h2.app-name",has_text="Finance").wait_for(state="attached"); desktop.wait_for_timeout(700)
     expect(not first,f"LOAD: Job Search was read on the way to Finance: {first}")
+    # LOAD: the first posting of a visit waits for the list. A second press opens it once, and leaving meanwhile is not undone.
+    def visit():
+        p = b.new_page(viewport=dict(width=390,height=844)); sign_in(p,url); section(p,"Apps"); p.locator(".jobviews button",has_text="Applied").click(); p.locator(".jobapp").first.wait_for()
+        held = []; p.route("**/job-search/find",lambda r:held.append(r)); return p,held
+    p,held = visit(); row = p.locator(".jobapp").first; row.click(); p.wait_for_timeout(150); row.click(); comes(lambda:(p.evaluate("1"),len(held))[1],2); held[0].continue_(); p.wait_for_timeout(300)
+    expect("could not be read" not in p.locator("#jobday").inner_text(),"LOAD: a second press is told that the list could not be read"); held[1].continue_(); p.get_by_text("What the posting said",exact=True).wait_for(); p.locator("#hunt").get_by_role("button",name="Back to Applied").wait_for(); p.close()
+    p,held = visit(); p.locator(".jobapp").first.click(); comes(lambda:(p.evaluate("1"),len(held))[1],1); p.locator(".jobviews button",has_text="Resumes").click(); held[0].continue_(); p.wait_for_timeout(500)
+    expect(p.evaluate("jobs.view")=="resumes" and not p.locator("#hunt").is_visible(),"LOAD: a posting that was left opens anyway: "+p.evaluate("jobs.view")); p.close()
     desktop.close()
     # DAY-9. Nothing private in an address or kept by the browser, and gone after signing out.
     expect(not any(w in u for u in asked for w in ("Seed","Orchard",TOKEN)) and "Packer" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"DAY-9 what leaves the page"); page.click("#disconnect"); expect(page.evaluate("jobs.data===null&&!jobs.texts.size&&!jobDay.children.length"),"DAY-9 signing out")

@@ -1,6 +1,6 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0,aside:false,asideTop:false,only:''}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0,aside:false,asideTop:false,only:'',asking:0}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',resumes:'Resumes',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
@@ -108,13 +108,15 @@ function jobSpot(row,id){
 function closeQuietly(){const from=jobs.from;jobs.from='';closePosting();jobs.from=from}
 // Opens a posting with everything about it. Back leads to where it was opened.
 async function showJob(id){
+ // A later press, or going to another view while the list is read, takes this one back.
+ const mine=++jobs.asking,view=jobs.view
+ if(view!=='all')leaveSpot(id)
  if(!hunt.parts){
-  const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt(false,false,true);if(current!==session)return
+  const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt(false,false,true);if(current!==session||mine!==jobs.asking||jobs.view!==view)return
   if(!hunt.parts){jobs.told={text:'The posting cannot be opened, because the list of jobs could not be read. '+hunt.lost+' Press it again to try once more.'};drawJobs();return}
  }
- if(jobs.view!=='all')leaveSpot(id)
  // From the page for applying the way back is the one from there, so that the two never lead to each other for ever.
- const from=jobs.view==='all'?'':jobs.view!=='apply'?jobs.view:applying.from==='all'?applying.back:applying.from;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
+ const from=view==='all'?'':view!=='apply'?view:applying.from==='all'?applying.back:applying.from;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
 }
 const jobMeta=p=>[p.company,p.location||'place unknown'].map(flat).join(' · ')
 function jobStepRow(s){
