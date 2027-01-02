@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-Atlas runs on a Linux server since 1 January 2027. The Windows desktop's copy is off and kept as the way back, and older apps are off. Agreed sections keep their day's wording. Record the commit, environment and evidence for each release. Use live pass, simulated pass, failed or blocked per check.
+Agreed sections keep their day's wording. Record the commit, environment and evidence for each release. Use live pass, simulated pass, failed or blocked per check.
 
 | Outcome | Acceptance evidence |
 |---|---|
@@ -98,7 +98,7 @@ Run python verify.py. For an independent audit compare the branch with main, inc
 
 ## Specs in their own files
 
-From JOB-02 on, each spec is one file in docs/ai/specs, committed alone before its code, and deleted once live ([rule](DEVELOPMENT.md#steps-of-a-large-change)). `python tools/status.py` lists those left and the specs on this page. Agreed sections here keep the folder names of their day.
+From JOB-02 on, each spec is one file in docs/ai/specs ([rule](DEVELOPMENT.md#steps-of-a-large-change)). Agreed sections keep their folder names.
 
 ## CONTINUITY-01 v1
 
@@ -108,12 +108,3 @@ Owner direction, 29 December 2026, baseline 057d2127948a. Add to every existing 
 2. **Absorption.** Run identical synthetic inputs against original and replacement in isolation. Compare visible results, errors, access denial, retry behavior and saved state. Show deviations to the owner. Verify matching counts and one workflow after restore. Allow only one live writer.
 3. **Retirement.** Demonstrate rollback including reconciliation of writes since cutover. Missing parity, review, owner approval, backup, restore or rollback blocks retirement. Verify the replacement before deprecating and archiving the old release with its history and recovery instructions. Deletion needs separate authorization.
 4. **New work.** Start a trial in the experiments package with an owner, hypothesis, fixtures, zero default spend and a stop criterion. Prove a failed trial leaves production unchanged. Record results and reusable work. Promotion needs an owning module, tests, recovery plan and ordinary release gates.
-
-## DESKTOP-01 v2
-
-Owner direction, 29 and 30 December 2026. Atlas is hosted on the owner's Windows desktop with Docker Desktop, on the engine already in use there. No separate server is planned. Portability stays a principle: a restore must bring Atlas back on another Windows or Linux computer. Essential routines at home must still survive while the desktop is off, so they may not depend on Atlas. This replaces version 1, which kept a dedicated computer as an option.
-
-1. **Discovery.** Given missing permissions, report unknown and preserve the current engine. Verify actual backend, storage, service owners, ports, resources and startup before changes.
-2. **Coexistence.** Compare a baseline to isolated Atlas with synthetic data. Verify separate storage, loopback access, denial of unauthenticated actions, old service health and unchanged data. Rehearse rollback of Atlas alone.
-3. **Recovery.** Restore from a separate copy without the source. Match counts and one workflow. Simulate a missing destination and verify a clear failure. Distinguish lock, sleep, reboot before sign-in and signed-in behavior. Demonstrate independent recovery and private phone access. With the desktop off, lights, TV and internet still work by hand.
-4. **Gaming and portability.** Compare repeated matched gameplay with and without the new workload. Record frame times, memory pressure and baseline variation. Defer heavy jobs and resume once. Rehearse restoration on a clean alternate host without hard-coded desktop paths. Record missing checks as pending.
