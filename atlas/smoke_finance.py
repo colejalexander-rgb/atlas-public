@@ -45,7 +45,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     def every(name):
         page.evaluate("for(const n of document.querySelectorAll('#fin details'))n.open=true")
         for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page),f"FINVIEW-7 {name} {width} {theme} scrolls sideways"); expect(not page.evaluate(SMALL),f"FINVIEW-7 {name} {width}: too small {page.evaluate(SMALL)}")
-        page.evaluate("for(const n of document.querySelectorAll('#fin details'))n.open=false")
+        # Forgotten in the same step. The page hears of a closed fold a moment later, and a redraw in between would open it again.
+        page.evaluate("()=>{for(const n of document.querySelectorAll('#fin details'))n.open=false; fin.folds.clear()}")
         for width,theme in looks(page,(320,390,768,1440)): picture(page,f"finance-{name}-{width}-{theme}")
         page.set_viewport_size(dict(width=390,height=844)); expect(not page.evaluate(NAMELESS),f"FINVIEW-7 {name}: a field without a label")
     def again(): section(page,"Apps","Job Search"); section(page,"Apps","Finance")
