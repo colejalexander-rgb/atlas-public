@@ -12,14 +12,13 @@ For every assistant, so that Cole is not asked twice. Quotes are Cole's. Dates a
 | 28 and 29 December 2026 | In the private memory repository Claude, and then ChatGPT, merge verified pull requests. Claude: "you can merge stuff for me in this repo" | Other assistants leave the merge to Cole |
 | 30 December 2026 | Assistants start subagents where they help | A subagent gets no extra permission |
 | 30 December 2026 | Claude deletes branches of the private memory repository and of the old private `atlas` that are fully in main and unused | Not this repository, branches with commits main lacks, or open pull requests |
-| 31 December 2026 | A monthly read of the version proposals | Merging each one needs its own yes |
-| 1 January 2027 | Installing a merged, checked update, also one with new tables, settings or background programs, and also by hand when the updater holds it. "nah just push the damn updates", and "yes" to the same on the server | Checks passed, a backup first, go back if it breaks. Removing stored data, sign-ins, keys and spending are still asked |
-| 1 January 2027 | A documentation helper and a code review helper run weekly, and when Cole starts them | They report and open small pull requests |
+| 31 December 2026 | A monthly read of the version proposals | Merging needs Cole's yes, which may name several |
+| 1 January 2027 | Installing a merged, checked update without asking, also one with new tables or settings, and also by hand when the updater holds it for Atlas's own background programs. "nah just push the damn updates", and "yes" to the same on the server | Checks passed, a backup first, go back if it breaks. Wider access or permissions, removing stored data, sign-ins, keys and spending are still asked |
 | 1 January 2027 | Close an issue once it is built. "can you close out the issues once they are built? i'll build new ones if fixes are needed" | Built means the last piece is merged and installed |
 
-**Never covered by one of these:** deleting data, keys, sign-ins, spending, sharing something new, sending personal data to an outside service, GitHub settings, switching off or deleting an older app, a new real AI sign-in or switch, and control of a device.
+**Never covered by one of these:** security or permission changes, deleting data, keys, sign-ins, spending, sharing something new, sending personal data to an outside service, GitHub settings, switching off or deleting an older app, a new real AI sign-in or switch, and control of a device.
 
-**A queued plan is a yes to build it, once.** Cole asked on 1 January 2027 to plan issues 218 to 238 "and then queue it after the current sprint". [Issue 242](https://github.com/colejalexander-rgb/atlas-public/issues/242) is that plan. Its list "Needed from the owner" is still asked.
+**[Issue 242](https://github.com/colejalexander-rgb/atlas-public/issues/242) is approved to build** (1 January 2027: plan issues 218 to 238 "and then queue it after the current sprint"). Its list "Needed from the owner" is still asked, and so is the yes that issue 243 waits for.
 
 ## Decided
 
@@ -28,6 +27,7 @@ For every assistant, so that Cole is not asked twice. Quotes are Cole's. Dates a
 - **Nothing Claude or Codex cannot read** (1 January 2027). "all github. atlas shouldn't have any data that claude/codex can't access between the public atlas repo or the private memory repo". Read as notes, decisions, plans, roles and area context, not bank records, sign-ins or keys. [Issue 231](https://github.com/colejalexander-rgb/atlas-public/issues/231) builds it.
 - **Files and findings go to GitHub, not only into a chat** (1 January 2027).
 - **Tickets and Product Owners** are how work is to be run, in Atlas and in coding tools, to keep each area's context short (1 January 2027).
+- **Helpers wanted:** documentation, updater and code review, weekly by default and mostly run by hand (1 January 2027). A documentation and a code review read are scheduled in the Claude project. Weekly runs inside Atlas still need a yes ([issue 242](https://github.com/colejalexander-rgb/atlas-public/issues/242)).
 - **Do not change the Claude Code setup to save tokens** (1 January 2027). "agree with everything except changing the claude code setup".
 - **Usage does not hold development back.** "don't hold development due to usage" (1 January 2027).
 - **Three pieces of work at once.** More needs Cole's yes.

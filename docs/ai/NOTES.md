@@ -14,7 +14,7 @@ What earlier sessions learned and the code does not say by itself. These are not
 
 ## The page
 
-- The page's scripts become one file, so a top-level name used twice breaks it. A name such as `one=` or `on=` also trips the check for inline handlers.
+- The page's scripts become one file, so a top-level name used twice breaks it.
 - Open an app and sign out in browser checks with `open_app` and `sign_out`. A check that stands in whole answers also blocks `/v1/live`.
 - What redraws by itself keeps focus, folds and scroll.
 - Sticky parts use `top:var(--bar,0px)`.
