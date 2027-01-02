@@ -1,5 +1,5 @@
 // Settings (FRAME-01). Atlas's own are here, and each app keeps its own under its last tab. Both lead to the other, and nothing is set in two places.
-const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div',''),setCount=el('p',''),setLog=el('div','')
+const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div',''),setModel=el('div',''),setCount=el('p',''),setLog=el('div','')
 settingsBox.id='settings'
 // What opens the Settings tab of an app. An app that is not drawn yet draws it once its records are there.
 const APPSET={'Job Search':()=>{if(hunt.shown)openJobSettings();else{jobs.part='';jobs.view='settings'}},'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},Food:()=>{eat.view='Settings';if(eat.shown)goFood('Settings')},Shopping:()=>{buy.view='Settings';if(buy.shown)goBuy('Settings')},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
@@ -20,11 +20,23 @@ function lookSet(){
  k.className='tick';tick.type='checkbox';tick.checked=single;tick.onchange=()=>keySingle(tick.checked);k.append(tick,'Use the single keys: / ? and 0 to 9')
  setLook.replaceChildren(l,k)
 }
+// The model on the owner's desktop, LOCAL-01. Shown only once the installed copy has its address and key.
+async function drawModelSet(){
+ const current=session
+ let m;try{m=await api('local')}catch{return}
+ if(current!==session)return
+ const said=JSON.stringify(m);if(setModel.said===said)return
+ setModel.said=said;setModel.className=m.configured?'host':''
+ if(!m.configured)return setModel.replaceChildren()
+ const states={ready:'Ready in the chat',starting:'Starting',off:'Off',game:'Waiting for a game to end',away:'Not reachable',trouble:'Not working'}
+ setModel.replaceChildren(el('h3','My PC’s model'),setRow(states[m.state],m.why||m.model||'',m.enabled?'Switch off':'Switch on',
+  async()=>{try{await api('local',{revision:m.revision,enabled:!m.enabled},true)}catch(e){wm.textContent=e.message}setModel.said='';await drawModelSet()},(m.enabled?'Switch off':'Switch on')+' the model on my PC'))
+}
 function drawSettings(){
  if(!overview?.identity.scopes.includes('owner'))return
  if(!settingsBox.children.length){
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split'
-  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('What’s new',newsPast),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople,activityCard());split.append(left,right);settingsBox.append(el('h2','Settings'),split)
+  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('What’s new',newsPast),setCard('Set beside what it changes',setElse),setModel);right.append(pushBox,setPeople,activityCard());split.append(left,right);settingsBox.append(el('h2','Settings'),split)
   setPeople.className='host';setPeople.replaceChildren(el('h3','Who can sign in'),...signInsView(),devicesBox)
  }
  const apps=(overview.apps||[]).join(),places=tabs.join()
@@ -33,6 +45,7 @@ function drawSettings(){
  if(!setLook.contains?.(document.activeElement))lookSet()
  const events=many(overview.audit_count,'recorded event')+'.'
  if(setCount.textContent!==events){setCount.textContent=events;setLog.replaceChildren()}      // an opened list would be old beside a new count
+ drawModelSet()
  return setPeople.again?.()
 }
 // What was done and what was refused. Folded, and only the owner has this page.
@@ -66,4 +79,4 @@ function signInsView(){
  if(!signInBox.children.length)signInBox.append(...signInForm())
  return [list,people,signInBox]
 }
-function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse,setLog,setCount])b.replaceChildren();setApps.said=setElse.said='';setPeople.again=null}
+function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse,setLog,setCount,setModel])b.replaceChildren();setApps.said=setElse.said=setModel.said='';setPeople.again=null}

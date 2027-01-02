@@ -10,15 +10,15 @@ The plan reads a Windows computer and says what is ready. The rehearsal installs
 - Unknown is never ready. A check that could not run says so.
 - The rehearsal works only in a new temporary folder, takes no path to real data and stops only what it started. No command that removes a volume may appear in install/.
 
-The other programs in install/ are in [HOST.md](../HOST.md). desktop_reporter.py runs only on Windows.
-
 ## Plan, on Windows
+
+Read the plan before touching a host.
 
 From a new, clean checkout outside every existing app, in an ordinary PowerShell window:
 
     powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install\Start-AtlasPlan.ps1
 
-It only reads, and shows a refused reading as unknown. The plan it prints is safe to share: no paths, names, accounts, addresses or serial numbers. Work on the check named in `first`, then run it again. These options add what it cannot find out by itself:
+Work on the check named in `first`, then run it again. These options add what it cannot find out by itself:
 
 | Option | When |
 |---|---|
@@ -42,8 +42,6 @@ It only reads, and shows a refused reading as unknown. The plan it prints is saf
 | 10 | Something blocks it, or could not be read. Unknown is never treated as ready |
 | 1 | The script could not run or the report file was refused. Nothing was changed |
 
-**Read the plan before touching a host.** Find what would change, what would stay running and how to return to the start.
-
 On a Linux host, `python3 install/plan.py coverage /etc/atlas-backup.json homeassistant jellyfin` names any app missing from the encrypted backup, and linux/readiness.sh checks the hardware.
 
 ## Rehearse, on Linux
@@ -66,15 +64,9 @@ Each round is compared with its own A. "Too noisy, repeat" means that the rounds
 
 ## If something stops half way
 
-- **The plan:** run it again. There is nothing to undo.
-- **A rehearsal:** run it again. With `--image`, `docker ps` may show containers named atlas-rehearsal-. Stop those with `docker compose -p THAT_NAME down`, without `-v`.
+- **The plan or a rehearsal:** run it again. With `--image`, `docker ps` may show containers named atlas-rehearsal-. Stop those with `docker compose -p THAT_NAME down`, without `-v`.
 - **A real installation:** use HOST.md section 5. Keep the earlier release and its data. Never start the old release on data the new one has opened.
 
 ## Still to check for real
 
-On any new computer:
-
-- the plan under Windows PowerShell 5.1, with real disks, services, ports, shares and refused readings
-- Docker Desktop: the build, health, a restart and the named volume
-- a restore from a copy that is not on the computer, then one real app with its counts
-- on another host, linux/readiness.sh and the encrypted backup over the network, with a clear failure when its destination is off
+The plan under PowerShell 5.1, Docker Desktop through a restart, restoring a copy kept elsewhere, and Linux's encrypted backup with its destination off.

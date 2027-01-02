@@ -1,5 +1,6 @@
 // The owner's chat, CHAT-02. It has a place of its own in the page, so a refresh of the rest never touches what is being typed.
 const chatBox=$('#chat'),chat={on:false,asked:0},USAGE='https://chatgpt.com/settings/usage',OTHER="ChatGPT's settings, under Usage"
+const who=m=>m.provider==='local'?'your PC':'ChatGPT'
 const chatWords={stopped:'Stopped',failed:'Not finished',interrupted:'Cut off'}
 function clearChat(){if(chat.timer)clearTimeout(chat.timer);chat.asked++;Object.assign(chat,{way:null,list:[],id:null,messages:[],models:[],drafts:{},nodes:new Map(),parts:null,signing:0,address:'',said:'',sure:false,stopped:false,loading:false,sending:false,welcome:false,fresh:0,lost:{},again:0,modelsWhy:'',modelsAsked:false});chatBox.replaceChildren()}
 clearChat()
@@ -26,7 +27,7 @@ function chatParts(){
  p.text.oninput=()=>{chat.drafts[chat.id||'']=p.text.value}
  // Enter sends where there is a real keyboard. Shift and Enter makes a new line. On a phone Enter is always a new line.
  p.text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!e.repeat&&matchMedia('(pointer:fine)').matches){e.preventDefault();p.form.requestSubmit()}}
- p.model.onchange=()=>{try{localStorage.atlasChatModel=p.model.value}catch{}}
+ p.model.onchange=()=>{try{localStorage.atlasChatModel=p.model.value}catch{};chat.parts.plan.key='';drawWriter()}
  p.form.onsubmit=e=>{e.preventDefault();sendChat()}
  row.append(p.model,p.send);p.form.append(p.text,row,p.plan)
  p.chats.append(p.count,p.names);side.append(p.log,p.said,p.form)
@@ -47,7 +48,7 @@ async function loadChat(){
  }catch(e){if(!old()){chatSay('The chat could not be read. '+e.message);chat.timer=setTimeout(loadChat,5000)}return}
  if(old())return
  const was=chat.way?.state
- chat.way=d.ways.find(w=>w.name==='codex');chat.claude=d.ways.find(w=>w.name==='claude');chat.list=d.chats;chat.stopped=d.stopped
+ chat.way=d.ways.find(w=>w.name==='codex');chat.local=d.ways.find(w=>w.name==='local');chat.claude=d.ways.find(w=>w.name==='claude');chat.list=d.chats;chat.stopped=d.stopped
  chat.loading=false;if(read)chat.messages=read.messages
  if(/^(Lost sight of the answer|The chat could not be read)/.test(chat.said))chatSay('')      // it is read again
  if(chat.way.state!=='signed out'){if(was==='signed out')chat.modelsWhy='';if(was==='signed out'&&chat.signing)chat.welcome=true;chat.signing=0;chat.address=''}
@@ -66,7 +67,7 @@ async function loadModels(){
 // After a refusal the account may be paused or signed out. Look once, without asking for the models again.
 async function loadChatHead(){
  const current=session
- try{const d=await api('chat',undefined,false,10);if(current===session&&chat.parts){chat.way=d.ways.find(w=>w.name==='codex');drawHead();drawWriter()}}catch{}
+ try{const d=await api('chat',undefined,false,10);if(current===session&&chat.parts){chat.way=d.ways.find(w=>w.name==='codex');chat.local=d.ways.find(w=>w.name==='local');drawHead();drawWriter()}}catch{}
 }
 // While an answer grows it is read often. While a sign-in is open or another chat is answered, now and then. Else nothing is asked.
 function follow(){
@@ -76,6 +77,8 @@ function follow(){
  if(open)chat.timer=setTimeout(()=>growChat(open),700)
  else if(chat.again>Date.now())chat.timer=setTimeout(loadChat,1000)
  else if(chat.signing>Date.now()||chat.list.some(c=>c.writing))chat.timer=setTimeout(loadChat,3000)
+ // The desktop wakes, sleeps and starts games by itself, so its state is looked at now and then.
+ else if(chat.local)chat.timer=setTimeout(loadChat,15000)
 }
 async function growChat(open){
  const current=session,mine=chat.asked,id=chat.id
@@ -138,14 +141,14 @@ function drawTurns(){
   const key=[m.text.length,m.state,m.why,m===last].join('|');let n=chat.nodes.get(m.id)
   if(n?.key===key)return n
   // While it grows only its words change. Stop stays the same button, or a press that spans a redraw would be lost.
-  if(n?.state==='writing'&&m.state==='writing'){n.key=key;n.words.replaceChildren(...words_of(m.text));n.doing.textContent=m.text?'Writing…':'Waiting for ChatGPT…';return n}
+  if(n?.state==='writing'&&m.state==='writing'){n.key=key;n.words.replaceChildren(...words_of(m.text));n.doing.textContent=m.text?'Writing…':'Waiting for '+who(m)+'…';return n}
   if(n?.state==='writing')chatSay(m.state==='done'?'Answer finished.':m.state==='stopped'?'Answer stopped.':'The answer was not finished.')
   const held=n?.contains(document.activeElement)&&document.activeElement.textContent
   n??=el('article','');n.key=key;n.state=m.state;n.className='said '+m.role;n.words=el('div','');n.words.append(...words_of(m.text))
   const mine=m.role==='user',foot=[],top=el('div',''),line=el('div','')
-  if(m.state==='writing')foot.push(n.doing=el('p',m.text?'Writing…':'Waiting for ChatGPT…'),chatButton('Stop',async()=>{await api('chat/'+m_chat+'/stop',{},true);chat.again=Date.now()+1500;await loadChat()}))      // the last words are kept a moment later
+  if(m.state==='writing')foot.push(n.doing=el('p',m.text?'Writing…':'Waiting for '+who(m)+'…'),chatButton('Stop',async()=>{await api('chat/'+m_chat+'/stop',{},true);chat.again=Date.now()+1500;await loadChat()}))      // the last words are kept a moment later
   else if(!mine&&m.state!=='done')foot.push(el('p',chatWords[m.state]+(m.why?'. '+m.why+(/[.!?]$/.test(m.why)?'':'.'):'')),...(m===last?[chatButton('Try again',retryChat)]:[]))
-  top.className='top';top.append(el('small',(mine?'You':m.provider==='codex'?'ChatGPT · '+m.model:m.provider+' · '+m.model)+' · '+new Date(m.at*1000).toLocaleString([],{dateStyle:'short',timeStyle:'short'})))
+  top.className='top';top.append(el('small',(mine?'You':m.provider==='codex'?'ChatGPT · '+m.model:m.provider==='local'?'My PC · '+m.model:m.provider+' · '+m.model)+' · '+new Date(m.at*1000).toLocaleString([],{dateStyle:'short',timeStyle:'short'})))
   if(!mine&&m.text&&m.state!=='writing')top.append(chatButton('Copy',async()=>{try{await navigator.clipboard.writeText(m.text)}catch{throw Error('Select the text to copy it.')}chatSay('Copied.')}))
   line.className='foot';line.append(...foot);n.replaceChildren(top,n.words,...(foot.length?[line]:[]))
   if(held)[...n.querySelectorAll('button')].find(b=>b.textContent===held)?.focus({preventScroll:true})
@@ -161,32 +164,47 @@ function drawTurns(){
  drawWriter()
 }
 const focusChat=text=>[...chat.parts.log.querySelectorAll('button')].find(b=>b.textContent===text)?.focus()
+// The desktop's model has its own value, so that no name of it can pass for one of ChatGPT's.
+const HOME='local:'
+const homeOnly=()=>chat.messages.some(m=>m.provider==='local')
 function drawWriter(){
- const p=chat.parts,ready=chat.way.state==='ready'&&!chat.stopped,busy=chat.list.some(c=>c.writing)||chat.messages.at(-1)?.state==='writing'
- const key=JSON.stringify([chat.models,chat.claude?.why])
+ const p=chat.parts,gptOn=chat.way.state!=='off',local=chat.local,own=local?.state==='ready'?HOME+local.model:'',stays=homeOnly()
+ const busy=chat.list.some(c=>c.writing)||chat.messages.at(-1)?.state==='writing'
+ const key=JSON.stringify([chat.models,chat.claude?.why,gptOn,local?.state,local?.model,stays])
  if(p.model.key!==key){
   let wish='';try{wish=localStorage.atlasChatModel||''}catch{}
   wish=p.model.value||wish
-  const gpt=el('optgroup',''),claude=el('optgroup',''),off=el('option','Off. Waits for Anthropic');gpt.label='ChatGPT';claude.label='Claude';off.disabled=true;off.value=''
-  gpt.append(...(chat.models.length?chat.models:[{id:'',name:'No model yet'}]).map(m=>option(m.id,m.name)));claude.append(off)
-  p.model.replaceChildren(gpt,claude);p.model.key=key
-  p.model.value=chat.models.some(m=>m.id===wish)?wish:chat.models[0]?.id||''
+  const groups=[],values=[]
+  const group=(label,list)=>{const g=el('optgroup','');g.label=label;g.append(...list);groups.push(g)}
+  if(gptOn&&!stays){group('ChatGPT',(chat.models.length?chat.models:[{id:'',name:'No model yet'}]).map(m=>option(m.id,m.name)));values.push(...chat.models.map(m=>m.id))}
+  if(local){const o=option(own,own?local.model:'Not available');o.disabled=!own;group('My PC',[o]);if(own)values.push(own)}
+  if(!stays){const off=el('option','Off. Waits for Anthropic');off.disabled=true;off.value='';group('Claude',[off])}
+  p.model.replaceChildren(...groups);p.model.key=key
+  // A wish for My PC is kept while it is away, so that a private message never moves to another AI by itself.
+  p.model.value=values.includes(wish)?wish:wish.startsWith(HOME)||stays?own:values[0]||''
  }
- p.model.disabled=!chat.models.length
- p.send.disabled=!ready||busy||!chat.models.length||!!chat.sending||!!chat.loading
- const note=JSON.stringify([chat.way.state,chat.modelsWhy]);if(p.plan.key===note)return
+ const home=p.model.value.startsWith(HOME)||stays,picked=p.model.value
+ const ready=!chat.stopped&&!!picked&&(home?local?.state==='ready':chat.way.state==='ready'&&chat.models.length>0)
+ p.model.disabled=!picked&&!chat.models.length&&!own
+ p.send.disabled=!ready||busy||!!chat.sending||!!chat.loading
+ const note=JSON.stringify([chat.way.state,chat.modelsWhy,home,picked,local?.why,stays]);if(p.plan.key===note)return
  p.plan.key=note
- p.plan.replaceChildren(...(chat.modelsWhy&&chat.way.state==='ready'?[document.createTextNode(chat.modelsWhy+' '),chatButton('Read the models again',loadModels)]:[]),...(chat.way.state==='signed out'?[document.createTextNode('Not signed in.')]:[document.createTextNode('Using ChatGPT plan. What is left is unknown. '),outside_link('Manage usage',USAGE),document.createTextNode('.')]))
+ const say=t=>document.createTextNode(t)
+ p.plan.replaceChildren(...(home||!picked&&!gptOn?[say(local?.state==='ready'?'Answered on your PC. The text stays at home.'+(stays?' This chat stays on My PC.':''):(local?.why||'No AI is available')+'.')]:
+  [...(chat.modelsWhy&&chat.way.state==='ready'?[say(chat.modelsWhy+' '),chatButton('Read the models again',loadModels)]:[]),
+   ...(chat.way.state==='signed out'?[say('Not signed in.')]:[say('Using ChatGPT plan. What is left is unknown. '),outside_link('Manage usage',USAGE),say('.')])]))
 }
 // Someone can open another chat while a message is on its way. Then its answer changes nothing in the one that is open now.
 async function chatTurn(path,body){
  const current=session,p=chat.parts,from=body.chat===undefined?chat.id:body.chat,fresh=chat.fresh,here=()=>chat.id===from&&(from!==null||chat.fresh===fresh),known=chat.list.map(c=>c.id),key=path+' '+from,last=chat.messages.at(-1)?.seq||0;chat.sending=true;drawWriter();chatSay('')
  // Two new chats have no id yet, so chat.fresh tells them apart.
  // Whether a message without an answer arrived is unknown. The same words are then sent as the very same request, which counts once.
- const lost=chat.lost[key],same=lost&&lost.whole.last===last&&lost.whole.text===body.text&&lost.whole.model===p.model.value
- const whole=same?lost.whole:{...body,provider:'codex',model:p.model.value,last}
+ const lost=chat.lost[key],same=lost&&lost.whole.last===last&&lost.whole.text===body.text&&lost.whole.picked===p.model.value
+ const picked=p.model.value,home=picked.startsWith(HOME)
+ const whole=same?lost.whole:{...body,provider:home?'local':'codex',model:home?picked.slice(HOME.length):picked,last,picked}
  try{
-  const d=await api(path,whole)
+  const {picked:_,...sent}=whole
+  const d=await api(path,sent)
   if(current!==session)return null
   delete chat.lost[key]
   const stayed=here()

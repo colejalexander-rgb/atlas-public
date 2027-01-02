@@ -13,6 +13,8 @@ services:
       ATLAS_TS_HOST: ""
       ATLAS_PASSKEYS: ""
       ATLAS_CHAT: ""
+      ATLAS_MODEL_URL: ""
+      ATLAS_MODEL_KEY: ""
       ATLAS_BURBLE_WEATHER: ""
       ATLAS_JOB_FETCH: ""
       ATLAS_ADZUNA_ID: ""

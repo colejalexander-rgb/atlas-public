@@ -132,7 +132,7 @@ What an agent makes stays in Atlas as a change to read, until the owner accepts 
 
 ## Doing it by hand
 
-This always works and needs no worker. Atlas still keeps the history and insists on a separate review.
+No worker needed. Atlas still keeps the history and insists on a separate review.
 
 1. Read the task in Atlas. `agents.handoff` writes the five lines for the note.
 2. Do the work in an ordinary session. Push a branch.

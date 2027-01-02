@@ -1,0 +1,46 @@
+# A model on the desktop
+
+*Last edited 2 January 2027.*
+
+*State: off. Waits for the owner's yes to the setup on the desktop, then the trial.*
+
+## LOCAL-01 v2
+
+2 January 2027, second wording after the reader. [Issue 226](https://github.com/colejalexander-rgb/atlas-public/issues/226), batch L2 of issue 242, the sprint the owner queued. Large: a program that listens on the desktop, and private text. Starts at 0506c823.
+
+**Outcome.** While a switch in Atlas is on and the desktop is awake, the chat offers "My PC". Text written there goes to the desktop and to no other AI.
+
+**Reuse.** llama.cpp's server (MIT, takes a key) runs Qwen4-35B-A3B (Apache 2.0). Ollama's asks for none.
+
+1. LOCAL-1. Off at first and in a restored copy. Off, no model server runs and nothing is sent. Stop all work also stops it.
+2. LOCAL-2. The address and key are settings of the installed copy: only a Tailscale address (or itself, for tests) with a port, and a key of at least 32 characters. No page or report gives either.
+3. LOCAL-3. Only the owner switches and chats. The desktop's sign-in has `report` alone. A report counts for a minute.
+4. LOCAL-4. A chat holding a message for My PC is never sent to another AI. The model has no tools and starts no work.
+5. LOCAL-5. The helper starts the server only on a Tailscale address with a key. It stops it for a game, when it cannot tell, when not wanted and after five minutes without Atlas. It waits five quiet minutes after a game.
+6. LOCAL-6. A game is: Steam names one, a program holds the whole screen, or others use half the card's 3D engine on two looks. No program's name leaves.
+7. LOCAL-7. ChatGPT still needs `ATLAS_CHAT=on`.
+8. LOCAL-8. The setup takes only expected checksums and plain addresses, keeps key and sign-in private, opens the firewall to the server alone and has a way back.
+
+**Exclusions.** No agents, pictures, files or web search. No waking or power settings. Atlas sends the model no stored record.
+
+**Rollback target.** Switch off, revert, and `Setup-Model.ps1 -Remove`.
+
+**Limits.** The desktop's signed-in user can read key and text. A game with none of the signs is not seen. The Q8_0 file has no published benchmark.
+
+## The trial
+
+Made-up records, no game running. `install/model_trial.py` prints speed and quality.
+
+| Measured | Passes at |
+| --- | --- |
+| Switch on until the state reads ready | 2 minutes or less |
+| Speed | 20 tokens a second or more |
+| A made-up private note summed up: 6 facts | all 6 |
+| 12 made-up bank lines sorted | 11 or more |
+| A model already in Ollama, same tasks, My PC off | noted beside it |
+| A game started: state reads waiting, card memory free (Task Manager) | within a minute |
+| Desktop asleep: the chat says why, the rest of Atlas works | yes |
+
+If quality fails, repeat with `-Build IQ3_XXS` (2 GB more).
+
+**Not proven.** Anything on Windows, the real model and the server reaching it.
