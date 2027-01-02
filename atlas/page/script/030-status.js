@@ -84,7 +84,7 @@ async function again(b){
 }
 function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
- showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
+ showStatus(null,why);showLive(null,why);showFuel(null,why);forgetFound()
  servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why);lostUpdates(why);lostSent(why);loseDock(why)
  wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures(true);drawOld();if(tab==='Today')drawToday()
 }
@@ -93,7 +93,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();loadSent();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Status')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Status')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();loadSent();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data);if(tab!=='Status')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Status')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text. A character that cannot be seen, or that turns the
@@ -133,20 +133,6 @@ function facts(rows){
  const list=el('dl','');list.className='facts'
  for(const [k,v] of rows){const pair=el('div','');pair.append(el('dt',k),el('dd',v));list.append(pair)}
  return list
-}
-function costView(costs,owner){
- const out=[el('h2','Subscriptions'),el('p','From readings typed in by hand. Atlas does not ask the providers.')]
- for(const c of costs){
-  const card=el('div',''),h=c.blocked_seconds/3600;card.className='host'
-  card.append(el('h3',c.provider),facts([['Last reading',c.reading_at?new Date(c.reading_at).toLocaleString():'none'],['Allowance left',orUnknown(c.allowance_left_pct,'%')],
-   ['Resets',c.resets_at_epoch?new Date(c.resets_at_epoch*1000).toLocaleString():'unknown'],['Paused, last 30 days',h&&h<.1?'under 0.1 hours':h.toFixed(1)+' hours'],
-   ['Cost',usd(c.cost_cents)+(c.period_start?' for '+day(c.period_start)+' to '+day(c.period_end):'')],['Accepted features',orUnknown(c.accepted_in_period)],
-   ['Cost per accepted feature',usd(c.cost_per_feature_cents)],['Effort',Object.entries(c.efforts).map(([k,n])=>k+' × '+n).join(', ')||'no attempts']]))
-  out.push(card)
- }
- // Made once, so another button on the page cannot empty it while it is half filled.
- if(owner){if(!readingBox.children.length)readingBox.append(readingForm(costs.map(c=>c.provider)));out.push(readingBox)}
- return out
 }
 function forgetStatus(){
  for(const b of [statusBox,$('#hosts'),radioBox,dnsBox])b.replaceChildren()

@@ -481,8 +481,9 @@ function finPlanChecks(){
 // FUEL-10: an old reading still knows the reset, but not whether the week lasts until then.
 function fuelChecks(){
  const g={provider:'claude',enabled:true,may_start:false,why:'The last allowance reading is more than an hour old',kept_pct:null,usable_pct:null,job_counts_as_pct:5,job_pct:null,owner_pct_per_day:3,pace_pct_per_day:3,left_at_reset_pct:null,runs_out_at_epoch:null,opens_at_epoch:null,resets_at_epoch:2e9}
- const said=more=>Object.fromEntries(vm.runInNewContext('fuelFigures(given,70)',Object.assign(ctx,{given:{...g,...more}})).at(-1).children.map(p=>p.children.map(x=>x.textContent)))
- assert.equal(said()['Week resets'],new Date(2e12).toLocaleString());assert.equal(said()["At this week's pace"],'unknown');assert.equal(said({kept_pct:40,usable_pct:20})["At this week's pace"],'lasts until the reset')
+ const said=more=>{const c={figures:node(),more:{body:node()}};vm.runInNewContext('fuelFigures(c,given,{allowance_left_pct:70},{identity:{scopes:[]}})',Object.assign(ctx,{c,given:{...g,...more}}));return c.figures.children.map(x=>x.textContent).join('|')}
+ const reset='Resets '+vm.runInNewContext('soon(2e9)',ctx)+'. '
+ assert.ok(said().includes(reset+'A new reading is needed to say if it lasts.'),said());assert.ok(said({kept_pct:40,usable_pct:20}).includes(reset+'Lasts until the reset at this week\'s pace.'))
 }
 // BURBLE-03: which drop zones are listed, in what order and in what words. The weather is made up and nothing is asked.
 function burbleChecks(){

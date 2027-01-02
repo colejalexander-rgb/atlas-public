@@ -70,7 +70,7 @@ def entering(b,url):
     page = b.new_page(); page.set_default_timeout(8000); page.goto(url); page.evaluate(HOLD,"/v1/ledger/screen"); page.fill("#token",TOKEN); page.click("#connect")
     page.wait_for_function("()=>window.held.length"); page.wait_for_timeout(300)
     expect(not page.locator("#token").is_visible() and page.locator("body.signed").count()==1,"the sign-in form stays while Finance is on its way"); expect("Signed in to Atlas" in text(page,"#ws-message"),"nothing says that the sign-in worked")
-    expect("AI usage by agents" in page.evaluate("[...ws.children].filter(n=>n.section==='Usage').map(n=>n.textContent).join()"),"Usage waits for Finance"); page.evaluate("release()"); page.close()
+    expect("Agent work" in page.evaluate("[...ws.children].filter(n=>n.section==='Usage').map(n=>n.textContent).join()"),"Usage waits for Finance"); page.evaluate("release()"); page.close()
 
 def checks(b,url,api):
     # The check every 30 seconds draws what is new and leaves the rest alone, so the keyboard keeps its place and nothing is read out again (PAGE-2).

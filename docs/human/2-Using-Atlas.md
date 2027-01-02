@@ -95,7 +95,7 @@ An agent is a helper with one job. All of them run a **pretend AI** until you co
 - You can write how an agent works. A new version counts only after a trial that the checker approved. **Go back to the fixed words** undoes it.
 - **Advisors** answer a hard question. They are off, and nothing acts on an answer.
 
-Agents work in a sealed container that cannot see your files, passwords or network. **Usage** appears after the first real job. Its fuel gauge keeps part of the weekly allowance for you.
+Agents work in a sealed container that cannot see your files, passwords or network. **Usage** appears after the first real job, showing what each AI has left. Its gauge keeps some for you.
 
 ## Development
 

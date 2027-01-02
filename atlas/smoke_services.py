@@ -68,8 +68,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     zero,blind,most,down,none,some = bars; expect(len({str(x[:3]) for x in (zero,blind,most,down,none)})==5,f"two kinds of half hour look the same: {bars}")
     expect(most[0]>some[0]>zero[0]>none[0] and down[3]==0 and zero[3]>0,f"the bars do not show the opens: {bars}")
     expect(most[0]==26 and some[0]==17,"a hidden down/none open count distorted the visible scale")
-    marks = {s:page.locator(".state."+s).first.evaluate("n=>{const s=getComputedStyle(n,'::before');return [s.backgroundColor,s.borderRadius,s.clipPath,s.borderTopWidth].join()}") for s in ("running","stopped","unhealthy","unknown")}
-    expect(len(set(marks.values()))==4,f"two states share a mark: {marks}"); expect(page.locator(".state.unhealthy").bounding_box()["height"]<30,"a state word breaks in two")
+    marks = {s:page.locator(".service .state."+s).first.evaluate("n=>{const s=getComputedStyle(n,'::before');return [s.backgroundColor,s.borderRadius,s.clipPath,s.borderTopWidth].join()}") for s in ("running","stopped","unhealthy","unknown")}
+    expect(len(set(marks.values()))==4,f"two states share a mark: {marks}"); expect(page.locator(".service .state.unhealthy").bounding_box()["height"]<30,"a state word breaks in two")
     expect("1 of 120 hours checked" in row(page,"thin").inner_text() and "opens unknown" in row(page,"thin").inner_text(),"a closed row hides how little was checked"); expect("0 opens" in row(page,"aa-fine").inner_text(),"the week shown is not this week"); expect("(was running)" in row(page,"gone").inner_text(),"a closed row hides that it went silent")
     # The focused Open link survives even a rename, by service ID rather than label.
     open_row(page,"aa-fine"); row(page,"aa-fine").get_by_role("link",name="Open aa-fine").focus()
