@@ -30,4 +30,4 @@ If anything differs, follow the record's rollback steps. Entries made in the new
 
 A snapshot holds counts and checksums only. It does not check that the app itself works, and it cannot read databases other than SQLite.
 
-**What would count as a successful move?** Pick one familiar task and record its result before the move. Rehearse the same task on the restored copy, including a retry. Compare record totals and the user-visible result. Leave the original available for rollback. Each move needs the owner's yes ([HOST.md section 5](../HOST.md#5-stop-and-rollback)).
+Each move needs the owner's yes ([HOST.md section 5](../HOST.md#5-stop-and-rollback)).

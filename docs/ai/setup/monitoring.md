@@ -69,7 +69,7 @@ It prints a line only after three checks in a row agree, and exits with code 1 w
 
 ## The old prototype
 
-home/monitoring/dashboard.html is a made-up first draft of Status. Before its power and weather cards become real: one signed-in writer for each source, no all-clear while a source is silent, regional grid news never shown as the power at the house, and never the only way to hear of a weather warning. `node --test test.mjs` in that folder checks it.
+home/monitoring/dashboard.html is a made-up first draft of Status. Before its power and weather cards become real: one signed-in writer for each source, no all-clear while a source is silent, regional grid news never shown as the power at the house, and never the only way to hear of a weather warning.
 
 ## Phone alerts (ALERT-01)
 

@@ -1,4 +1,4 @@
-"""SERV-06, UNITS-1 to UNITS-5: what each service uses, from made-up running totals."""
+"""SERV-06, UNITS-1 to UNITS-5 and FLOW-1 to FLOW-5: what each service uses, from made-up running totals."""
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
@@ -112,6 +112,64 @@ class HostUse(ApiCase):
         self.assertEqual([(300,2),(3600,2),(86400,2)],self.sql("SELECT step,count(*) FROM metric_units GROUP BY step"),"docker and everything else, once each")
         self.ok("owner","status/box/remove")
         self.assertEqual([(0,)],self.sql("SELECT count(*) FROM metric_units")); self.assertEqual([],self.get("owner","status/units")["computers"])
+
+    def flows(self,at,disk,net,*units): return dict(use(at,0,*units),disk_total=disk,net_total=net)
+
+    def test_disk_and_network_are_bytes_a_second_and_add_up(self):
+        one = lambda disk,net:(unit("docker.service",0,1,disk=disk),unit(f"docker-{MINE}.scope",0,1,disk=disk,net=net,program="uvicorn"))
+        self.send(self.flows(1000,1_000_000,500_000,*one(0,0)))
+        self.assertEqual({None},{self.shown()["total"][k] for k in ("disk","net")},"one total says nothing about now")
+        self.send(self.flows(1060,1_600_000,1_100_000,*one(60_000,240_000)))
+        c = self.shown()
+        self.assertEqual((10_000,10_000),(c["total"]["disk"],c["total"]["net"]))
+        self.assertEqual((1000,None),(self.row("docker.service")["disk"],self.row("docker.service")["net"]),"a service shares the computer's network")
+        self.assertEqual((1000,4000),(self.row("atlas")["disk"],self.row("atlas")["net"]))
+        for figure in ("disk","net"): self.assertAlmostEqual(c["total"][figure],sum(r[figure] or 0 for r in c["rows"])+c["rest"][figure])
+        self.assertEqual([dict(disk=1000,net=None)],[{k:p[k] for k in ("disk","net")} for p in self.points("docker.service")])
+        self.assertEqual([4000],[p["net"] for p in self.points("atlas")])
+
+    def test_a_figure_not_counted_is_unknown(self):
+        plain = unit("plain.service",0,1)                       # the computer does not count its disk
+        self.send(self.flows(1000,500,500,plain,unit("lower.service",0,1,disk=9000)))
+        self.send(self.flows(1060,60_500,500,plain,unit("lower.service",0,1,disk=100),unit("new.service",0,1,disk=6000)))
+        self.assertEqual([None,None,100],[self.row(n+".service")["disk"] for n in ("plain","lower","new")])
+        self.assertEqual(900,self.shown()["rest"]["disk"],"what is unknown is counted under Everything else")
+        self.send(use(1120,0,plain,unit("lower.service",0,1)))    # an old copy of the program
+        c = self.shown()
+        for row in (*c["rows"],c["rest"],c["total"]): self.assertEqual((None,None),(row["disk"],row["net"]))
+        self.send(self.flows(1180,90_000,900,plain,unit("lower.service",0,1,disk=100)))
+        self.assertEqual((None,None),(self.row("lower.service")["disk"],self.shown()["total"]["disk"]),"nothing to take it from")
+
+    def test_containers_above_the_cards_leave_everything_else_unknown(self):
+        box = lambda net:unit(f"docker-{MINE}.scope",0,1,net=net)
+        self.send(self.flows(1000,0,0,box(0)))
+        self.send(self.flows(1060,0,60_000,box(600_000)))
+        c = self.shown()
+        self.assertEqual((10_000,1000,None,0),(self.row("atlas")["net"],c["total"]["net"],c["rest"]["net"],c["rest"]["disk"]))
+        self.send(self.flows(1120,0,720_000,box(1_220_000+61_000)))      # a little above, as readings a moment apart are
+        self.assertEqual(0,self.shown()["rest"]["net"])
+        self.send(self.flows(1180,0,780_000,box(1_281_000+120_000)))      # twice a quiet computer's
+        self.assertIsNone(self.shown()["rest"]["net"])
+
+    def test_disks_above_the_computer_and_a_unit_after_a_full_reading(self):
+        two = lambda n:(unit("a.service",0,1,disk=n),unit("b.service",0,1,disk=n))
+        self.send(self.flows(1000,0,0,*two(0)))
+        self.send(self.flows(1060,60_000,0,*two(60_000)))
+        self.assertIsNone(self.shown()["rest"]["disk"],"never a zero that does not add up")
+        with patch.object(hostuse,"MOST_SENT",2): self.send(self.flows(1120,120_000,0,*two(60_000),unit("back.service",9_000_000,1,disk=10**9)))
+        self.assertEqual((None,None),(self.row("back.service")["disk"],self.row("back.service")["cpu"]))
+
+    def test_disk_and_network_history_is_bounded_and_goes_with_the_computer(self):
+        self.send(self.flows(1000,0,0,unit("docker.service",0,1,disk=0)))
+        self.send(self.flows(1060,60,60,unit("docker.service",0,1,disk=60)))
+        self.assertTrue(self.sql("SELECT 1 FROM metric_unit_flows"))
+        self.get("reader","status/units",403)
+        self.send(self.flows(9000,0,0,unit("docker.service",0,1,disk=0)),seconds=500*86400)
+        self.assertEqual([],self.sql("SELECT 1 FROM metric_unit_flows"),"old history goes")
+        self.send(self.flows(9060,60,60,unit("docker.service",0,1,disk=60)))
+        self.assertEqual([(300,2),(3600,2),(86400,2)],self.sql("SELECT step,count(*) FROM metric_unit_flows GROUP BY step"),"only the newest")
+        self.ok("owner","status/box/remove")
+        self.assertEqual([(0,)],self.sql("SELECT count(*) FROM metric_unit_flows"))
 
 class Own(unittest.TestCase):
     def test_the_container_id_comes_from_the_files_docker_mounts(self):

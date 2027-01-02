@@ -1,6 +1,6 @@
 # One memory for ChatGPT and Claude
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 SYNC-03 v2. The owner tells one assistant something once, and the other uses it in a new conversation. The agreed text, checks M1 to M8 and the results of 30 December 2026 are in [the history](https://github.com/colejalexander-rgb/atlas-public/blob/773ab7da2a91/docs/ai/history/SHARED-MEMORY-2026-12-30.md).
 
@@ -38,5 +38,3 @@ The memory is plain files in the owner's private GitHub repository. A chat reads
 - The phone apps, a restart, and use with the computer off.
 - A lost answer or lost connection while an app saves, and a restore made in an app.
 - A sign-in that was cancelled, and a second person.
-
-Ways that were looked at and not taken: a memory server of our own or an open one, because it would have to be hosted and ChatGPT's plans limit custom servers, each provider's own memory, because it is not shared, and Google Drive, which the owner retired on 29 December 2026.

@@ -90,6 +90,7 @@ KEEP = dict(
     metric_hours="Dated hourly history",
     metric_slots="Dated five-minute history",
     metric_units="Dated history of what each service used",
+    metric_unit_flows="Dated history of each service's disk and network use",
     metric_units_now="The last reading per service, shown only beside the reading it came with, which is not restored",
     radio_events="Dated history. An alert carries its own end time",
     dns_rules="The owner's simulated lists. They are settings, not a timed permission",
