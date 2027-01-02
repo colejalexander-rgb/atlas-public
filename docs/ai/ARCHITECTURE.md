@@ -23,6 +23,7 @@ A program's tests are in `test_` files beside it. Every program that reports to 
 | Allowance reader | install/allowance_reader.py, every 20 minutes | A short log | Reports for one named provider. Asks Claude Code and Codex, never opens a sign-in file | The fuel gauge holds agents back after an hour, where it is on |
 | Check-in | install/desktop_checkin.py, every five minutes. linux/checkin.py also watches Pi-hole | A short log | Its outside address is secret | Healthchecks.io sends an email |
 | NextDNS reader, no timer yet | install/nextdns_reporter.py | A log beside its key | Its NextDNS key could change that account | Unknown after three hours |
+| Model on the desktop, not installed | install/model_host.py starting llama.cpp's server, [HOST.md section 17](HOST.md#17-a-model-on-the-desktop) | Its log, a key and a sign-in that can only report | Listens on the Tailscale address with a key. A firewall rule lets only the server in | The chat says the desktop is not reachable |
 | Worker | atlas/worker.py or atlas/isolated.py, by hand | Nothing. Results go through the API | The worker scope: no overview, no accepting. isolated.py needs a disposable Git repository | Its lease ends and the attempt reads interrupted |
 | Agent loop | atlas/loop.py, by hand or in the next row | Nothing. It asks Atlas what is next each time | Three tokens: read, worker and review, never the owner's. By hand it starts only pretend programs | Jobs wait. A running lease ends |
 | The loop's home, not installed | atlas/compose.agents.yaml, [HOST.md section 15](HOST.md#15-let-agents-work-with-claude) | Copies of Atlas's public project, its sign-ins, and Claude's in a volume that nothing else mounts | It holds Docker's control, so it runs only Atlas's own code | It waits and says what is missing |
@@ -70,6 +71,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 | push.py | Apple's push service | push.json |
 | repo_tickets.py | GitHub's issues | |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
+| local_model.py, for chat.py | The model server on the owner's desktop, at a Tailscale address from the settings | a key in the settings |
 
 ## Packages without a service
 

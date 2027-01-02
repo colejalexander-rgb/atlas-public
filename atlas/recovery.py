@@ -24,6 +24,7 @@ RESET = dict(
     dns_control="A pause of blocking would still be running",
     approvals="An open approval could still be spent",
     providers="A provider switched off since the backup would be on again",
+    local_model="The desktop's model would be wanted again, and its last report would pass for a current one",
     crew="An agent switched off since the backup would be on again",
     allowance_readers="A sign-in that no longer works would still be named to send readings",
     planned="A planned shutdown would still silence alerts",
@@ -229,6 +230,7 @@ def check(src,dst):
                 if "approvals" in tables: b.execute("UPDATE approvals SET status='cancelled' WHERE status IN ('waiting','approved')")
                 # A pause for used-up allowance or billing stays. Only the owner switches a provider on again.
                 if "providers" in tables: b.execute("UPDATE providers SET enabled=0,revision=revision+1 WHERE enabled<>0")
+                if "local_model" in tables: b.execute("UPDATE local_model SET enabled=0,revision=revision+1,state=NULL,model=NULL,heard=NULL")
                 if "crew" in tables: b.execute("UPDATE crew SET enabled=0,revision=revision+1 WHERE enabled<>0")
                 if "allowance_readers" in tables: b.execute("UPDATE allowance_readers SET reader=NULL,revision=revision+1 WHERE reader IS NOT NULL")
                 if "planned" in tables: b.execute("DELETE FROM planned")
