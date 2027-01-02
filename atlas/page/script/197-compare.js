@@ -1,15 +1,15 @@
 // Three ways to earn on paper, and the way from a role to its cash (INCOME-08). Atlas does the sums. Only a press puts
 // a figure into the Finance what-if, which keeps nothing: no hoped-for money reaches the records.
-const compareBox=el('div',''),ways={data:null,lost:'',read:'',asked:0,views:null},journey={role:null,trying:false,earn:null}
+const compareBox=el('div',''),weigh={data:null,lost:'',read:'',asked:0,views:null},journey={role:null,trying:false,earn:null}
 compareBox.id='compare'
 const SIDES={experiment:'An experiment you have',gig:'Temporary gig work',idea:'A service or software idea'}
 const CHOICE=[['','Not decided'],['go','Go on'],['wait','Wait'],['drop','Drop']]
 const STATE={comparable:'Comparable',inconclusive:'Inconclusive',blocked:'Blocked'}
-async function loadWays(){
- const current=session,mine=++ways.asked,old=()=>current!==session||mine!==ways.asked
- try{const d=await api('income/compare?today='+today(),undefined,false,10);if(old())return;if(!d.slots)throw Error('Atlas sent nothing to show.');ways.data=d;ways.lost='';ways.read=new Date().toLocaleTimeString()}
- catch(e){if(old())return;ways.lost=e.message}
- drawWays()
+async function loadWeigh(){
+ const current=session,mine=++weigh.asked,old=()=>current!==session||mine!==weigh.asked
+ try{const d=await api('income/compare?today='+today(),undefined,false,10);if(old())return;if(!d.slots)throw Error('Atlas sent nothing to show.');weigh.data=d;weigh.lost='';weigh.read=new Date().toLocaleTimeString()}
+ catch(e){if(old())return;weigh.lost=e.message}
+ drawWeigh()
 }
 const dollarsOf=c=>c<0?'-'+usd(-c):usd(c)
 function sideShown(s){
@@ -41,12 +41,12 @@ function sideCard(slot){
    if(current!==session)return
    if(e.lost)throw Error('Atlas did not answer. What you typed is still here. Try again.')
    if(e.status!==409)throw e
-   await loadWays();const now=ways.data.slots.find(s=>s.slot===slot)
+   await loadWeigh();const now=weigh.data.slots.find(s=>s.slot===slot)
    if(now.revision===known)throw e
    fill(now,false);known=now.revision;throw Error('This was changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
   }
   if(current!==session)return
-  edited=false;await loadWays();return ways.lost?'Saved. It could not be read again yet.':'Saved.'
+  edited=false;await loadWeigh();return weigh.lost?'Saved. It could not be read again yet.':'Saved.'
  }),n={},b=f.fields
  if(slot==='experiment')n.plan=choice(b,'Which experiment',['','Choose'])
  n.name=resaleField(b,slot==='experiment'?'Name (empty uses the experiment’s)':'Name','',120,true);n.demand=longField(b,'Evidence that someone pays')
@@ -75,26 +75,26 @@ function sideCard(slot){
  }
  return card
 }
-const shownSide=slot=>ways.data.slots.find(s=>s.slot===slot)
-function drawWays(){
- const d=ways.data
- if(!d){compareBox.replaceChildren(el('p',ways.lost?'The comparison could not be read. '+ways.lost:'Loading the comparison…'),...(ways.lost?[action('Try again',loadWays)]:[]));return}
- let v=ways.views
+const shownSide=slot=>weigh.data.slots.find(s=>s.slot===slot)
+function drawWeigh(){
+ const d=weigh.data
+ if(!d){compareBox.replaceChildren(el('p',weigh.lost?'The comparison could not be read. '+weigh.lost:'Loading the comparison…'),...(weigh.lost?[action('Try again',loadWeigh)]:[]));return}
+ let v=weigh.views
  if(!v){
-  v=ways.views={note:el('p',''),again:el('button','Read again'),back:el('div',''),cards:Object.keys(SIDES).map(sideCard)}
-  const list=el('div','');list.className='split';v.again.type='button';v.again.onclick=loadWays;list.append(...v.cards);compareBox.replaceChildren(v.note,v.again,v.back,list)
+  v=weigh.views={note:el('p',''),again:el('button','Read again'),back:el('div',''),cards:Object.keys(SIDES).map(sideCard)}
+  const list=el('div','');list.className='split';v.again.type='button';v.again.onclick=loadWeigh;list.append(...v.cards);compareBox.replaceChildren(v.note,v.again,v.back,list)
  }
- v.note.textContent=ways.lost?'Read at '+ways.read+'. Not updated, so this may be old. '+ways.lost:'Paper only. No hoped-for money is counted in your cash.'
- v.again.hidden=!ways.lost
+ v.note.textContent=weigh.lost?'Read at '+weigh.read+'. Not updated, so this may be old. '+weigh.lost:'Paper only. No hoped-for money is counted in your cash.'
+ v.again.hidden=!weigh.lost
  v.back.replaceChildren(jobRowOf(jobButton('Back to experiments',()=>goIncome('Experiments')),...(journey.role?[backToRole()]:[])))
  d.slots.forEach((s,i)=>v.cards[i].draw(s,d.experiments))
 }
 // ─── The way from a role to its cash, and back ──────────────────────────────
 const backToRole=()=>jobButton('Back to the role: '+flat(journey.role.title),()=>goNeed({kind:'job',id:journey.role.id}))
 function openWhatIf(){goApp('Finance',()=>fin.data?.records&&fin.whatifOpen?fin.whatifOpen():null)}
-function openWays(){
- income.view='Compare';if(income.tabs)drawIncome();loadWays()
- goApp('Income experiments',()=>{const h=ways.views&&compareBox.querySelector('h3');if(h)h.tabIndex=-1;return h||null})
+function openWeigh(){
+ income.view='Compare';if(income.tabs)drawIncome();loadWeigh()
+ goApp('Income experiments',()=>{const h=weigh.views&&compareBox.querySelector('h3');if(h)h.tabIndex=-1;return h||null})
 }
 // The posting's own button. Only its pay as listed is shown in Finance, and nothing of Finance comes back.
 function tryPay(o,p){
@@ -112,7 +112,7 @@ function journeyNotes(){
  const r=journey.role,e=journey.earn,out=[]
  if(r&&journey.trying)out.push(el('p','Trying pay for '+flat(r.title)+' at '+flat(r.company)+'. Pay listed: '+flat(r.pay||'not given')+'. Type what you would take home and your first payday.'))
  if(e)out.push(el('p','Temporary earnings come from “'+flat(e.name)+'” on paper, before tax. Lower them for tax, and leave them out if that money is already in your balance or saved income.'))
- out.push(jobRowOf(jobButton('Compare ways to earn meanwhile',openWays),...(r?[backToRole()]:[])))
+ out.push(jobRowOf(jobButton('Compare ways to earn meanwhile',openWeigh),...(r?[backToRole()]:[])))
  return out
 }
-function forgetWays(){ways.asked++;Object.assign(ways,{data:null,lost:'',read:'',views:null});Object.assign(journey,{role:null,trying:false,earn:null});fin.whatifOpen=null;compareBox.replaceChildren()}
+function forgetWeigh(){weigh.asked++;Object.assign(weigh,{data:null,lost:'',read:'',views:null});Object.assign(journey,{role:null,trying:false,earn:null});fin.whatifOpen=null;compareBox.replaceChildren()}

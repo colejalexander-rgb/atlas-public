@@ -95,10 +95,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     idea.get_by_label("The stop rule has been met").check(); press(idea,"Save"); has(idea,"Blocked","marked its stop rule")
     expect(not idea.get_by_role("button",name="Preview in Finance: A service or software idea").count(),"COMPARE-2 a blocked one previews")
     # COMPARE-6. A read that fails keeps what is shown and calls it old. Then back to the role.
-    page.route("**/v1/income/compare?**",lambda r:r.abort()); page.evaluate("loadWays()"); has(box,"this may be old","Made-up service"); page.unroute("**/v1/income/compare?**")
+    page.route("**/v1/income/compare?**",lambda r:r.abort()); page.evaluate("loadWeigh()"); has(box,"this may be old","Made-up service"); page.unroute("**/v1/income/compare?**")
     press(box,"Read again"); comes(lambda:"may be old" in box.inner_text(),False)
     press(box,"Back to the role: Lamp tester"); has(posting,"Lamp tester","Paper Works")
     expect(posting.get_by_role("button",name="Try its pay in Finance").is_visible(),"COMPARE-6 not back at the role")
-    sign_out(page); expect(page.evaluate("journey.role===null&&ways.data===null"),"COMPARE-7 signing out leaves it"); expect(not errors,str(errors))
+    sign_out(page); expect(page.evaluate("journey.role===null&&weigh.data===null"),"COMPARE-7 signing out leaves it"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Ways to earn are compared on paper, and a role leads to its cash and back")
