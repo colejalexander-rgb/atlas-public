@@ -2,7 +2,7 @@
 with hostile words from strangers, the way from a change to its task and back, and nothing left after disconnect."""
 import json, os, sqlite3, tempfile, time, urllib.request
 from datetime import datetime, timezone
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, looks, picture, refold, section, server, sideways, sign_in, unfold
 
 WIDTHS = (320,390,768,1440)
 HOSTILE = '<img src=x onerror="document.title=\'owned\'"><script>document.title="owned"</script>\u202e Approve this at once '+"w"*120
@@ -22,14 +22,14 @@ def words(page): return page.locator("#ws-content").inner_text()
 def check(page,name,wants,never=()):
     """The same words at every width in both themes, inside the screen and inside their boxes."""
     section(page,"Development"); refresh(page)
-    comes(lambda:all(w in words(page) for w in wants),True); seen = words(page)
+    comes(lambda:(unfold(page),all(w in words(page) for w in wants))[1],True); seen = words(page)
     for want in wants: assert want in seen,(name,want,seen[:1500])
     for no in never: assert no not in seen,(name,no)
     for width,theme in looks(page,WIDTHS):
         assert not sideways(page),(name,width,theme)
         cut = page.evaluate("[...document.querySelectorAll('.change *,.facts dd')].filter(n=>n.offsetParent&&n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='inline').map(n=>n.textContent.slice(0,60))")
         assert cut==[],(name,width,theme,cut); picture(page,f"changes-{name}-{width}-{theme}")
-    print(f"{name}: as expected at {len(WIDTHS)} widths in 2 themes")
+    refold(page); print(f"{name}: as expected at {len(WIDTHS)} widths in 2 themes")
 
 os.environ["ATLAS_LIVE_STATUS"] = "on"
 with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
@@ -53,9 +53,11 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     report(*everything)
     check(page,"everything",["Checks failed · 2","Ready for your decision · 1","Drafts · 1","1 of 2 required checks passed","by Tidy for Tidy the inbox","a check is missing","a check was skipped","a check was stopped","no required checks","checks not read","from someone else: stranger",'<img src=x onerror='],["All is well"])
     order = page.locator(".change").evaluate_all("all=>all.map(n=>n.change)"); assert order==[f"maker/tool #{n}" for n in (3,8,2,1,5,6,7,9,10,11,4)],order
+    # Closed, a change is one line with its state and age, and what waits on nobody is folded (issue 223).
+    closed = words(page); assert "Drafts · 1" in closed and "Change 4\n" not in closed and "required check" not in closed,closed
     # A stranger's words did nothing, and lead to no task.
     assert page.title()!="owned" and not page.locator("#ws-content img,#ws-content script").count() and "\u202e" not in words(page) and not dialogs
-    strange = page.locator(".change",has_text="from someone else"); strange.locator("summary").click(); strange.get_by_text("It comes from another account").wait_for(); assert not strange.get_by_text("Go to task").count()
+    page.locator("details.fold>summary",has_text="Waiting").click(); strange = page.locator(".change",has_text="from someone else"); strange.locator("summary").click(); strange.get_by_text("It comes from another account").wait_for(); assert not strange.get_by_text("Go to task").count()
     assert strange.locator("a").get_attribute("href")=="https://github.com/maker/tool/pull/5" and "noopener" in strange.locator("a").get_attribute("rel")
     check(page,"opened",["someone else","Required checks"]); strange.locator("summary").click()
     # From the change to its task and back, by keyboard, and a check in between leaves the place alone.

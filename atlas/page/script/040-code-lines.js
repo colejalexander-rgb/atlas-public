@@ -285,9 +285,9 @@ function codeView(data){
  if(!Array.isArray(data?.trend?.[0])||!Array.isArray(data.rows))return []
  const utcDay=d=>new Date(d+'T00:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
  const daily=(data.days||[]).map(([d,n],i,all)=>item(utcDay(d),n.toLocaleString(),i?signed(n-all[i-1][1])+' that day':'')).reverse()
- // Its own place on Development: one press opens it, and it is only drawn while it is open.
- const place=el('div',''),title=el('h2',''),press=el('button',''),inside=el('div','');place.className='code-place';press.type='button'
- const fill=()=>{press.ariaExpanded=String(codePick.open);inside.hidden=!codePick.open;inside.textContent=''
+ // Its own place on Development, under the tile that opens it (issue 223). It shows, and is drawn, only while it is open.
+ const place=el('div',''),title=el('h2',''),press=el('button',''),inside=el('div','');press.type='button'
+ const fill=()=>{press.ariaExpanded=String(codePick.open);place.className=codePick.open?'code-place':'code-place shut';sayOpen(codePick.open);inside.hidden=!codePick.open;inside.textContent=''
   if(codePick.open)inside.append(codeChart(data),
   el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+codeFrom(data)),
   // A count from an older reader has no model at each point, so the chart cannot split by model. The totals still show.

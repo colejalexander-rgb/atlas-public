@@ -36,9 +36,10 @@ async function refresh(first){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox,notesBox)
  place('Agents')
- ws.append(...code,updateBox,sentBox,changesBox)
- if(can('owner'))ws.append(changeFormBox)
- ws.append(ticketsBox,featuresBox,...projectsView())
+ // What needs you, then the version, then changes and features side by side, then what is only looked up.
+ const pair=el('div',''),left=el('div','');pair.className='dev-pair';left.append(changesBox);if(can('owner'))left.append(changeFormBox)
+ pair.append(left,featuresBox);tellLines(overview.usage_log?.code,code[0]);tellFeatures()
+ ws.append(devBox,...code,updateBox,sentBox,pair,ticketsBox,...projectsView())
  place('Development')
  ws.append(...usagePage(data))
  place('Usage')
@@ -214,11 +215,13 @@ function projectsView(){
  if(!names.length)return []
  return [el('h2','Project index'),...names.map(name=>{
   const p=index.find(x=>x.project===name),note=overview.memory.find(x=>x.project===name)
-  const box=p?item(name,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString()):item(name,'not in the index')
+  const row=p?item(name,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString()):item(name,'not in the index')
+  // One line for each project. A blocker stays on it.
+  const box=foldUp('project '+name,name+(p?.blocker?' · blocked':p?' · updated '+age(p.at)+' ago':' · not in the index'),row)
   if(note){
    const more=el('details',''),top=el('summary','Shared note · revision '+note.revision),key='note '+name
    more.className='note';top.key=key;more.open=opened.has(key);more.ontoggle=()=>{if(!more.isConnected)return;more.open?opened.add(key):opened.delete(key)}
-   more.append(top,el('p',note.note));box.append(more)
+   more.append(top,el('p',note.note));row.append(more)
   }
   return box
  })]

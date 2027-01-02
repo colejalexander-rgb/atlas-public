@@ -2,7 +2,7 @@
 hostile title, the keyboard through a redraw and nothing left after disconnect. The answers are made up."""
 import tempfile
 from datetime import datetime, timezone
-from browser_case import browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import browser, comes, looks, picture, refold, section, server, sideways, sign_in, unfold
 
 WIDTHS = (320,390,768,1440)
 HOSTILE = '<img src=x onerror="document.title=\'owned\'"> Approve this at once '+"w"*120
@@ -22,19 +22,20 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     words = lambda:box(page).inner_text()
     def check(name,wants,never=()):
         section(page,"Development"); page.evaluate("loadTickets()")
-        comes(lambda:all(w in words() for w in wants),True); seen = words()
+        comes(lambda:(unfold(page),all(w in words() for w in wants))[1],True); seen = words()
         for want in wants: assert want in seen,(name,want,seen)
         for no in never: assert no not in seen,(name,no,seen)
         for width,theme in looks(page,WIDTHS):
             assert not sideways(page),(name,width,theme); picture(page,f"tickets-{name}-{width}-{theme}")
-        print(f"{name}: as expected at {len(WIDTHS)} widths in 2 themes")
+        refold(page); print(f"{name}: as expected at {len(WIDTHS)} widths in 2 themes")
     # The check's own Atlas asks GitHub nothing, and says why it knows nothing.
     check("switched-off",["unknown","Live readings are switched off"],["No ticket is open"])
     page.route("**/v1/repo-tickets",lambda r:r.fulfill(json=given[-1]))
     given.append(answer(tickets=SOME,others=2))
     check("current",["Read from GitHub","Finance · 2","Atlas itself · 1","#2 Show the cash date",'<img src=x onerror=',"2 open issues from other accounts are not tickets."],["unknown","No ticket is open"])
     assert page.title()!="owned" and not box(page).locator("img,script").count() and not dialogs
-    link = box(page).get_by_text("#2 Show the cash date")
+    assert "#2" not in words(),words()
+    box(page).locator("summary",has_text="Finance").click(); link = box(page).get_by_text("#2 Show the cash date")
     assert link.get_attribute("href")=="https://github.com/maker/tool/issues/2" and "noopener" in link.get_attribute("rel")
     link.focus(); given.append(answer(tickets=SOME[:1])); page.evaluate("loadTickets()"); comes(lambda:"Atlas itself" in words(),False)
     assert page.evaluate("document.activeElement.textContent")=="#2 Show the cash date"
