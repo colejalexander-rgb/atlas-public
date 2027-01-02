@@ -63,7 +63,6 @@ class Docs(unittest.TestCase):
 
     def test_a_closed_note_never_stops_a_renamed_file(self):
         self.assertEqual([],self.wrong("docs/ai/handoffs/a.md","[x](../../gone.py)"))
-        self.assertEqual([],self.wrong("docs/ai/history/a.md","[x](../gone.py)"))
 
     def test_a_guide_names_only_what_the_page_has(self):
         guide = "docs/human/1-A.md"

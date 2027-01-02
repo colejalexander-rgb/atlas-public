@@ -1,7 +1,7 @@
 """LIVE-01 in Chromium: Status moves by itself, a change made elsewhere shows at once, and the stream ends at sign-out."""
 import json, sys, tempfile, time, urllib.request
 from datetime import date
-from browser_case import CHECK, TOKEN, browser, comes, looks, picture, section, server, sign_in, tab
+from browser_case import CHECK, TOKEN, browser, comes, looks, network, picture, section, server, sign_in, tab
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -21,9 +21,29 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     figures = box.locator(".tile",has_text="Memory").locator(".plot-side small").all_inner_texts()
     expect(len(figures)==3 and all(f.endswith("%") for f in figures) and figures[2]=="0%",f"live scale: {figures}")
     expect(box.locator(".tile",has_text="Memory").locator(".plot-axis small").all_inner_texts()==["1 min ago","now"],"no times under a live graph")
-    # Nothing is written while nothing happens, so nothing is read again.
+    # Disk reads and writes, where there is a drive to read.
+    if page.evaluate("liveParts[3].seen.some(v=>v!=null)"):
+        expect(box.locator(".tile",has_text="Disk writes").locator("strong").inner_text().endswith("B/s"),"no disk figure")
+    # MON-13. Without the network program download and upload are unknown and the page says why. With it they come within two seconds.
+    down,why = box.locator(".tile",has_text="Download").locator("strong"),box.locator(".live-net")
+    expect(down.inner_text()=="unknown" and "not installed or not running" in why.inner_text(),"no word of the missing network program")
+    began = time.time(); sent = network(url,every=1)
+    expect(comes(lambda:down.inner_text().endswith("B/s"),True,8),"no download figure"); took = time.time()-began
+    # Two readings a second apart, and a second for a busy computer.
+    expect(took<3,f"the download took {took:.1f} s to show")
+    expect(comes(why.is_visible,False)==False,"the word of the missing program stays")
+    # Nothing is written while nothing happens, so nothing is read again, and what the program sends is no write.
     asked.clear(); page.wait_for_timeout(4000)
     expect(asked.count("overview")<=1,f"an idle page reads again and again: {asked}")
+    for width,theme in looks(page):
+        problems.extend(f"{width} {theme} with network: {x}" for x in page.evaluate(CHECK,width<700) if "live" in x.lower()); picture(page,f"live-network-{width}-{theme}")
+    # With all seven live figures on a phone, a computer's card still starts on the first screen.
+    page.set_viewport_size(dict(width=390,height=844)); page.evaluate("scrollTo(0,0)")
+    top = page.evaluate("()=>{for(const p of liveParts)p.box.hidden=false;return document.querySelector('#hosts .host').getBoundingClientRect().top}")
+    expect(top+100<844,f"with seven live figures the computer's card starts at {top:.0f} px of a phone")
+    page.set_viewport_size(dict(width=1200,height=800))
+    sent.set()
+    expect(comes(down.inner_text,"unknown",8)=="unknown" and why.is_visible(),"the figure stays after the program stops")
     ask = urllib.request.Request(url+"/v1/controls/stop",json.dumps(dict(request_id=f"s-{time.time_ns()}")).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
     began = time.time(); urllib.request.urlopen(ask,timeout=20).close()
     page.get_by_text("All work is stopped").first.wait_for(timeout=5000)

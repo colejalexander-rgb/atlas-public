@@ -1,7 +1,7 @@
 """MON-6 in Chromium: Status with a week of made-up readings. Graphs, uptime, drive, copies, ranges and the services under them."""
 import json, sqlite3, sys, tempfile, time, urllib.request
 from datetime import datetime, timezone
-from browser_case import CHECK, TOKEN, browser, looks, picture, section, server, sign_in
+from browser_case import CHECK, TOKEN, browser, comes, looks, network, picture, section, server, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -24,7 +24,7 @@ def earlier(path):
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(color_scheme="dark"); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)
-    report(url,cpu_pct=11,memory_pct=58,disk_pct=23,temp_c=52,uptime_s=1060000,power="mains",services=[dict(name="docker",state="running")],
+    report(url,cpu_pct=11,memory_pct=58,disk_pct=23,temp_c=52,uptime_s=int(float(open("/proc/uptime").read().split()[0])),power="mains",services=[dict(name="docker",state="running")],
         drive=dict(healthy=True,temp_c=38,transfer_errors=4,dropouts=0),backup=dict(result="success",completed_at=datetime.now(timezone.utc).isoformat()))
     earlier(d+"/test.db"); post(url,"services/sample")
     page.evaluate("checkStatus()")
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for want in ("11%","58%","52 °C","23%","Drive temperature","38 °C","reports healthy","Transfer errors","on mains","docker","Uptime, last 30 days","restart"):
         expect(want in words,f"the card does not say {want}: {words}")
     # Pointing at a graph names the value there, and a gap is said to be one.
-    plot = card.locator(".plot svg").first; box = plot.bounding_box()
+    plot = card.locator(".plot svg").first; plot.scroll_into_view_if_needed(); box = plot.bounding_box()
     page.mouse.move(box["x"]+box["width"]-1,box["y"]+30); note = card.locator(".plot-note").first.inner_text()
     expect(":" in note and "%" in note,"pointing at a graph says nothing: "+note)
     # Every graph has figures at its side, fitted to what it shows, and times under it.
@@ -48,6 +48,31 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     got = page.evaluate("[[[0],'%'],[[100],'%'],[[50],' °C'],[[52],' °C'],[[-40],' °C'],[[999.9],' °C']].map(a=>plotScale(...a))")
     expect(got==[[0,10],[0,100],[45,55],[50,60],[-45,-35],[995,1005]],f"edge scales: {got}")
     expect(tiles.nth(2).locator(".plot-note").inner_text().endswith("off scale"),"a reading above the top is not said")
+    # MON-9. The last minutes come from what Atlas itself reads, with the drives' work in place of how full they are.
+    held = card.locator("svg[aria-label^='10 minutes']")
+    page.get_by_role("button",name="10 minutes").click(); held.first.wait_for(timeout=30000)
+    names = lambda:card.locator(".tile>small:first-child").all_inner_texts()
+    expect(names()[:3]==["CPU","Memory","Temperature"] and names()[3:]==["Disk reads","Disk writes","Download","Upload"],f"tiles of ten minutes: {names()}")
+    expect(card.locator(".tile",has_text="Disk writes").locator("strong").inner_text().endswith("B/s"),"no speed of the writes")
+    # MON-13. Without the network program download and upload are unknown, never zero, and say why.
+    down = card.locator(".tile",has_text="Download")
+    expect(down.locator("strong").inner_text()=="unknown" and "not installed or not running" in down.inner_text() and down.locator(".plot svg").count()==0,"without the program: "+down.inner_text())
+    sent = network(url); page.wait_for_timeout(11000)
+    expect(comes(lambda:down.locator("strong").inner_text().endswith("B/s"),True),"no download after the program sends: "+down.inner_text())
+    for width,theme in looks(page):
+        problems.extend(f"{width} {theme}: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"monitor-minutes-{width}-{theme}")
+    page.set_viewport_size(dict(width=1200,height=800))
+    sent.set()
+    said = page.evaluate("[[0,'B/s'],[1500,'B/s'],[12340000,'B/s']].map(a=>figure(...a))+' '+plotScale([3],'B/s')+' '+speed(1250000,true)")
+    expect(said=="0 B/s,1.5 KB/s,12 MB/s 0,100000 1.25M",f"speeds: {said}")
+    page.get_by_role("button",name="1 hour").click(); card.locator("svg[aria-label^='1 hour']").first.wait_for()
+    # Figures of this computer are never drawn as another one's.
+    now = datetime.now(timezone.utc).isoformat()
+    post(url,"status/report",reading=dict(id="sample-other",kind="host",mode="active",last_attempt="success",last_attempt_at=now,last_success_at=now,max_age_minutes=5,payload=dict(condition="up",cpu_pct=1,uptime_s=5)))
+    page.evaluate("checkStatus()"); other = page.locator("#hosts .host",has_text="sample-other")
+    other.get_by_text("Only for the computer Atlas runs on").first.wait_for()
+    expect(other.locator(".plot svg").count()==0,"another computer is drawn with this one's figures")
+    post(url,"status/sample-other/remove"); page.evaluate("checkStatus()")
     page.get_by_role("button",name="12 hours").click(); card.locator("svg[aria-label^='12 hours']").first.wait_for()
     expect(card.locator(".plot polyline").count()>=4 and side(0)[0]=="15%","12 hours draws nothing")
     page.get_by_role("button",name="7 days").click(); card.locator("svg[aria-label^='7 days']").first.wait_for()
@@ -55,7 +80,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(page.get_by_role("button",name="7 days").get_attribute("aria-pressed")=="true","the chosen range is not marked")
     expect(card.locator(".plot polyline").count()>4,"a gap of five hours does not break the lines")
     page.get_by_role("button",name="7 days").focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(600)
-    expect(page.evaluate("document.activeElement.textContent")=="7 days","a check takes the keyboard off the range")
+    expect(page.evaluate("document.activeElement.ariaLabel")=="7 days","a check takes the keyboard off the range")
     page.locator(".service",has_text="Sample GigCheck").wait_for()
     page.mouse.move(0,0)      # a button under the pointer changes colour slowly, which the contrast check would catch half way
     for width,theme in looks(page):

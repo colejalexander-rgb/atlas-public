@@ -126,6 +126,18 @@ class Status(unittest.TestCase):
         self.send(payload=dict(disk_pct=95,services=[dict(name="atlas",state="stopped")]))
         self.assertIn("disk is 95% full",self.alerts()); self.assertIn("atlas is stopped",self.alerts())
 
+    def test_only_the_computer_atlas_runs_on_has_the_last_minutes(self):
+        import live
+        self.assertEqual(self.send(payload=dict(uptime_s=900)).status_code,200)
+        def told(started):
+            with patch.object(live,"booted",return_value=started):
+                h = self.call("GET","status/history?source=box&range=10m",self.phone).json()
+            return "here" if h.get("here") else next(k for k in ("elsewhere","unsure") if h.get(k))
+        same = self.clock-900
+        self.assertEqual([told(same+n) for n in (0,30,31,-31)],["here","here","elsewhere","elsewhere"])
+        self.assertEqual(told(None),"unsure")
+        self.clock += 600      # the reading is old by now
+        self.assertEqual(told(same),"unsure")
     def test_replay_and_order(self):
         first = self.reading()
         self.assertEqual(self.send(first,rid="same").status_code,200)

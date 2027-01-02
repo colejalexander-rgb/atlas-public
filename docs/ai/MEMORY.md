@@ -27,7 +27,7 @@ If an app does not load AGENTS.md by itself, put this in its project instruction
 
    A line `Choice:` may name a decision made on the way. No other field counts. The older field `Base` may stay.
 3. Before adding it, pipe the text to `python tools/session.py --check START_SHA`, with the commit from the start. `review` means that it can go into the pull request. `duplicate` means it is there already. On `conflict` or `stale` read again, and keep both texts.
-4. When a note's next step is done, move it to docs/ai/history/handoffs in the same pull request, unchanged. `python tools/git_memory.py HEAD origin/main` refuses a changed or lost note.
+4. When a note's next step is done, delete it in the same pull request. Git keeps it. `python tools/git_memory.py HEAD origin/main` refuses a changed note.
 5. What only Cole can set up, or needs or wants to review, goes on `todo.md` in the private memory repository, and comes off when done. Its rules are in that file.
 6. Personal matters go into the private memory, never here. No personal fact, local path, token or private link belongs in a note.
 

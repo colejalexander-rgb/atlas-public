@@ -1,5 +1,5 @@
 """Shared setup for browser checks: a temporary Atlas on loopback and one signed-in page."""
-import json, os, sqlite3, time, urllib.error, urllib.request
+import json, os, sqlite3, threading, time, urllib.error, urllib.request
 from contextlib import contextmanager
 from playwright.sync_api import sync_playwright
 from acceptance import serve
@@ -67,6 +67,19 @@ def comes(read,want,seconds=PATIENCE):
 def caught(page,requests,many):
     """How many requests a route has caught, once there are that many. Playwright hands them over only while it is asked something."""
     return comes(lambda:(page.evaluate("1"),len(requests))[1],many)
+
+def network(url,every=.5,token=TOKEN):
+    """What the network program would send from this computer, with made-up counts that keep rising. Set the answer to end it."""
+    ended = threading.Event()
+    def send():
+        n = 0
+        while not ended.wait(every):
+            n += 1
+            up = float(open("/proc/uptime").read().split()[0])
+            ask = urllib.request.Request(url+"/v1/live/network",json.dumps(dict(uptime_s=up,cards=dict(enp0=[n*10**6,n*10**5]))).encode(),{"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+            with urllib.request.urlopen(ask,timeout=20): pass
+    threading.Thread(target=send,daemon=True).start()
+    return ended
 
 def read_news(url,token):
     """Close what is new (NEWS-01), so that a check sees the screen as it is every other day."""
