@@ -127,7 +127,7 @@ Linux rehearsals with fake programs: `python agents.py`, `smoke_worker.py`, `smo
 
 [DESIGN.md](DESIGN.md) governs the page. Its tokens are at the top of [010-base.css](../../atlas/page/style/010-base.css). Beyond it:
 
-- **The kept page.** The browser keeps only the page and asks about it at each load. Back never shows it without asking, leaving signs out a page kept whole, and answers with records are never kept.
+- **The kept page.** Back never shows it without asking, leaving signs out a page kept whole, and answers with records are never kept.
 - **Fonts** are the device's own, so that none is downloaded or shipped.
 - **Light theme:** smoke_layout.py checks the contrast of both.
 - **Widths:** below 700px four sections and More sit at the bottom. From 700px they stand at the left, as symbols below 1100px.

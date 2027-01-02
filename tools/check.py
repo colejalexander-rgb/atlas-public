@@ -49,6 +49,7 @@ SPECS = {
     'docs/ai/specs/LINE-02.md': ('6ec9666b28a5', 'LINE-02 v1', {'DESIGN-1','DESIGN-2','DESIGN-3','DESIGN-4','DESIGN-5'}),
     'docs/ai/specs/LINE-03.md': ('294d78b14f02', 'LINE-03 v1', {'FIRST-1','FIRST-2','FIRST-3','FIRST-4','FIRST-5','FIRST-6'}),
     'docs/ai/specs/LINE-04.md': ('b891ad03c4c7', 'LINE-04 v1', {'PULL-1','PULL-2','PULL-3','PULL-4','PULL-5','PULL-6','PULL-7'}),
+    'docs/ai/specs/QUEUE-01.md': ('33e8d2a53856', 'QUEUE-01 v1', {'QUEUE-1','QUEUE-2','QUEUE-3','QUEUE-4'}),
     'docs/ai/specs/SHOP-01.md': ('28920bad7326', 'SHOP-01 v1', {'SHOP-1','SHOP-2','SHOP-3','SHOP-4','SHOP-5','SHOP-6','SHOP-7'}),
     'docs/ai/specs/STICK-01.md': ('fe43336a92b3', 'STICK-01 v1', {'STICK-1','STICK-2','STICK-3','STICK-4','STICK-5','STICK-6'}),
     'docs/ai/specs/TICK-01.md': ('90b495904cfa', 'TICK-01 v2', {'TICK-1','TICK-2','TICK-3','TICK-4','TICK-5','TICK-6','TICK-7'}),
