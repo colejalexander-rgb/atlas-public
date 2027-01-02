@@ -166,6 +166,10 @@ Check with process/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux
 
 **Exclusions.** No new dependency, table or connection. No change to what is counted.
 
+## LOC-01 v6
+
+2 January 2027, issue 213. The graph is first on Development and one press opens it. Drag, pinch or wheel zooms; dragging a zoomed graph moves it; **Reset zoom** returns. Ranges: 24 hours, 3, 7, 30 days, all. Split, axis and markers are under **Options**. A point's text is by the pointer.
+
 ## AG5a local reports v1
 
 29 Dec 2026. The owner can inspect a local ccusage session export or Harness ledger in Usage without uploading it. One preview replaces the last. Show token categories separately by assistant, preserve unknowns, handle legacy Codex cached input once and refuse invalid reports. Clearing removes the preview. Session names, paths, prompts and cost estimates stay out of the display. No ledger writes, credit to a task, change to a provider limit or automatic failover from file contents.

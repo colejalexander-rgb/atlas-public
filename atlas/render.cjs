@@ -41,6 +41,9 @@ async function main(){
  walk($('#ws-content'),seen)
  press('Development')
  await new Promise(r=>setTimeout(r,20))
+ // The lines of code are drawn only once their line is pressed.
+ const place=n=>n.className==='code-place'?n:(n.children||[]).map(c=>typeof c==='string'?null:place(c)).find(Boolean)
+ place($('#ws-content'))?.children[0].children[0].onclick()
  for(const id of ['#status','#hosts','#controls','#ws-content'])walk($(id),seen)
  const text=seen.join('\n')
  assert.doesNotMatch(text,/undefined|NaN|\[object|null/)
