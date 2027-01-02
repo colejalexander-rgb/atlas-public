@@ -133,7 +133,7 @@ Each caller repeats its own request, and the server removes the repeats by reque
 
 ## Ranked findings
 
-Tests name the numbers. Open, both minor:
+Tests name the numbers. **3:** atlas/test_modules.py keeps modules apart. **7:** atlas/test_recovery_tables.py resets or keeps every table. Open, both minor:
 
 - **5.** atlas/core.py imports most modules at its end and they import it, so order decides whether it starts. Deferred: every test covers it.
 - **6.** Starting a temporary Atlas is written out in several tests.

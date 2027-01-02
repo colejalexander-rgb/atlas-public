@@ -55,6 +55,9 @@ class Signs(unittest.TestCase):
     def test_a_busy_card_counts_on_the_second_look(self):
         with patch.object(m,"steam_game",lambda:False),patch.object(m,"full_screen",lambda:False),patch.object(m,"engines",lambda:engines(p7=80.0)):
             g = m.Games(); self.assertEqual((g.seen(None),g.seen(None)),(False,True))
+    def test_unreadable_counters_are_not_no_game(self):
+        with patch.object(m,"steam_game",lambda:False),patch.object(m,"full_screen",lambda:False),patch.object(m,"engines",lambda:""):
+            self.assertIsNone(m.Games().seen(None))
 
 class Settings(unittest.TestCase):
     def setUp(self):
@@ -65,6 +68,7 @@ class Settings(unittest.TestCase):
         (self.folder/"config.json").write_text(json.dumps(dict(self.good,**change)))
         return m.settings(self.folder)
     def test_listens_only_on_a_tailscale_address_with_a_key(self):
+        self.assertEqual(m.command(self.said(table=str(self.folder/"model.gguf")),self.folder)[3],"--ple")
         c = m.command(self.said(),self.folder)
         self.assertEqual((c[c.index("--host")+1],c[c.index("--api-key-file")+1]),("100.100.0.0",str(self.folder/"key")))
         for change in (dict(host="0.0.0.0"),dict(host="203.0.113.5"),dict(host="desktop"),dict(atlas="http://atlas.example"),dict(port="8878"),dict(model="none")):

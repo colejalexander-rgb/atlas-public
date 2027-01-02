@@ -82,6 +82,7 @@ async def answer(model,about,messages,may_go):
         async with chatgpt.client(httpx.AsyncClient,WAKE) as http:
             async with http.stream("POST",address()+"/v1/chat/completions",json=body,headers={"Authorization":"Bearer "+setting("MODEL_KEY")}) as r:
                 if r.status_code==401: raise chatgpt.Problem("again","The desktop did not take Atlas's key")
+                if r.status_code==400 and b"context" in (await r.aread())[:2000]: raise chatgpt.Problem("again","This chat is too long for the desktop's model. Start a new one")
                 if r.status_code!=200: raise chatgpt.Problem("again",f"The model answered with an error, {r.status_code}")
                 kept = b""
                 async for chunk in r.aiter_bytes():

@@ -60,3 +60,7 @@ Each round is compared with its own A. "Too noisy, repeat" means that the rounds
 
 - **The plan or a rehearsal:** run it again. With `--image`, `docker ps` may show containers named atlas-rehearsal-. Stop those with `docker compose -p THAT_NAME down`, without `-v`.
 - **A real installation:** use HOST.md section 5. Keep the earlier release and its data. Never start the old release on data the new one has opened.
+
+## Still to check for real
+
+The plan under Windows PowerShell 5.1, Docker Desktop through a restart, a restore from a copy kept elsewhere, and on Linux the encrypted backup with its destination off.

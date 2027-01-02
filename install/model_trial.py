@@ -1,18 +1,19 @@
 r"""Measure a local model's speed and quality on made-up records. LOCAL-01. Nothing real is read or sent elsewhere.
 
   python install\model_trial.py                          the model that model_host.py serves, from its folder
-  python install\model_trial.py --url http://127.0.0.1:11434 --model gpt-oss:20b     another server, such as Ollama
+  python install\model_trial.py --url http://127.0.0.1:11434 --model MODEL     another server, such as Ollama
 
 It asks the model to sum up a made-up private note and to sort made-up bank lines, checks the answers against what was
 put in, and says how fast they came. Ask with the game closed. Standard library only.
 """
-import argparse, json, sys, time, urllib.request
+import argparse, json, re, sys, time, urllib.request
 from pathlib import Path
 
 NOTE = ("Made-up note. The landlord, Ms. Example, said on Monday that the rent rises from 1,140 to 1,215 starting 1 May. "
         "The boiler is to be replaced on 14 March and someone must be home from 8 to 12. The deposit stays at 1,140. "
         "The parking space costs 60 a month and can be cancelled with 30 days' notice. Renewal papers are due back by 2 April.")
-FACTS = ("1,215","1 May","14 March","8","30","2 April")
+# Each fact as whole words, a date in either order.
+FACTS = (r"1,?215",r"(1(st)? May|May 1(st)?)",r"(14(th)? March|March 14(th)?)",r"8(:00|\s*a\.?m\.?)?(?![\d:])",r"30",r"(2(nd)? April|April 2(nd)?)")
 KINDS = ("groceries","fuel","rent","utilities","eating out","income")
 LINES = (("SAMPLE MARKET #12","groceries"),("EXAMPLE FUEL 4411","fuel"),("SAMPLE PROPERTY MGMT RENT","rent"),("DEMO ELECTRIC CO","utilities"),
     ("PIZZA EXAMPLE","eating out"),("ACME SAMPLE PAYROLL DEPOSIT","income"),("DEMO WATER UTILITY","utilities"),("THE SAMPLE DINER","eating out"),
@@ -21,7 +22,7 @@ SUM_UP = "Sum up this note in at most five short points. Keep every date and amo
 SORT = (f"Give each bank line one kind of: {', '.join(KINDS)}. Answer with only the lines, each as: number kind.\n\n"
         +"\n".join(f"{n}. {name}" for n,(name,_) in enumerate(LINES,1)))
 
-def summed(text): return sum(f.lower() in text.lower() for f in FACTS),len(FACTS)
+def summed(text): return sum(bool(re.search(r"(?<![\d:,.])"+f+r"(?!\d)",text,re.I)) for f in FACTS),len(FACTS)
 def sorted_right(text):
     got = {}
     for line in text.lower().splitlines():

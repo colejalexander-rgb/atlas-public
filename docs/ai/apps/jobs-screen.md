@@ -11,7 +11,7 @@ What binds a change to the page and the owner's records. Fetching and rating are
 - What a posting or the owner types is only text. Only a plain http or https address without a sign-in becomes a link, which tells the site nothing. What looks like a password, token or key is refused unrepeated.
 - A press with a lost answer counts once. An out-of-date save overwrites nothing and keeps what was typed. A save is reported only once confirmed.
 - 320, 390, 768, 1440 and 1920 pixels in both themes: no sideways scroll, controls labelled and 44 pixels high, all reachable by keyboard, focus and typed text not lost on reload.
-- Records are in backups and the recovery of Job Search alone.
+- Records are backed up, and restore with Job Search alone.
 - Atlas sends nothing, fills no form, signs in nowhere, reads no email and writes in no calendar.
 
 ## Views and lists (JOB-12, JOB-23, JOB-27, JOB-32)
@@ -22,8 +22,8 @@ Tabs: Jobs, Applied, Resumes, Settings. Jobs opens on Picked. From 900 pixels of
 - Worth a look means undecided, not a repeat, listed, rated other than long shot, and within the limits and earlier answers. Order: by chance, with long shots after the others, then local jobs, then dropped or unrated. A filter's omissions are never called missing.
 - A "Not interested" reason teaches the picks for 90 days, by rules the page names: pay at or below the refused pay, senior, same place, or a kind refused three times. Unknown pay is never a reason.
 - The limits stand above the jobs: each rule in words, how many it leaves out (first failed rule counts) and where to change it. The page never proposes or changes one. A dropped posting's title, employer, place and address are kept only if the title fits or is suggested.
-- The open job says where pay, drive town and years came from, and says nothing it does not know. What is unknown says so, and the page never says a posting is open.
-- At 390 by 844 the first job and the most urgent due follow-up, with Copy the note, show without a press.
+- The open job says where pay, drive town and years came from. Unknown says so, and no posting is called open.
+- At 390 by 844 the first job and the most urgent follow-up, with Copy the note, show unpressed.
 
 ## Decisions (JOB-06)
 
@@ -42,7 +42,7 @@ The page opens on two cards: the **Source document** (the record: how much is ch
 
 ## Suggested titles (JOB-33)
 
-Suggested: a title of two words or more that no search or leave-out rule covers, in 2 postings naming 3 listed resume skills, that rules and rating allow. Each skill shows a checked record line or that none does. Only Save keeps it, with Undo. A gap needs 3 good postings. Results say since when, and under 8 sent that it is too few.
+Suggested: a title of two words or more that no search or leave-out rule covers, in 2 postings naming 3 listed resume skills, that rules and rating allow. Each skill shows a checked record line or that none does. Only Save keeps it, with Undo. A gap needs 3 good postings and shows up to 3. Results say since when, and under 8 sent that it is too few.
 
 ## Results (JOB-19)
 

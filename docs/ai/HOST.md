@@ -356,9 +356,10 @@ After your yes, a result that you accept in Atlas becomes a pull request at GitH
 3. Type `yes`. What you accepted before is not sent, unless you press **Send it to GitHub** at that job under **Development**.
 
 `--look` says how things stand, `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore run it again. Where the page says Connect-GitHub.cmd, use this line.
+
 ## 17. A model on the desktop
 
-[LOCAL-01](specs/LOCAL-01.md), only with the owner's yes: about 35 GB of downloads on a desktop with Tailscale, Git and Python. No cost.
+[LOCAL-01](specs/LOCAL-01.md), with the owner's yes: 35 GB of downloads. The desktop needs Tailscale, Git, Python and Microsoft's Visual C++ runtime.
 
 1. In Atlas under **Settings**, add a limited sign-in `model-host` with **report** only and copy it. On the server, `tailscale ip -4` gives `SERVER`.
 2. On the desktop, in PowerShell as the user who plays:
@@ -366,14 +367,14 @@ After your yes, a result that you accept in Atlas becomes a pull request at GitH
         git clone https://github.com/colejalexander-rgb/atlas-public $HOME\AtlasModel\code
         powershell -ExecutionPolicy Bypass -File $HOME\AtlasModel\code\install\Setup-Model.ps1 -Server SERVER -Atlas https://SERVER-NAME.TAILNET.ts.net
 
-    It checks every download, asks for the sign-in, and asks for administrator once for the firewall and the start at sign-in. Run it again if it stops.
+    It asks for the sign-in, and for administrator once. Run it again if it stops.
 3. On the server add the two lines it prints to `.env`, as under [How to switch something on or off](#how-to-switch-something-on-or-off). The key is in `$HOME\AtlasModel\key`. Never paste it into a chat.
 4. In Atlas **Settings**, press **Switch on** under **My PC's model** and write to **My PC**. Then start a game: the state reads **Waiting for a game to end**.
-5. The trial, with no game running. The second line compares the model already in Ollama.
+5. The trial, with no game running. Then switch **My PC** off and run the second line, which compares a model already in Ollama as `MODEL`.
 
         python $HOME\AtlasModel\code\install\model_trial.py
-        python $HOME\AtlasModel\code\install\model_trial.py --url http://127.0.0.1:11434 --model gpt-oss:20b
+        python $HOME\AtlasModel\code\install\model_trial.py --url http://127.0.0.1:11434 --model MODEL
 
-**Update:** `git -C $HOME\AtlasModel\code pull`, then restart the task **Atlas model**.
+**Update:** `git -C $HOME\AtlasModel\code pull`, then run the setup line again. Add `-NewSignIn` after a restore or a refused sign-in, with a new one from step 1.
 
 **The way back.** Switch it off in Atlas, run the setup line with `-Remove` instead of its two addresses, and delete `$HOME\AtlasModel`. Remove the two `.env` lines and revoke `model-host`.

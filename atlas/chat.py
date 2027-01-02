@@ -20,6 +20,7 @@ router = APIRouter(prefix="/v1/chat")
 TICK = 0.5            # seconds between two looks at Stop, and between two saves of a growing answer
 LONGEST_TURN = 900    # seconds
 WHOLE = 400_000       # characters of one conversation that may be sent
+LOCAL_WHOLE = 90_000  # the same for My PC, whose model reads 32,768 tokens
 # The names the providers' pauses use, so that a pause counts for the chat and for agents alike. The switch beside the
 # pause is for agents only.
 LABELS = {"codex":"ChatGPT","claude":"Claude","local":"My PC"}
@@ -88,8 +89,8 @@ def history(messages):
         out.append(dict(role=m["role"],content=m["text"]))
     if out and out[-1]["role"]=="assistant": out.pop()
     return out
-def fits(messages,more=""):
-    if sum(len(m["content"]) for m in history([*messages,dict(role="user",text=more)]))>WHOLE: fail(422,"This chat is too long to send. Start a new one")
+def fits(messages,more="",provider=None):
+    if sum(len(m["content"]) for m in history([*messages,dict(role="user",text=more)]))>(LOCAL_WHOLE if provider=="local" else WHOLE): fail(422,"This chat is too long to send. Start a new one")
 def add(c,chat,role,text,req,state):
     id,at = secrets.token_hex(8),core.now()
     seq = c.execute("INSERT INTO chat_messages(id,chat,role,text,provider,model,state,at) VALUES(?,?,?,?,?,?,?,?)",(id,chat,role,text,req.provider,req.model,state,at)).lastrowid
@@ -139,7 +140,7 @@ def send(req:Send,authorization:str|None=Header(None)):
     def prepare(c):
         if screen.secret(req.text): fail(422,screen.MESSAGE)
         chat,before = req.chat,rows(c,req.chat) if req.chat else []
-        seen(before,req.last); stays(before,req.provider); fits(before,req.text)
+        seen(before,req.last); stays(before,req.provider); fits(before,req.text,req.provider)
         if not chat:
             chat,at = secrets.token_hex(8),core.now()
             c.execute("INSERT INTO chats VALUES(?,?,?,?)",(chat,screen.tidy(req.text)[:60] or "New chat",at,at))
@@ -152,7 +153,7 @@ def retry(id:str,req:Turn,authorization:str|None=Header(None)):
     def prepare(c):
         before = rows(c,id); seen(before,req.last)
         if not before or before[-1]["role"]!="assistant" or before[-1]["state"]=="done": fail(409,"There is nothing to try again")
-        stays(before,req.provider); fits(before)
+        stays(before,req.provider); fits(before,provider=req.provider)
         return id
     return turn(authorization,f"chat-retry:{id}",req,prepare)
 
@@ -239,7 +240,9 @@ def keep(id,parts,state="writing",why=None,used=None,problem=None):
         if problem: hold(c,problem)
 def wanted(c,id):
     if controls.stopped(c): raise Ended("stopped",controls.STOPPED)
-    if not c.execute("SELECT 1 FROM chat_messages WHERE id=? AND state='writing'",(id,)).fetchone(): raise Ended("stopped","Stopped by you")
+    row = c.execute("SELECT provider FROM chat_messages WHERE id=? AND state='writing'",(id,)).fetchone()
+    if not row: raise Ended("stopped","Stopped by you")
+    if row[0]=="local" and not local_model.view(c)["enabled"]: raise Ended("stopped","The model was switched off")
 def may_go(id):
     """Asked right before a message leaves: renewing a key can take a while, and the owner may have changed their mind."""
     with store(False,patient=True) as c:

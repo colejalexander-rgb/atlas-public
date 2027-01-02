@@ -13,7 +13,7 @@
 **Reuse.** llama.cpp's server (MIT, takes a key) runs Qwen4-35B-A3B (Apache 2.0). Ollama's asks for none.
 
 1. LOCAL-1. Off at first and in a restored copy. Off, no model server runs and nothing is sent. Stop all work also stops it.
-2. LOCAL-2. The address and key are settings of the installed copy: only a Tailscale address with a port, and a key of at least 32 characters. No page or report gives either.
+2. LOCAL-2. The address and key are settings of the installed copy: only a Tailscale address (or itself, for tests) with a port, and a key of at least 32 characters. No page or report gives either.
 3. LOCAL-3. Only the owner switches and chats. The desktop's sign-in has `report` alone. A report counts for a minute.
 4. LOCAL-4. A chat holding a message for My PC is never sent to another AI. The model has no tools and starts no work.
 5. LOCAL-5. The helper starts the server only on a Tailscale address with a key. It stops it for a game, when it cannot tell, when not wanted and after five minutes without Atlas. It waits five quiet minutes after a game.
@@ -23,24 +23,24 @@
 
 **Exclusions.** No agents, pictures, files or web search. No waking or power settings. Atlas sends the model no stored record.
 
-**Rollback target.** Switch off, then revert. The new table stays unused. `Setup-Model.ps1 -Remove` takes the desktop's part away.
+**Rollback target.** Switch off, revert, and `Setup-Model.ps1 -Remove`.
 
 **Limits.** The desktop's signed-in user can read key and text. A game with none of the signs is not seen. The Q8_0 file has no published benchmark.
 
 ## The trial
 
-Made-up records, no game running. `install/model_trial.py` prints the figures.
+Made-up records, no game running. `install/model_trial.py` prints speed and quality.
 
 | Measured | Passes at |
 | --- | --- |
-| First answer, loading included | 2 minutes or less |
+| Switch on until the state reads ready | 2 minutes or less |
 | Speed | 20 tokens a second or more |
 | A made-up private note summed up: 6 facts | all 6 |
 | 12 made-up bank lines sorted | 11 or more |
-| The model already in Ollama, same two tasks | noted beside it |
+| A model already in Ollama, same tasks, My PC off | noted beside it |
 | A game started: state reads waiting, card memory free (Task Manager) | within a minute |
 | Desktop asleep: the chat says why, the rest of Atlas works | yes |
 
 If quality fails, set up with `-Build IQ3_XXS` (2 GB more) and repeat.
 
-**Not proven.** The setup and helper have not run on Windows, no model has run on the desktop, and the server has not reached it.
+**Not proven.** Anything on Windows, the real model and the server reaching it.

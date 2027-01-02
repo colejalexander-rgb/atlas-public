@@ -9,7 +9,7 @@ Atlas is off and when Atlas cannot be reached. To Atlas it says only: off, start
 name of a program. Its folder (AtlasModel in the home folder) holds config.json, the Atlas sign-in (token), which may only
 report, the model server's key (key) and log.txt. Standard library only. HOST.md has the setup and the way back.
 """
-import argparse, csv, ctypes, ipaddress, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, csv, ctypes, http.client, ipaddress, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent/"linux"))      # behind atlas/, which has a usage.py of its own
@@ -68,7 +68,7 @@ class Games:
         except (OSError,subprocess.SubprocessError): used = None
         self.busy = self.busy+1 if used is not None and used>=BUSY else 0
         if True in signs or self.busy>=2: return True
-        return None if None in signs and used is None else False
+        return None if used is None else False      # without the counters a windowed game outside Steam is unseen
 
 # ─── The settings ────────────────────────────────────────────────────────────
 def settings(folder):
@@ -80,13 +80,14 @@ def settings(folder):
     try: private = ipaddress.ip_address(said["host"]) in TAILSCALE
     except ValueError: private = False
     if not private: raise Unready("host must be this computer's Tailscale address, which begins with 100.")
+    if "table" in said and not (isinstance(said["table"],str) and Path(said["table"]).is_file()): raise Unready("There is no file at the table named in config.json")
     for k in ("server","model"):
         if not Path(said[k]).is_file(): raise Unready(f"There is no file at the {k} named in config.json")
     port = said.get("port",8878)
     if type(port) is not int or not 1024<=port<=65535: raise Unready("port must be a number from 1024 to 65535")
     return dict(said,port=port,context=said.get("context",32768))
 def command(s,folder):
-    return [s["server"],"--model",s["model"],"--alias",s["name"],"--host",s["host"],"--port",str(s["port"]),"--api-key-file",str(folder/"key"),
+    return [s["server"],"--model",s["model"],*(["--ple",s["table"]] if "table" in s else []),"--alias",s["name"],"--host",s["host"],"--port",str(s["port"]),"--api-key-file",str(folder/"key"),
         "--ctx-size",str(s["context"]),"--reasoning","off","--no-webui","--sleep-idle-seconds",str(SLEEP)]
 def firewall(address,port):
     """One rule that shuts the port to every IPv4 address but one. A block rule wins over any rule that lets the program in."""
@@ -105,13 +106,13 @@ def tell(s,token,state):
     try:
         with OPENER.open(q,timeout=8) as r: return json.load(r)["wanted"] is True
     except urllib.error.HTTPError as e:
-        if e.code in (401,403): raise Unready("Atlas did not take the sign-in. A restore signs it out. Make a new one, as in HOST.md") from None
+        if e.code in (401,403): raise Unready("Atlas did not take the sign-in. A restore signs it out. HOST.md section 17 says how to give a new one") from None
         return None
-    except (OSError,ValueError,KeyError,TypeError): return None
+    except (OSError,ValueError,KeyError,TypeError,http.client.HTTPException): return None
 def answers(s):
     try:
         with OPENER.open(f"http://{s['host']}:{s['port']}/health",timeout=3) as r: return r.status==200
-    except OSError: return False
+    except (OSError,http.client.HTTPException): return False
 
 def job():
     """A Windows job that ends the server when this program ends, however it ends. None elsewhere."""
@@ -125,7 +126,7 @@ def job():
     k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE,wintypes.HANDLE]
     handle = k.CreateJobObjectW(None,None); limits = Extended(); limits.basic.flags = 0x2000      # kill on close
     if not handle or not k.SetInformationJobObject(handle,9,ctypes.byref(limits),ctypes.sizeof(limits)): raise Unready("Windows would not make a job for the server")
-    return lambda process:k.AssignProcessToJobObject(handle,int(process._handle))
+    return lambda process:k.AssignProcessToJobObject(handle,int(process._handle))      # false when Windows refuses
 
 class Host:
     def __init__(self,s,folder,token,start=None,clock=time.monotonic):
@@ -137,7 +138,8 @@ class Host:
     def run(self):
         with open(self.folder/"server.log","wb") as out:      # only the last start is kept, so it cannot fill the disk
             process = subprocess.Popen(command(self.s,self.folder),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=NO_WINDOW)
-        if self.hold: self.hold(process)
+        if self.hold and not self.hold(process):      # it could outlive this program and keep the card
+            process.kill(); raise Unready("Windows would not tie the server to this program")
         return process
     def stop(self):
         if not self.server: return
@@ -168,8 +170,9 @@ class Host:
 def alone():
     """Only one copy may run. The name is held until Windows ends this program."""
     if os.name!="nt": return True
-    k = ctypes.WinDLL("kernel32",use_last_error=True); k.CreateMutexW(None,False,"AtlasModelHost")
-    return ctypes.get_last_error()!=183
+    k = ctypes.WinDLL("kernel32",use_last_error=True); held = k.CreateMutexW(None,False,"AtlasModelHost")
+    if ctypes.get_last_error()!=183: return True
+    k.CloseHandle(ctypes.c_void_p(held)); return False
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -182,8 +185,13 @@ def main(argv=None):
     try:
         s = settings(folder); token = dns_reporter.secret(folder/"token","token")
         if len(dns_reporter.secret(folder/"key","key"))<32: raise Unready("The key must be at least 32 characters")
-        if a.check: return print(f"Settings are read. Game now: { {True:'yes',False:'no',None:'cannot tell'}[Games().seen(None)]}")
-        if not alone(): return
+        if a.check:
+            if tell(s,token,"off") is None: raise Unready("Atlas did not answer")
+            return print(f"Settings are read and Atlas took the sign-in. Game now: { {True:'yes',False:'no',None:'cannot tell'}[Games().seen(None)]}")
+        for _ in range(30):      # a copy that is ending still holds the name
+            if alone(): break
+            time.sleep(1)
+        else: return
         host = Host(s,folder,token)
         try:
             while True:

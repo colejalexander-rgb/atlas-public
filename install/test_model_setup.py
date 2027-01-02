@@ -18,8 +18,10 @@ function Get-FileHash($file) {
     if ($env:WRONG) { $sum = '0' }
     @{ Hash = $sum }
 }
-function Expand-Archive { said 'unpack' }
-function python { 'New-NetFirewallRule -DisplayName "Atlas model: only the server" -Action Block'; $global:LASTEXITCODE = 0 }
+function Expand-Archive($zip, $to) { said 'unpack'; New-Item -ItemType Directory -Force $to | Out-Null }
+function Start-Sleep {}
+function Get-ScheduledTask { @{ State = 'Running' } }
+function python { if ("$args" -like '*--version*' -or "$args" -like '*--check*') { $global:LASTEXITCODE = [int]($env:BADCHECK -and "$args" -like '*--check*'); return }; 'New-NetFirewallRule -DisplayName "Atlas model: only the server" -Action Block'; $global:LASTEXITCODE = 0 }
 function Get-Command($name) { @{ Source = 'python' } }
 function Split-Path($path, [switch]$Leaf) { if ($path -eq 'python') { return '.' }; Microsoft.PowerShell.Management\Split-Path $path -Leaf:$Leaf }
 function icacls { said "private $($args[0])"; $global:LASTEXITCODE = 0 }
@@ -51,7 +53,9 @@ class Run(unittest.TestCase):
         self.assertNotIn(key,r.stdout)
         said = json.loads((self.folder/"config.json").read_text(encoding="utf-8-sig"))
         self.assertEqual((said["host"],said["name"],Path(said["model"]).name),("100.100.0.0","qwen4-35b-iq2_s","IQ2_S-00001-of-00002.gguf"))
-        self.assertTrue((self.folder/"IQ2_S-00002-of-00002.gguf").is_file())
+        self.assertEqual(Path(said["table"]).name,"table.gguf")
+        argument = [l for l in self.admin().splitlines() if "-Argument" in l][0]
+        for part in ("model_host.py","--folder",str(self.folder)): self.assertIn(part,argument.split("-Argument")[1])
         admin = self.admin()
         for part in ("-RemoteAddress 100.64.0.0","-Action Block","Register-ScheduledTask","-RunLevel Limited"): self.assertIn(part,admin)
         downloads = [l for l in self.lines() if l.startswith("download")]
@@ -60,8 +64,11 @@ class Run(unittest.TestCase):
         self.assertEqual(([l for l in self.lines() if l.startswith("download")],(self.folder/"key").read_text()),(downloads,key))
     def test_a_wrong_checksum_deletes_the_file_and_starts_nothing(self):
         r = self.run_it("-Server 100.64.0.0 -Atlas https://atlas.example",WRONG="1")
-        self.assertNotEqual(r.returncode,0); self.assertFalse((self.folder/"llama.zip").exists())
+        self.assertNotEqual(r.returncode,0); self.assertFalse(list(self.folder.glob("llama*.zip")))
         self.assertFalse([l for l in self.lines() if l.startswith("administrator")])
+    def test_a_failed_check_is_not_called_set_up(self):
+        r = self.run_it("-Server 100.64.0.0 -Atlas https://atlas.example",BADCHECK="1")
+        self.assertNotEqual(r.returncode,0); self.assertNotIn("Set up.",r.stdout)
     def test_refuses_anything_but_a_plain_address(self):
         for words in ("-Server '100.64.0.0; calc' -Atlas https://atlas.example","-Server 100.64.0.0 -Atlas http://atlas.example"):
             r = self.run_it(words); self.assertNotEqual(r.returncode,0); self.assertEqual(self.lines(),[])

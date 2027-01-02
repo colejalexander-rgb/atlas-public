@@ -76,6 +76,10 @@ class Chat(Case):
         self.up(); id = self.send()["chat"]; m = self.ended(id)
         with patch.dict(os.environ,ATLAS_CHAT="on"):
             self.connect(); self.assertIn("Start a new chat",self.refuse(id,m["seq"],"codex")); self.assertEqual(self.ai.asked,[])
+    def test_a_long_chat_is_refused_before_it_is_sent(self):
+        self.up()
+        with patch.object(__import__("chat"),"LOCAL_WHOLE",4): self.assertIn("too long",self.refused(422,"owner","chat/send",chat=None,text="Hello",provider="local",model="made-up-model",last=0))
+        self.assertEqual(self.model.asked,[])
     def test_chatgpt_stays_off_without_its_own_switch(self):
         self.up(); self.assertIn("ATLAS_CHAT",self.refuse(provider="codex"))
         self.get("owner","chat/models",404); self.refused(404,"owner","chat/chatgpt/sign-in")

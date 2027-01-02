@@ -97,7 +97,7 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 6. Read the attempt's log in Atlas: how many requests the gateway let out and which it refused. Compare the account's usage page.
 7. Afterwards switch Claude off in Atlas, remove the file, revoke the sign-in in the account's settings and `docker network rm atlas-gate-out`. Until the next written yes, that computer runs nothing real again.
 
-`make_signin.py` and `first_job.py` in install/first-job do steps 3 to 6. Only the owner types the one-time code in. One such run passed on 30 December 2026, on another computer. It ticks no box above.
+`make_signin.py` and `first_job.py` in install/first-job do steps 3 to 6. Only the owner types the one-time code in. One run passed on 30 December 2026, on another computer, and ticks no box.
 
 ### The loop, by itself
 
@@ -132,7 +132,7 @@ What an agent makes stays in Atlas as a change to read, until the owner accepts 
 
 ## Doing it by hand
 
-This always works and needs no worker. Atlas still keeps the history and insists on a separate review.
+No worker needed. Atlas still keeps the history and insists on a separate review.
 
 1. Read the task in Atlas. `agents.handoff` writes the five lines for the note.
 2. Do the work in an ordinary session. Push a branch.
