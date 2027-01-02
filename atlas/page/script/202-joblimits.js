@@ -31,7 +31,10 @@ function limitBusy(on){lim.busy=on;for(const n of lim.form.querySelectorAll('inp
 function limitHeld(d){if(lim.before&&d.revision!==lim.before.revision)lim.before=null;lim.data=d;lim.unsure=null;lim.undoing=false}
 async function loadLimits(){
  const current=session,mine=lim.asked=(lim.asked||0)+1
- try{const d=await api('job-search/limits',undefined,false,15);if(current!==session||mine!==lim.asked||lim.busy||limitsChanged())return;limitHeld(d);fillLimits()}
+ try{const d=await api('job-search/limits',undefined,false,15);if(current!==session||mine!==lim.asked||lim.busy||limitsChanged())return
+  // The same again is not drawn again: a second answer must not rebuild a field just as the owner types into it.
+  if(lim.said&&JSON.stringify(d)===JSON.stringify(lim.data)){if(lim.said.textContent.startsWith('Not read again'))limitSay('');return}
+  limitHeld(d);fillLimits()}
  catch(e){
   if(current!==session||mine!==lim.asked)return
   if(lim.data)limitSay('Not read again. '+e.message)
