@@ -44,6 +44,22 @@ class Jobs(Case):
     def read(self):
         self.ok("reader","changes/report",repo=REPO,private=False,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),trouble="limit")
 
+class Allowance(Jobs):
+    NAME = "Allowance reader"
+    def sent(self,ago=0): self.sql("UPDATE allowance_readers SET sent=? WHERE provider='claude'",self.clock-ago)
+    def test_it_is_listed_once_a_reading_arrived(self):
+        self.watch.tick(); self.assertEqual(self.listed(),{})
+        self.sent(); self.watch.tick(); self.assertEqual(self.states(),{self.NAME:("running",None)})
+    def test_a_reader_left_behind_by_a_move_is_told(self):
+        self.sent(); self.run_for(600)
+        # What a restore does to what is watched here.
+        self.sql("UPDATE allowance_readers SET reader=NULL"); self.sql("DELETE FROM service_latest")
+        self.start(); self.run_for(2*HOUR)
+        self.assertEqual(self.states(),{self.NAME:("stopped","Nothing heard for an hour, so the allowance figures stand still")})
+        self.assertEqual(self.told(),["Allowance reader is stopped: Nothing heard for an hour, so the allowance figures stand still"])
+    def test_one_that_stopped_long_ago_is_not_listed(self):
+        self.sent(upkeep.COPY+1); self.watch.tick(); self.assertEqual(self.listed(),{})
+
 class List(Jobs):
     def test_nothing_that_is_not_set_up_is_listed(self):
         self.get("owner","job-search"); self.watch.tick()
@@ -116,7 +132,7 @@ class NotWell(Jobs):
     def test_the_daily_copy_after_48_hours(self):
         self.get("owner","job-search"); self.began = self.clock; self.copied(); self.check("Job Search daily copy",48*HOUR,"No copy for 48 hours")
     def test_the_reader_after_an_hour(self):
-        self.project(); self.began = self.clock; self.read(); self.check("Pull request reader",HOUR,"Nothing heard from it for an hour")
+        self.project(); self.began = self.clock; self.read(); self.check("Pull request reader",HOUR,"Nothing heard for an hour, so pull requests and line counts stand still")
 
 class NightOff(Jobs):
     def set_up(self):
