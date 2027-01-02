@@ -48,7 +48,7 @@ function codeChart(data){
  const group=(cls,...nodes)=>{const n=el('div','');n.className=cls;n.append(...nodes);return n}
  // The stage stays when the drawing inside it is made again, so a drag goes on across redraws. The text of a point lies on it, by the pointer.
  const read=el('p',''),above=el('div',''),below=el('div',''),stage=el('div',''),shown=el('div',''),band=el('div','');read.className='read';read.ariaLive='polite';stage.className='stage';band.className='band-pick';band.hidden=true
- stage.append(shown,band,read);root.append(above,stage,below)
+ stage.setAttribute('tabindex','-1');stage.append(shown,band,read);root.append(above,stage,below)
  // Set by draw: the times of what is drawn, how a point is read and where a pointer is on it.
  let view=null,moving=0
  const redraw=()=>{if(moving)return;moving=(globalThis.requestAnimationFrame||(f=>(f(),0)))(()=>{moving=0;draw()})}
@@ -58,17 +58,20 @@ function codeChart(data){
   span>=(last-first)*.999?codeZoom(view.times[0],view.times.at(-1),view.times[0],view.times.at(-1),0):codeZoom(time(from),time(from+span),view.times[0],view.times.at(-1),0)}
  // Where a pointer is on the plot, from 0 at its left edge to 1 at its right.
  const part_=(x,box=view.box())=>Math.max(0,Math.min(1,(x-box.left)/Math.max(1,box.width)))
+ // The place under a share of the width. Daily stands its bars in whole slots, which reach past the window at both ends.
+ const place=(k,p,q)=>{if(!view.slots)return p+(q-p)*k;const t=view.slots[0]+(view.slots[1]-view.slots[0])*k;return S.across==='Time'?t:codeAlong(view.times,t)}
  const fingers=new Map()
  let drag=null,pinch=null
  const done=()=>{drag=null;band.hidden=true}
  stage.onpointerdown=e=>{
   if(!view||e.button>0||!view.within(e.target))return
   const box=view.box(e.target);fingers.set(e.pointerId,e.clientX)
-  if(fingers.size===2){const [x,y]=[...fingers.values()],[p,q]=along();done();pinch={box,apart:Math.max(20,Math.abs(x-y)),mid:p+(q-p)*part_((x+y)/2,box),span:q-p};for(const id of fingers.keys())stage.setPointerCapture?.(id);return}
+  if(fingers.size===2){const [x,y]=[...fingers.values()],[p,q]=along();done();pinch={box,apart:Math.max(20,Math.abs(x-y)),mid:place(part_((x+y)/2,box),p,q),span:q-p};for(const id of fingers.keys())stage.setPointerCapture?.(id);return}
   const [p,q,first,last]=along()
   drag={box,id:e.pointerId,x:e.clientX,y:e.clientY,p,q,pans:q-p<(last-first)*.999,moved:false}
  }
  stage.onpointermove=e=>{
+  if(e.pointerType==='mouse'&&!e.buttons&&drag){fingers.delete(e.pointerId);done()}
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,e.clientX)
   if(pinch){
    if(fingers.size<2)return
@@ -90,7 +93,7 @@ function codeChart(data){
   if(drag?.id!==e.pointerId)return
   const d=drag;done()
   if(!d.moved){if(e.pointerType!=='mouse')view.read(e,true)}
-  else if(!d.pans){const from=part_(d.x,d.box),to=part_(e.clientX,d.box);zoom(d.p+(d.q-d.p)*Math.min(from,to),d.p+(d.q-d.p)*Math.max(from,to));draw()}
+  else if(!d.pans){const from=part_(d.x,d.box),to=part_(e.clientX,d.box);zoom(place(Math.min(from,to),d.p,d.q),place(Math.max(from,to),d.p,d.q));draw()}
  }
  // The browser takes a finger that goes up or down the page, to scroll it.
  stage.onpointercancel=e=>{fingers.delete(e.pointerId);if(!fingers.size)pinch=null;done()}
@@ -98,12 +101,14 @@ function codeChart(data){
  // The wheel zooms around the pointer, and sideways it moves along. Turned down on the whole history, it scrolls the page as anywhere else.
  stage.addEventListener?.('wheel',e=>{
   if(!view||!view.within(e.target))return
-  const [p,q,first,last]=along(),step=e.deltaMode===1?16:1,dx=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*step,dy=(e.shiftKey?0:e.deltaY)*step,whole=q-p>=(last-first)*.999
-  if(whole&&(dy>0||Math.abs(dx)>Math.abs(dy)))return
+  const [p,q,first,last,least]=along(),step=e.deltaMode===1?16:1,dx=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*step,dy=(e.shiftKey?0:e.deltaY)*step,whole=q-p>=(last-first)*.999
+  const sideways_=Math.abs(dx)>Math.abs(dy),chosen=e.ctrlKey||e.metaKey||stage.contains(document.activeElement)
+  // A page being scrolled past must not be caught: zooming takes a press on the graph first, or Ctrl, which a trackpad's pinch sends.
+  if(sideways_?whole:!chosen||(dy>0?whole:q-p<=least*1.001))return
   e.preventDefault()
   const box=view.box(e.target)
-  if(Math.abs(dx)>Math.abs(dy)){const by=dx/Math.max(1,box.width)*(q-p);zoom(p+by,q+by)}
-  else{const at=p+(q-p)*part_(e.clientX,box),k=Math.exp(Math.max(-100,Math.min(100,dy))*.004);zoom(at-(at-p)*k,at+(q-at)*k)}
+  if(sideways_){const by=dx/Math.max(1,box.width)*(q-p);zoom(p+by,q+by)}
+  else{const at=place(part_(e.clientX,box),p,q),k=Math.exp(Math.max(-100,Math.min(100,dy))*.004);zoom(at-(at-p)*k,at+(q-at)*k)}
   redraw()
  },{passive:false})
  function draw(){
@@ -126,7 +131,7 @@ function codeChart(data){
   const W=Math.max(280,wide),roomy=W>560,L=roomy?46:34,R=roomy?14:8,H=roomy?330:250,T=22,B=22,w=W-L-R,h=H-T-B
   const tx=(t,i)=>S.across==='Time'?L+w*(t-a)/Math.max(1,b-a):L+w*i/Math.max(1,n-1)
   const xs=list.map((p,i)=>Math.max(L,tx(p.t,i)))
-  const plot=drawing('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,tabindex:'0',role:'img','data-key':'plot','aria-label':'Lines of code from '+codeDay(a)+' to '+codeDay(b)+'. Arrow keys read each point.'})
+  const plot=drawing('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,tabindex:'0',role:'img','data-key':'plot','aria-label':'Lines of code from '+codeDay(a)+' to '+codeDay(b)+'. Arrow keys read each point, plus and minus zoom.'})
   const add=(tag,set,into=plot)=>{const q=drawing(tag,set);into.append(q);return q}
   const word=(x,y,text,set={},into=plot)=>{add('text',{x,y,...set},into).textContent=text}
   const short=v=>Math.abs(v)>=1000?+(v/1000).toFixed(1)+'k':String(Math.round(v))
@@ -134,7 +139,7 @@ function codeChart(data){
   const step=f=>'M'+xs[0]+' '+f(0)+xs.slice(1).map((x,k)=>'H'+x+'V'+f(k+1)).join('')+'H'+edge
   const grid=(y,text)=>{add('line',{class:'grid',x1:L,x2:W-R,y1:y,y2:y});word(L-6,y+4,text,{'text-anchor':'end'})}
   const flat=S.view!=='Lanes'&&S.view!=='Daily',share=S.view==='Share',bigs=[]
-  let body=plot,spot=null,lanes=[]
+  let body=plot,spot=null,lanes=[],slots=null
   if(S.view==='Daily'){
    plot.removeAttribute?.('tabindex');plot.setAttribute('aria-label','Lines added and removed, '+codeDay(a)+' to '+codeDay(b))
    const size=b-a<=3*86400?3*3600:86400,zone=new Date().getTimezoneOffset()*60,slotOf=t=>Math.floor((t-zone)/size),bars=new Map()
@@ -143,6 +148,7 @@ function codeChart(data){
    const up=codeTop(part(1)),down=part(-1),low=down>up*.04?codeTop(down):0,Y=v=>T+h*(up-v)/(up+low)
    for(const v of [up,up/2,0,...low?[-low]:[]])grid(Y(v),short(v))
    const start=slotOf(a),each=w/(slotOf(b)-start+1),bar=Math.max(2,Math.min(56,each-4))
+   slots=[start*size+zone,(slotOf(b)+1)*size+zone]
    let k=0
    for(const [slot,sum] of bars){
     const x=L+each*(slot-start)+(each-bar)/2;let over=0,under=0
@@ -193,8 +199,8 @@ function codeChart(data){
    if(areas&&byModel&&a<all.points[first].t&&b>all.points[first].t&&data.joined){const x=S.across==='Time'?tx(all.points[first].t):xs[list.findIndex(p=>p.m)];add('line',{class:'join',x1:x,x2:x,y1:T-6,y2:T+h});word(x+5,T-9,'public history begins')}
    const cursor=add('line',{class:'cursor',x1:xs[now],x2:xs[now],y1:T,y2:T+h}),here=share?null:add('circle',{class:'here',cx:xs[now],cy:y(total(at)),r:4})
    spot=i=>{cursor.setAttribute('x1',xs[i]);cursor.setAttribute('x2',xs[i]);here?.setAttribute('cx',xs[i]);here?.setAttribute('cy',y(total(list[i])))}
-   plot.onkeydown=e=>{const i=S.at??n-1,to={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:n-1}[e.key];if(to!==undefined){e.preventDefault();point(Math.max(0,Math.min(n-1,to)))}
-    else if('+=-'.includes(e.key)){e.preventDefault();const [p,q]=along(),mid=(p+q)/2,half=(q-p)*(e.key==='-'?1:.25);zoom(mid-half,mid+half);draw()}}
+   plot.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const i=S.at??n-1,to={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:n-1}[e.key];if(to!==undefined){e.preventDefault();point(Math.max(0,Math.min(n-1,to)))}
+    else if('+=-'.includes(e.key)){e.preventDefault();const [p,q]=along(),mid=S.at==null?(p+q)/2:S.across==='Time'?list[i].t:codeAlong(pool.map(x=>x.t),list[i].t),half=(q-p)*(e.key==='-'?1:.25);zoom(mid-half,mid+half);draw()}}
    plot.onblur=()=>{if(plot.isConnected&&S.at!=null){S.at=null;view.point()}}
   }
   // The whole history, small. A drag across it zooms, and each tick under it is a merge.
@@ -232,14 +238,14 @@ function codeChart(data){
   above.textContent='';shown.textContent='';below.textContent=''
   above.append(head,row1,...options?[options]:[])
   shown.append(body)
-  below.append(strip,el('small',(S.view==='Lanes'?'':'Drag on the graph to '+(b-a<(t1-t0)*.999?'move along it':'zoom')+', or pinch or turn the wheel. ')+(pool.some(p=>p.merge)?'Each tick under the small graph is a merge, taller for a bigger one.':'')),
+  below.append(strip,el('small',(S.view==='Lanes'?'':'Drag on the graph to '+(b-a<(t1-t0)*.999?'move along it':'zoom')+', or pinch. The wheel zooms after a click on it. ')+(pool.some(p=>p.merge)?'Each tick under the small graph is a merge, taller for a bigger one.':'')),
    presets,group('chips',...rows),...list5?[codeFold('Biggest merges in view',list5)]:[],
    ...areas?[]:[el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.')])
   // Reading a point moves the line and changes words and figures. Nothing is drawn again.
   // The text of the point lies by the pointer, or by the point when the keyboard or a button reads it.
   function say(i,pointer){
    const p=list[i]
-   read.textContent=atTime(p.t)+' · '+total(p).toLocaleString()+' lines'+(p.merge?' · '+mergeName(p.merge)+(i?' ('+signed(total(p)-total(list[i-1]))+')':''):'')
+   if(S.at!=null||!read.textContent)read.textContent=atTime(p.t)+' · '+total(p).toLocaleString()+' lines'+(p.merge?' · '+mergeName(p.merge)+(i?' ('+signed(total(p)-total(list[i-1]))+')':''):'')
    read.className=S.at==null?'read':'read on'
    if(S.at==null)read.style.left=read.style.top=''
    if(S.at==null||!stage.getBoundingClientRect)return
@@ -258,11 +264,12 @@ function codeChart(data){
   const within=target=>S.view==='Lanes'?!!target?.closest?.('.lane svg'):!!target&&(target===plot||!!plot.contains?.(target))
   const boxOf=target=>{if(S.view==='Lanes'){const r=target.closest('.lane svg').getBoundingClientRect();return {left:r.left,width:r.width}}
    const r=plot.getBoundingClientRect(),k=r.width/W||1;return {left:r.left+L*k,width:w*k}}
-  view={times:pool.map(p=>p.t),a,b,within,box:target=>boxOf(target||(S.view==='Lanes'?shown.querySelector('.lane svg'):plot)),point,
-   read:S.view==='Daily'?()=>{}:(e,tap)=>{const box=boxOf(e.target),px=L+w*Math.max(0,Math.min(1,(e.clientX-box.left)/Math.max(1,box.width)));const i=Math.max(0,xs.findLastIndex(x=>x<=px+1))
+  view={times:pool.map(p=>p.t),a,b,slots,within,box:target=>boxOf(target||(S.view==='Lanes'?shown.querySelector('.lane svg'):plot)),point,
+   read:S.view==='Daily'?()=>{}:(e,tap)=>{if(e.target.closest?.('.pin'))return;const box=boxOf(e.target),px=L+w*Math.max(0,Math.min(1,(e.clientX-box.left)/Math.max(1,box.width)));const i=Math.max(0,xs.findLastIndex(x=>x<=px+1))
     // A second tap on the same point puts its text away.
     point(tap&&S.at===i?null:i,[e.clientX,e.clientY])}}
   say(now)
+  if(S.at!=null&&stage.isConnected===false)globalThis.requestAnimationFrame?.(()=>say(now))
   if(held)(root.querySelector?.('[data-key="'+CSS.escape(held)+'"]')||root.querySelector?.('[data-key="rangeAll"]'))?.focus({preventScroll:true,focusVisible:!!ring})
  }
  draw()

@@ -13,6 +13,8 @@ async function refresh(first){
  layOut(data);offerApps?.()
  showStatus(data.status,null,shownDevice(data))
  showControls(data)
+ // Made while the old page still stands: the graph measures the width, which an emptied page would answer by jumping to its top.
+ const code=codeView(overview.usage_log?.code)
  ws.replaceChildren()
  daySeen(data);daily.money=null;ws.append(newsSlot,todayBox)
  // Everything added since the last call belongs to this section.
@@ -35,7 +37,7 @@ async function refresh(first){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox,notesBox)
  place('Agents')
- ws.append(...codeView(overview.usage_log?.code),updateBox,sentBox,changesBox)
+ ws.append(...code,updateBox,sentBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...projectsView())
  place('Development')

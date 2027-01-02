@@ -22,7 +22,11 @@ def zooming(page,chart):
     drag(.4,.8); moved = spot(); expect(moved!=picked and moved!="null" and json.loads(moved)[0]<json.loads(picked)[0],"LOC-01 a drag does not move along: "+picked+" "+moved)
     fresh(page); expect(spot()==moved and reset.count(),"LOC-01 a refresh loses the zoom")
     reset.click(); expect(spot()=="null" and not reset.count(),"LOC-01 Reset leaves it zoomed")
-    box = chart.locator(".stage svg").bounding_box(); page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2); page.mouse.wheel(0,-300); page.wait_for_timeout(200)
+    page.evaluate("document.activeElement.blur()"); box = chart.locator(".stage svg").bounding_box(); page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2); page.mouse.wheel(0,-300); page.wait_for_timeout(300)
+    expect(spot()=="null","LOC-01 the wheel catches a page being scrolled past")
+    box = chart.locator(".stage svg").bounding_box(); x,y = box["x"]+box["width"]/2,box["y"]+box["height"]/2; page.mouse.click(x,y); page.mouse.wheel(0,-300); page.wait_for_timeout(300)
+    # A button let go outside the graph moves nothing afterwards.
+    held = spot(); bottom = box["y"]+box["height"]; page.mouse.move(x,bottom-2); page.mouse.down(); page.mouse.move(x,bottom+40); page.mouse.up(); page.mouse.move(x+200,y,steps=5); expect(spot()==held,"LOC-01 a drag goes on with no button held")
     expect(spot()!="null","LOC-01 the wheel does not zoom"); page.mouse.move(box["x"]+box["width"]/2+3,box["y"]+box["height"]/2); expect(chart.locator("p[aria-live].on").count()==1,"LOC-01 no text by the pointer")
     for _ in range(12): page.mouse.wheel(0,600); page.wait_for_timeout(60)
     expect(spot()=="null","LOC-01 the wheel does not zoom out")
