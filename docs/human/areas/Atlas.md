@@ -40,10 +40,10 @@ Finance and Job Search take about a second or more to open ([issue 236](https://
 
 - `atlas/app.py` starts the service. MODULES names every module with tables or routes, and LOOPS those that run by themselves.
 - `atlas/core.py` holds identities, sign-in checks, tasks, the overview and `mutate`, through which changes are written once.
-- `atlas/storage.py` opens the one SQLite file, allows one write at a time and brings its tables up to date.
+- `atlas/storage.py` opens the one SQLite file, one write at a time.
 - `atlas/page_parts.py` joins `atlas/index.html` with the parts in atlas/page, and `atlas/sections.py` says which sections a sign-in is offered.
 - `atlas/recovery.py` makes a restored copy without sign-ins and says which tables are reset or kept.
-- `atlas/follow.py` tells the updater beside Atlas whether it may update and shows how it stands, and `atlas/whatsnew.py` what changed since the owner last looked.
+- `atlas/follow.py` tells the updater whether it may update, and `atlas/whatsnew.py` what changed since the owner last looked.
 - `atlas/app_notes.py` shows these pages in Atlas and hands them to its agents.
 - `atlas/loop.py` keeps the agents working, one step at a time.
 - `atlas/test_core.py` tests the core, and `atlas/test_modules.py` fails when a module is missing from `atlas/app.py`.

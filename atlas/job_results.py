@@ -1,8 +1,7 @@
 """What gets answers (JOB-19): the owner's applications by where the job came from, the resume, how soon and the kind of work, what the
 owner refuses, and what good jobs ask for that no resume says. It only reads.
 """
-import json
-from collections import Counter
+import json, re
 from datetime import date, datetime, timedelta, timezone
 from math import comb
 from statistics import median
@@ -23,15 +22,17 @@ UNSAID = {"closed","other"}            # reasons that say nothing about a kind o
 SOON = ((2,"First 2 days"),(7,"Within a week"),(None,"Later"))
 
 def grouped(rows,of):
-    """[name, sent, answered, reached an interview], the most applications first. A row whose name is not known is left out."""
+    """[name, sent, answered, reached an interview, said no, still waiting, first sent on], the most applications first (JOB-33).
+    A row whose name is not known is left out."""
     found = {}
     for r in rows:
         if (name := of(r)) is None: continue
-        g = found.setdefault(name,[name,0,0,0]); g[1] += 1; g[2] += r["answered"]; g[3] += r["interview"]
+        g = found.setdefault(name,[name,0,0,0,0,0,None]); g[1] += 1; g[2] += r["answered"]; g[3] += r["interview"]; g[4] += r["no"]; g[5] += r["waiting"]
+        g[6] = min(filter(None,(g[6],r["events"][0]["sure"] and r["events"][0]["at"][:10])),default=None)
     return sorted(found.values(),key=lambda g:(-g[1],g[0]))
 def chance(line,total,answered):
     """How often the answers would fall on this line at least as much, if they fell on the applications at random (Fisher's exact test)."""
-    _,sent,got,_ = line
+    sent,got = line[1:3]
     return sum(comb(answered,k)*comb(total-answered,sent-k) for k in range(got,min(sent,answered)+1))/comb(total,sent)
 def best(groups):
     """The line that was answered most, when there is enough to say so and it has a name. The groups hold only applications old enough to judge."""
@@ -62,7 +63,7 @@ def applications(c,every,day,since):
         p = by_id[a["id"]]; mine = sorted(m[1:] for m in copies[p["job"]] if m[0]>=p["first_seen"] or m[3]==p["id"]); _,_,_,source,seen = mine[0]; ids = [m[2] for m in mine]
         events = job_day.counted(a["events"]); reached = {e["status"] for e in events}
         answered,first = any(s in reached for s in ANSWERS),events[0]; new = first["sure"] and when(first["at"])>when(since)-timedelta(days=EARLY-1)
-        rows.append(dict(id=a["id"],events=events,first_seen=seen,answered=answered,interview=bool(reached&{"interview","offer"}),new=new,early=new and not answered and a["open"],
+        rows.append(dict(id=a["id"],events=events,first_seen=seen,answered=answered,no="rejected" in reached,waiting=not answered and a["open"],interview=bool(reached&{"interview","offer"}),new=new,early=new and not answered and a["open"],
             source="Jobs you added" if own&set(ids) else BOARDS.get(source) or ("Employers’ own sites" if source in job_sources.COMPANY else "Other sites"),
             resume=resumes.get(p["decided_on"] or p["id"]) or "",family=next((f for i in [a["id"],*ids] if (f:=known[i]["family"])),"")))
     return rows
@@ -73,17 +74,21 @@ def refused(c,cut):
         if not when(at) or when(at)<cut: continue
         for r in set(job_store.words_of(reasons))&set(REASONS)-UNSAID: given.setdefault(r,set()).add(job_store.lead(c,job))
     return sorted(((r,len(jobs)) for r,jobs in given.items()),key=lambda g:(-g[1],list(REASONS).index(g[0])))
-def lacking(c,every,cut):
-    """(skill, good jobs that ask for it), and how many good jobs were compared."""
-    asked,n = Counter(),0
-    missing = dict(c.execute("SELECT id,kw_missing FROM job_ratings WHERE kw_missing IS NOT NULL"))
+def lacking(c,every,cut,shown=False):
+    """(skill, good jobs that ask for it), and how many good jobs were compared. shown, for the page alone (JOB-33): kinds of
+    experience too, each with up to 3 of the jobs. What an AI is told stays as it was."""
+    asked,n,names = {},0,dict(c.execute("SELECT id,title FROM job_postings"))
+    missing = {id:(job_store.words_of(w),[g for g in job_store.words_of(gaps) if "years of " in g] if shown else []) for id,w,gaps in c.execute("SELECT id,kw_missing,rule_gaps FROM job_ratings WHERE kw_missing IS NOT NULL")}
     first = {}
     for p in every: first.setdefault(p["job"],p) if not p["duplicate_of"] else None
     others = {p["id"] for p in every if first.get(p["job"]) is not p}      # another posting of the same job
     for p in every:
         if p["id"] in others or p["dropped"] or p["verdict"] not in ("apply","maybe") or p["id"] not in missing or not when(p["first_seen"]) or when(p["first_seen"])<cut: continue
-        n += 1; asked.update({w.casefold() for w in job_store.words_of(missing[p["id"]])})
-    return sorted(((w,k) for w,k in asked.items() if k>=3),key=lambda g:(-g[1],g[0]))[:5],n
+        n += 1; skills,years = missing[p["id"]]
+        # "3+ years of pruning" and "5+ years of pruning" are one gap.
+        for w in {w.casefold() for w in skills}|{re.sub(r"^\d+\+ years of ","experience in ",g.casefold()) for g in years}: asked.setdefault(w,[]).append([p["id"],names[p["id"]],p["company"]])
+    found = sorted(((w,len(jobs),jobs[:3]) for w,jobs in asked.items() if len(jobs)>=3),key=lambda g:(-g[1],g[0]))[:5]
+    return found if shown else [g[:2] for g in found],n
 
 @router.get("/results")
 def results(day:date,since:Moment,week:Annotated[list[Moment],Query(min_length=4,max_length=4)],authorization:str|None=Header(None)):
@@ -95,7 +100,7 @@ def results(day:date,since:Moment,week:Annotated[list[Moment],Query(min_length=4
         old = [r for r in rows if not r["new"]]      # one sent last week has had no time for an answer, and would count against what the owner tries now
         by = dict(source=lambda r:r["source"],resume=lambda r:r["resume"],soon=soon,family=lambda r:r["family"]); ways = [dict(key=key,lines=grouped(rows,of),best=best(grouped(old,of))) for key,of in by.items()]
         ways[2]["lines"].sort(key=lambda g:[name for _,name in SOON].index(g[0]))
-        times = [d for r in rows if (d := waited(r)) is not None]; skills,compared = lacking(c,every,cut)
+        times = [d for r in rows if (d := waited(r)) is not None]; skills,compared = lacking(c,every,cut,True)
         sent = [when(r["events"][0]["at"]) for r in rows if r["events"][0]["status"]=="applied" and r["events"][0]["sure"]]; ends = [datetime.max.replace(tzinfo=timezone.utc),*map(when,week)]
         return dict(sent=total,answered=sum(r["answered"] for r in rows),interviews=sum(r["interview"] for r in rows),early=sum(r["early"] for r in rows),few=total<FEW,ways=ways,takes=round(median(times)) if len(times)>=TIMED else None,
             refused=refused(c,cut),skills=skills,compared=compared,weeks=[sum(ends[n+1]<=t<ends[n] for t in sent) for n in range(4)])

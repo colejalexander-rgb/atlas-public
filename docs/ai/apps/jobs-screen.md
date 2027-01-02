@@ -21,7 +21,7 @@ Tabs: Jobs, Applied, Resumes, Settings. Jobs opens on Picked. From 900 pixels of
 - Picked and All jobs are each one list that loads 25 at a time, none twice or left out, and keeps its place after opening or deciding. No daily cap and no limit per employer.
 - Worth a look means undecided, not a repeat, listed, rated other than long shot, and within the limits and earlier answers. Order: by chance, with long shots after the others, then local jobs, then dropped or unrated. A filter's omissions are never called missing.
 - A "Not interested" reason teaches the picks for 90 days, by rules the page names: pay at or below the refused pay, senior, same place, or a kind refused three times. Unknown pay is never a reason.
-- The limits stand above the jobs with every rule in words, how many each leaves out (a job counts under its first failed rule) and where to change it. The page never proposes or changes a limit by itself. Title, employer, place and address of a dropped posting are kept only if the title fits, until judged again.
+- The limits stand above the jobs with every rule in words, how many each leaves out (a job counts under its first failed rule) and where to change it. The page never proposes or changes a limit by itself. Title, employer, place and address of a dropped posting are kept only if the title fits or it is suggested (JOB-33).
 - The open job says where pay, drive town and years came from, and says nothing it does not know. What is unknown says so, and the page never says a posting is open.
 - At 390 by 844 the first job and the most urgent due follow-up, with Copy the note, show without a press.
 
@@ -40,9 +40,13 @@ Ten stages, any may follow any. The first time of applying stays. Notes are adde
 
 The page opens on two cards: the **Source document** (the record: how much is checked, what is left as one list, and the name and contact details for the files) and the versions, each with its Word and PDF files. The record holds the owner's work, schooling, certificates and skills, each line checked or to check. Import adds lines to check, drops no text and overwrites nothing. A version is a choice of lines with no text of its own. Only checked lines reach a Word or PDF file, copied as written, and a character the PDF cannot show means no file. The files downloaded for a job are kept with the application and never change. Nothing of it uses AI or an outside request.
 
+## Suggested titles (JOB-33)
+
+[Its spec](../specs/JOB-33.md) binds it. Only Save adds a title.
+
 ## Results (JOB-19)
 
-Read only, each application counted once. No claim from little: under 15 applications are hints, and a group leads only with 8 or more in it and the next, 20 points apart and unlikely by chance (1 in 100). Applications under 14 days old are "still early". A "no" counts as an answer.
+Read only, each application counted once. An AI is told gaps in skills only (JOB-33). No claim from little: under 15 applications are hints, and a group leads only with 8 or more in it and the next, 20 points apart and unlikely by chance (1 in 100). Applications under 14 days old are "still early". A "no" counts as an answer.
 
 ## Settings (JOB-13, JOB-20, JOB-21, JOB-26)
 

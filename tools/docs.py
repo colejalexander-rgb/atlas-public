@@ -60,7 +60,7 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "docs/human/2-Using-Atlas.md":1500,
 }
 # Words in all of docs together. Raise it only on purpose, with the reason in the pull request.
-TOTAL = 102100     # raised from 101000 for the specs of SPEED-05, SERV-06 and FIN-19, which go once they are found live
+TOTAL = 102200     # raised from 101000 for the specs of SERV-06, FIN-19 and JOB-33, which go once they are found live
 # What was retired, as text that would call it current. Retiring something adds a line.
 RETIRED = (
     (r"\bruns?\b[^.\n]{0,30}\bon (the owner's |your |a |the )?Windows (desktop|computer|PC)\b","Atlas runs on the Linux server. The Windows desktop is only the way back"),
