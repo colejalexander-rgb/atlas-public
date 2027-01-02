@@ -11,9 +11,9 @@ function finWhatIf(part,work){
  return finCard('What if',el('p','Try no income, later pay, less spending or temporary earnings. Your records do not change.'),box)
 }
 function finWhatIfBody(part,work){
- if(!part.value)return [...journeyNotes(),el('p','A what-if starts from the runway, and that is not known.'),...finPlanWhy(part)]
+ if(!part.value)return [...journeyMarks(),journeyLinks(),el('p','A what-if starts from the runway, and that is not known.'),...finPlanWhy(part)]
  const p=FinanceLoans,loans=FinanceLoans.loans(fin.files,work.own,{now:work.now,plan:work.plan}),cash=loans.count?loans.cash:null
- const base=p.start(part.value,cash?.value||null,!!cash&&!cash.value),draft=fin.whatif??={},box=el('div',''),out=el('div',''),fields=el('div','');box.className='extra whatif';fields.className='fields';out.role='status'
+ const base=p.start(part.value,cash?.value||null,!!cash&&!cash.value),draft=fin.whatif??={},box=el('div',''),out=el('div',''),fields=el('div','');box.className='extra whatif';const marks=el('div','');fields.className='fields';out.role='status'
  const saved=dollars(base.income)+' a month',buffer=finShown(fin.files['budget-settings']?.safetyBuffer)
  const field=(name,title,value,options,type='text')=>{
   const l=el('label',title),n=el(options?'select':'input','')
@@ -31,6 +31,7 @@ function finWhatIfBody(part,work){
  const money=n=>{const v=String(draft[n]??'').replace(/[$,\s]/g,'');return !v?null:/^(\d{1,8}(\.\d{0,2})?|\.\d{1,2})$/.test(v)?Number(v):NaN}
  const reset=finButton('Reset','Reset the what-if',()=>{fin.whatif={};journey.earn=null;journey.trying=false;box.replaceWith(...finWhatIfBody(part,work));finBox.querySelector('.whatif select')?.focus()})
  function show(){
+  marks.replaceChildren(...journeyMarks())
   const way=income.n.value
   amount.l.hidden=way!=='other';each.l.hidden=first.l.hidden=every.l.hidden=keep.hidden=way!=='pay';last.l.hidden=often.n.value==='once'
   const extra={amount:money('extra'),first:from.n.value,every:often.n.value,last:often.n.value==='once'?'':last.n.value},typed=money('buffer')
@@ -40,7 +41,7 @@ function finWhatIfBody(part,work){
  }
  const doubts=[...new Set([...(cash?.value?cash.doubts:[]),...part.doubts,...(work.end?.value?.distrust||[]).map(endText)])]
  const unsaid=cash&&!cash.value?finPlanWhy(cash,'the Budget card','this card'):[]
- box.append(...journeyNotes(),fields,reset,out,
+ box.append(marks,journeyLinks(),fields,reset,out,
   el('p','Starts from '+(base.dueToday?dollars(part.value.freeCash)+' of cash less cards, less '+dollars(base.dueToday)+' of loan payments due today.':dollars(base.cash)+' of cash less cards.')+' Commitments fall on their days'+(cash?.value?', loan payments until each is paid off':'')+', and '+dollars(base.everyday)+' of everyday spending is spread over each month, as is a monthly income.'),
   ...unsaid,...finWhy({unknown:[],doubts}),el('p','Only this page works it out. Nothing is saved or sent.'))
  show()

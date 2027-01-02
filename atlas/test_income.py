@@ -186,6 +186,7 @@ class Comparison(ApiCase):
         self.keep("gig",name="Made-up deliveries",demand="",money=None,costs=None,minutes=300); p = self.places()["gig"]
         self.assertEqual((1,3000),(p["recorded"]["shifts"],p["recorded"]["hourly"]))
         self.assertEqual(("comparable",15000,3000,True),(p["state"],p["net"],p["hourly"],p["from_shifts"]))
+        self.keep("gig",name="Made-up deliveries",money=None,costs=500,minutes=300); self.assertEqual(14500,self.places()["gig"]["net"])
         self.keep("gig",name="Made-up deliveries",money=100,costs=0,minutes=60); self.assertEqual(100,self.places()["gig"]["net"])      # typed wins
 
     def test_a_loss_stays_a_loss_and_an_ended_one_blocks(self):
@@ -203,7 +204,8 @@ class Comparison(ApiCase):
         self.assertIn("changed somewhere else",self.keep(code=409,revision=1,money=1)["detail"]); self.assertEqual(4000,self.places()["idea"]["net"])
         self.assertIsNone(self.places("2027-01-29")["idea"]["old"]); self.assertEqual(31,self.places("2027-01-30")["idea"]["old"])
         self.clock = datetime.fromisoformat("2027-01-30T12:00:00+00:00").timestamp(); self.keep(money=10000,choice="wait",today="2027-01-30")
-        self.assertEqual(31,self.places("2027-01-30")["idea"]["old"]); self.clock = datetime.fromisoformat(TODAY+"T12:00:00+00:00").timestamp()
+        self.assertEqual(31,self.places("2027-01-30")["idea"]["old"]); self.keep(money=10000,next_test="Other words",today="2027-01-30"); self.assertEqual(31,self.places("2027-01-30")["idea"]["old"])
+        self.keep(money=10000,checked=True,today="2027-01-30"); self.assertIsNone(self.places("2027-01-30")["idea"]["old"]); self.clock = datetime.fromisoformat(TODAY+"T12:00:00+00:00").timestamp()
         self.assertIn("date differs",self.keep(code=422,today="2026-11-01")["detail"])
 
     def test_only_the_owner(self):

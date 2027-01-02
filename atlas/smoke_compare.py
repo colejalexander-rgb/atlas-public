@@ -86,19 +86,23 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"income/compare/idea?today="+day(0),request_id="else",revision=now["revision"],next_test="Typed elsewhere",**{k:now[k] for k in ("plan","name","demand","uncertainty","stop_if","first_days","minutes","money","costs","stop_met","choice")})
     press(idea,"Save"); has(idea,"changed somewhere else"); press(idea,"Save"); has(idea,"$90.00 left after costs")
     expect((side()["next_test"],side()["costs"])==("Typed elsewhere",6000),f"COMPARE-5 a change made elsewhere is lost: {side()}")
-    # A new role starts its own pay, and earnings already tried keep their mark.
+    # The same role keeps the pay typed for it, and earnings already tried keep their mark.
     press(box,"Back to the role: Lamp tester"); posting.get_by_role("button",name="Try its pay in Finance").click(); what.wait_for(); has(what,"before tax")
-    expect(what.get_by_label("Take-home each payday").input_value()=="","a role starts with the pay of the one before")
+    expect(what.get_by_label("Take-home each payday").input_value()=="1200","the pay typed for a role is gone")
     reopen()
 
     # COMPARE-2. A met stop rule takes the preview away.
     idea.get_by_label("The stop rule has been met").check(); press(idea,"Save"); has(idea,"Blocked","marked its stop rule")
+    expect(page.evaluate("!fin.whatif?.extra&&journey.earn===null"),"COMPARE-2 a blocked one stays in the what-if")
     expect(not idea.get_by_role("button",name="Preview in Finance: A service or software idea").count(),"COMPARE-2 a blocked one previews")
     # COMPARE-6. A read that fails keeps what is shown and calls it old. Then back to the role.
     page.route("**/v1/income/compare?**",lambda r:r.abort()); page.evaluate("loadWeigh()"); has(box,"this may be old","Made-up service"); page.unroute("**/v1/income/compare?**")
     press(box,"Read again"); comes(lambda:"may be old" in box.inner_text(),False)
     press(box,"Back to the role: Lamp tester"); has(posting,"Lamp tester","Paper Works")
     expect(posting.get_by_role("button",name="Try its pay in Finance").is_visible(),"COMPARE-6 not back at the role")
+    # Without finance records there is still a way back.
+    page.evaluate("()=>{fin.data=null;finBox.replaceChildren()}"); page.route("**/v1/ledger/screen",lambda r:r.fulfill(json=dict(records=None)))
+    posting.get_by_role("button",name="Try its pay in Finance").click(); fin.get_by_role("button",name="Back to the role: Lamp tester").click(); has(posting,"Paper Works"); page.unroute("**/v1/ledger/screen")
     sign_out(page); expect(page.evaluate("journey.role===null&&weigh.data===null"),"COMPARE-7 signing out leaves it"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Ways to earn are compared on paper, and a role leads to its cash and back")

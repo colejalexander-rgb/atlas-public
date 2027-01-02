@@ -232,7 +232,7 @@ function drawPlans(){
  if(!v){
   v=plans.views={note:el('p',''),again:el('button','Read again'),add:el('button','New experiment'),told:el('p',''),list:el('div','')};v.plan=planForm();v.record=recordForm();v.end=endForm()
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split';v.told.role='status';v.told.tabIndex=-1;v.again.type=v.add.type='button';v.again.onclick=loadPlans;v.add.className='primary check';v.add.onclick=()=>openPlan()
-  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(right,left);plansBox.replaceChildren(v.note,v.again,jobRowOf(jobButton('Compare ways to earn',()=>goIncome('Compare'))),split)
+  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(right,left);plansBox.replaceChildren(v.note,v.again,jobRowOf(jobButton('Compare ways to earn',()=>turnTo('Compare'))),split)
  }
  v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'Paper only · No purchases'
  v.again.hidden=!plans.lost

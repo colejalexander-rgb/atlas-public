@@ -7,7 +7,7 @@ const CHOICE=[['','Not decided'],['go','Go on'],['wait','Wait'],['drop','Drop']]
 const STATE={comparable:'Comparable',inconclusive:'Inconclusive',blocked:'Blocked'}
 async function loadWeigh(){
  const current=session,mine=++weigh.asked,old=()=>current!==session||mine!==weigh.asked
- try{const d=await api('income/compare?today='+today(),undefined,false,10);if(old())return;if(!d.slots)throw Error('Atlas sent nothing to show.');weigh.data=d;weigh.lost='';weigh.read=new Date().toLocaleTimeString()}
+ try{const d=await api('income/compare?today='+today(),undefined,false,10);if(old())return;if(!d.slots)throw Error('Atlas sent nothing to show.');weigh.data=d;weigh.lost='';weigh.read=new Date().toLocaleTimeString();dropStale(d)}
  catch(e){if(old())return;weigh.lost=e.message}
  drawWeigh()
 }
@@ -33,9 +33,9 @@ function sideCard(slot){
  const held=s=>({plan:s.plan,name:s.name,demand:s.demand,uncertainty:s.uncertainty,next_test:s.next_test,stop_if:s.stop_if,choice:s.choice,first_days:String(s.first_days??''),minutes:String(s.minutes??''),money:inDollars(s.money),costs:inDollars(s.costs),stop_met:s.stop_met}),was={}
  const fill=(s,all)=>{for(const [k,value] of Object.entries(held(s))){const x=n[k];if(!x)continue;const at=k==='stop_met'?'checked':'value';if(all||x[at]===was[k])x[at]=value;was[k]=value}}
  const f=gigForm('Write it down','Save',async()=>{
-  const current=session,body={revision:known,stop_met:n.stop_met.checked,choice:n.choice.value}
+  const current=session,body={revision:known,stop_met:n.stop_met.checked,choice:n.choice.value,checked:seen.checked}
   for(const k of ['plan','name','demand','uncertainty','next_test','stop_if'])body[k]=n[k]?n[k].value.trim():''
-  body.first_days=wholeOf(n.first_days,3);body.minutes=wholeOf(n.minutes,6);body.money=centsOf(n.money,0);body.costs=centsOf(n.costs,0)
+  body.first_days=wholeOf(n.first_days,3);body.minutes=wholeOf(n.minutes,5);body.money=centsOf(n.money,0);body.costs=centsOf(n.costs,0)
   try{await resaleWithin(api('income/compare/'+slot+'?today='+today(),body))}
   catch(e){
    if(current!==session)return
@@ -46,13 +46,14 @@ function sideCard(slot){
    fill(now,false);known=now.revision;throw Error('This was changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
   }
   if(current!==session)return
-  edited=false;await loadWeigh();return weigh.lost?'Saved. It could not be read again yet.':'Saved.'
+  edited=false;seen.checked=false;await loadWeigh();return weigh.lost?'Saved. It could not be read again yet.':'Saved.'
  }),n={},b=f.fields
  if(slot==='experiment')n.plan=choice(b,'Which experiment',['','Choose'])
  n.name=resaleField(b,slot==='experiment'?'Name (empty uses the experiment’s)':'Name','',120,true);n.demand=longField(b,'Evidence that someone pays')
- n.money=resaleField(b,'Money it would bring in, $','decimal',12);n.costs=resaleField(b,'Costs, $','decimal',12);n.minutes=resaleField(b,'Your time, minutes','numeric',7);n.first_days=resaleField(b,'Days to first money','numeric',3)
+ n.money=resaleField(b,'Money it would bring in, $','decimal',12);n.costs=resaleField(b,'Costs, $','decimal',12);n.minutes=resaleField(b,'Your time, minutes','numeric',5);n.first_days=resaleField(b,'Days to first money','numeric',3)
  n.uncertainty=longField(b,'What is uncertain');n.next_test=longField(b,'Next free test');n.stop_if=longField(b,'Stop rule')
  const l=el('label',''),t=el('input','');t.type='checkbox';l.className='tick wide';l.append(t,el('span','The stop rule has been met'));b.append(l);n.stop_met=t
+ const again=el('label',''),seen=el('input','');seen.type='checkbox';again.className='tick wide';again.append(seen,el('span','I checked these figures again today'));b.append(again)
  n.choice=choice(b,'Your choice',...CHOICE)
  if(slot==='gig')b.append(el('p','Leave money and costs empty to use your GigCheck shifts.'))
  f.end();f.box.oninput=f.box.onchange=()=>{edited=true;f.said.textContent=''}
@@ -86,10 +87,12 @@ function drawWeigh(){
  }
  v.note.textContent=weigh.lost?'Read at '+weigh.read+'. Not updated, so this may be old. '+weigh.lost:'Paper only. No hoped-for money is counted in your cash.'
  v.again.hidden=!weigh.lost
- v.back.replaceChildren(jobRowOf(jobButton('Back to experiments',()=>goIncome('Experiments')),...(journey.role?[backToRole()]:[])))
+ v.back.replaceChildren(jobRowOf(jobButton('Back to experiments',()=>turnTo('Experiments')),...(journey.role?[backToRole()]:[])))
  d.slots.forEach((s,i)=>v.cards[i].draw(s,d.experiments))
 }
 // ─── The way from a role to its cash, and back ──────────────────────────────
+// A press that changes the page keeps the keyboard at the open view.
+function turnTo(view){goIncome(view);[...income.tabs.children].find(b=>b.ariaCurrent==='true')?.focus()}
 const backToRole=()=>jobButton('Back to the role: '+flat(journey.role.title),()=>goNeed({kind:'job',id:journey.role.id}))
 function openWhatIf(){goApp('Finance',()=>fin.data?.records&&fin.whatifOpen?fin.whatifOpen():null)}
 function openWeigh(){
@@ -98,21 +101,28 @@ function openWeigh(){
 }
 // The posting's own button. Only its pay as listed is shown in Finance, and nothing of Finance comes back.
 function tryPay(o,p){
- const b=jobButton('Try its pay in Finance',()=>{journey.role={id:hunt.open,title:o.title,company:o.company,pay:p.pay};journey.trying=true
-  const draft=fin.whatif??={};for(const k of ['amount','each','first','every','keep'])delete draft[k];draft.income='pay';openWhatIf()},'try pay')
+ const b=jobButton('Try its pay in Finance',()=>{if(journey.role?.id!==hunt.open)for(const k of ['amount','each','first','every','keep'])delete fin.whatif?.[k]
+  journey.role={id:hunt.open,title:o.title,company:o.company,pay:p.pay};journey.trying=true
+  const draft=fin.whatif??={};draft.income='pay';openWhatIf()},'try pay')
  return b
 }
 // One earning, in place of any before it, so that a second press does not count it twice.
 function previewCash(s){
  const when=new Date();when.setDate(when.getDate()+Math.max(1,s.preview.days))
- journey.earn={name:s.name};Object.assign(fin.whatif??={},{extra:(s.preview.cents/100).toFixed(2),from:localDay(when.getTime()),often:'once',last:''});openWhatIf()
+ journey.earn={slot:s.slot,name:s.name,cents:s.preview.cents};Object.assign(fin.whatif??={},{extra:(s.preview.cents/100).toFixed(2),from:localDay(when.getTime()),often:'once',last:''});openWhatIf()
 }
-// What the what-if card says about where its figures came from.
-function journeyNotes(){
- const r=journey.role,e=journey.earn,out=[]
- if(r&&journey.trying)out.push(el('p','Trying pay for '+flat(r.title)+' at '+flat(r.company)+'. Pay listed: '+flat(r.pay||'not given')+'. Type what you would take home and your first payday.'))
- if(e)out.push(el('p','Temporary earnings come from “'+flat(e.name)+'” on paper, before tax. Lower them for tax, and leave them out if that money is already in your balance or saved income.'))
- out.push(jobRowOf(jobButton('Compare ways to earn meanwhile',openWeigh),...(r?[backToRole()]:[])))
+// A place that is blocked or corrected after its preview takes its earlier figure out of the what-if.
+function dropStale(d){
+ const e=journey.earn,s=e&&d.slots.find(s=>s.slot===e.slot);if(!e||s?.preview?.cents===e.cents)return
+ for(const k of ['extra','from','often','last'])delete fin.whatif?.[k]
+ journey.earn=null;fin.whatifOpen?.()
+}
+// What the what-if card says about where its figures came from, only while they are in it.
+function journeyMarks(){
+ const r=journey.role,e=journey.earn,held=fin.whatif||{},out=[]
+ if(r&&journey.trying&&held.income==='pay')out.push(el('p','Trying pay for '+flat(r.title)+' at '+flat(r.company)+'. Pay listed: '+flat(r.pay||'not given')+'. Type what you would take home and your first payday.'))
+ if(e&&held.extra)out.push(el('p','Temporary earnings started from “'+flat(e.name)+'” on paper, '+dollarsOf(e.cents)+' before tax. Lower them for tax, and leave them out if that money is already in your balance or saved income.'))
  return out
 }
+const journeyLinks=()=>jobRowOf(jobButton('Compare ways to earn meanwhile',openWeigh),...(journey.role?[backToRole()]:[]))
 function forgetWeigh(){weigh.asked++;Object.assign(weigh,{data:null,lost:'',read:'',views:null});Object.assign(journey,{role:null,trying:false,earn:null});fin.whatifOpen=null;compareBox.replaceChildren()}
