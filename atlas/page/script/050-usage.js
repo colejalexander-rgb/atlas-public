@@ -62,20 +62,29 @@ function fileUsage(){
  }
  return box
 }
-function usageView(u,owner){
- const out=[el('h2','Usage by task'),el('p','Two separate counts: what you typed in from real sessions, and what agents did here. Missing figures read unknown.')]
+// What agents did, for the fold "Agent work". A figure that was never recorded is left out, never shown as zero.
+const minutes=ms=>(ms/60000).toFixed(1)
+function usageTotals(rows){
+ return rows.map(u=>item(u.provider+' · '+(u.simulated===false?'real AI':'pretend AI'),u.passed+' of '+u.attempts+' passed',
+  [['Input ',u.fresh_tokens],['Cached ',u.cached_tokens],['Output ',u.output_tokens]].filter(([,v])=>v!=null).map(([k,v])=>k+count(v)).concat(u.duration_ms==null?[]:['Minutes '+minutes(u.duration_ms)]).join(' · ')||'Tokens and time not recorded'))
+}
+function usageByTask(u){
+ const out=[el('h3','By task'),el('p','Two separate counts: what you typed in from real sessions, and what agents did here. Missing figures read unknown.')]
  const line=(g,source)=>item(g.task+' · '+g.provider+(g.model?' · '+g.model:''),source,
   many(g.attempts,'attempt')+' · '+g.passed+' passed · '+g.failed+' failed · '+(g.accepted==null?'acceptance unknown':g.accepted?'accepted':'not accepted'),
-  'Input '+count(g.fresh_tokens)+' · Cached '+count(g.cached_tokens)+' · Output '+count(g.output_tokens)+' · Minutes '+(g.duration_ms==null?'unknown':(g.duration_ms/60000).toFixed(1)))
+  'Input '+count(g.fresh_tokens)+' · Cached '+count(g.cached_tokens)+' · Output '+count(g.output_tokens)+' · Minutes '+(g.duration_ms==null?'unknown':minutes(g.duration_ms)))
  out.push(...u.typed.map(g=>line(g,'typed in')),...u.ledger.map(g=>line(g,g.simulated?'not a real AI':'real AI')))
  if(overview.older_tasks)out.push(el('p','The count by task leaves out '+many(overview.older_tasks,'older job')+'. The totals by provider hold every one.'))
  if(!u.typed.length&&!u.ledger.length)out.push(el('p','Nothing logged yet.'))
+ return out
+}
+// The newest entries typed in. The owner takes one out from here.
+function usageEntries(u,owner){
+ const out=u.entries.length?[el('h3','Latest typed entries')]:[]
  for(const e of u.entries.slice(0,10)){
   out.push(item(e.task+' · '+e.provider,new Date(e.observed_at).toLocaleString(),'Result '+(e.outcome||'unknown')+' · effort '+(e.effort||'unknown')))
   if(owner)out.push(action('Remove entry '+e.id,()=>api('usage/'+e.id+'/remove',{})))
  }
- // Made once, so Refresh cannot empty what is half filled.
- if(owner){if(!usageForms.children.length)usageForms.append(usageForm(),fileUsage());out.push(usageForms)}
  return out
 }
 const usageForms=el('div',''),domainBox=el('div','')
@@ -100,18 +109,6 @@ function usageForm(){
  form.append(el('p','Leave a box empty if you do not know it. An empty time means now.'),action('Save usage entry',send))
  return box
 }
-function historyView(hosts){
- const out=[el('h2','Host history'),el('p','Hourly readings by UTC day. Hours in a planned shutdown are left out.')]
- const figures=p=>'CPU '+(p.cpu_avg==null?'unavailable':p.cpu_avg+'%')+' · Memory '+(p.memory_avg==null?'unavailable':p.memory_avg+'%')+' · Disk peak '+(p.disk_max==null?'unavailable':p.disk_max+'%')+
-  ' · Backup '+(p.backup_failed==null?'unavailable':p.backup_failed?'failed at least once':'no failures')
- const up=p=>p.up_pct==null?'unavailable':'reported up '+p.up_pct+'% of hours'
- for(const h of hosts){
-  const name=h.source+(h.simulated?' · includes sample data':''),seen=p=>p.hours_seen+' of '+p.hours_expected+' hours reported'
-  out.push(item(name+' · last 7 days',up(h.this_week),seen(h.this_week),figures(h.this_week)),item(name+' · 7 days before',up(h.last_week),seen(h.last_week),figures(h.last_week)))
-  for(const d of h.daily.slice(0,3))out.push(item(h.source+' · '+d.date,up(d),d.hours_seen+' of '+d.hours_expected+' hours reported',figures(d)))
- }
- return out
-}
 function radioView(r,owner){
  const out=[el('h2','Radio scanner · receive only'),el('p','Decoded public alert headers. No audio is kept. A missing signal does not mean no alert was issued.')]
  for(const x of r.receivers)out.push(item(x.name+(x.simulated?' · sample data':''),x.state,'Last heard from '+new Date(x.heard_at).toLocaleString()))
@@ -119,14 +116,6 @@ function radioView(r,owner){
  if(owner)for(const x of r.receivers)out.push(action('Forget '+x.name,()=>api('radio/forget',{receiver:x.name},true)))
  for(const e of r.events)out.push(item(e.event+' · '+e.source+(e.simulated?' · sample data':''),e.active?'in effect':'ended','Areas '+e.areas.join(', ')+' · heard '+new Date(e.heard_at).toLocaleString()+' · '+e.times+'×','Ends '+new Date(e.ends_at).toLocaleString()))
  if(owner&&r.events.length)out.push(action('Clear alert history',()=>api('radio/clear',{},true)))
- return out
-}
-function compareView(x){
- const c=x.combined,out=[el('h2','This month, side by side'),el('p','Month '+x.month+'. Cost is what you typed in. The API figure is an estimate and is not money spent.')]
- for(const p of x.providers)out.push(item(p.provider,usd(p.subscription_cents),
-  many(p.attempts,'attempt')+' · '+p.failed+' failed · '+many(p.retries,'retry','retries')+' · '+p.rework+' reworked · '+p.accepted_alone+' accepted on its own',
-  'API equivalent '+usd(p.api_equivalent_cents)+' from '+many(p.typed_entries,'typed entry','typed entries')))
- out.push(item('Combined',usd(c.subscription_cents),many(c.accepted,'accepted feature')+', '+c.mixed+' of them shared between providers','Cost per accepted feature '+usd(c.cost_per_feature_cents)))
  return out
 }
 // The box is redrawn at every check, so which older days are open is remembered here.

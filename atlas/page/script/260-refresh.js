@@ -23,7 +23,6 @@ async function refresh(first){
  ws.append(servicesBox)
  if(can('owner'))ws.append(serviceFormBox)
  showNotices(data);ws.append(noticesBox)
- if(overview.history?.length)ws.append(...historyView(overview.history))
  if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))
  place('Status')
  const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
@@ -41,16 +40,7 @@ async function refresh(first){
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...projectsView())
  place('Development')
- ws.append(el('h2','AI usage by agents'))
- if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
- for(const u of overview.usage){
-  ws.append(el('strong',u.provider+' · '+(u.simulated===false?'real AI':'pretend AI')+' · '+u.passed+' of '+u.attempts+' passed'),
-   el('p','Input '+count(u.fresh_tokens)+' · Cached '+count(u.cached_tokens)+' · Output '+count(u.output_tokens)+' · Milliseconds '+count(u.duration_ms)))
- }
- if(overview.fuel){showFuel(overview.fuel,overview.costs||[],can('owner'));ws.append(fuelBox)}
- if(overview.costs)ws.append(...costView(overview.costs,can('owner')))
- if(overview.usage_log)ws.append(...usageView(overview.usage_log,can('owner')))
- if(overview.compare)ws.append(...compareView(overview.compare))
+ ws.append(...usagePage(data))
  place('Usage')
  const panel=el('section','')
  const button=el('button','Check sample workflows')

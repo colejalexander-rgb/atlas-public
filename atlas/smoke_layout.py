@@ -84,7 +84,10 @@ with tempfile.TemporaryDirectory() as d:
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):
                             if app: open_app(page,app)
-                            if name=="Usage" and not page.get_by_label("Provider",exact=True).is_visible(): page.get_by_text("Add a reading").click()
+                            if name=="Usage":
+                                for title in ("Add or change","Agent work","How the cost adds up","Add a reading"):
+                                    one=page.locator("summary",has_text=re.compile("^"+title+"$")).first
+                                    if one.evaluate("n=>!n.parentElement.open"): one.click()
                             note(f"{width} {theme} {app or name}",page.evaluate(CHECK,width<700)+page.evaluate(LISTS))
             # The letters of another system are wider. A long computer name still fits on the smallest phone.
             page.set_viewport_size({"width":320,"height":844}); tab(page,"Status").click(); page.evaluate("document.body.style.letterSpacing='1px'")
