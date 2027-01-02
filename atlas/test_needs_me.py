@@ -1,5 +1,5 @@
 """TICK-6 and TICK-7: what is listed as waiting on the owner, and what the phone is told. GitHub is made up."""
-import json, unittest
+import json, threading, unittest
 from unittest.mock import patch
 import needs_me, push, repo_tickets
 from core import store
@@ -78,6 +78,23 @@ class NeedsMe(Case):
         with patch.object(needs_me,"words",side_effect=OSError):
             with self.assertRaises(OSError): needs_me.tick()
         needs_me.tick(); self.assertEqual([TASK],self.told())
+
+    def test_a_look_that_waits_for_another_write_leaves_the_phones_free(self):
+        self.switch(True); self.review("a")
+        writing,done = threading.Event(),threading.Event()
+        def write():
+            with store(): writing.set(); done.wait(20)
+        other = threading.Thread(target=write); other.start(); writing.wait(5)
+        look = threading.Thread(target=needs_me.tick); look.start(); look.join(1)
+        free = push._lock.acquire(timeout=1)
+        if free: push._lock.release()
+        done.set(); other.join(); look.join()
+        self.assertTrue(free); self.assertEqual([TASK],self.told())
+
+    def test_what_already_waits_at_github_when_switched_on_is_not_told(self):
+        self.list(); self.answers = [[self.waiting_pull(2)]]; self.switch(True)
+        self.clock += needs_me.BACKGROUND; needs_me.tick()
+        self.assertEqual([],self.told())
 
     def test_a_failed_reading_is_not_tried_again_for_half_an_hour(self):
         import httpx

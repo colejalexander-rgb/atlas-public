@@ -14,6 +14,7 @@ from core import Request, authenticate, fail, mutate, store
 router = APIRouter(prefix="/v1/needs-me")
 BACKGROUND = 30*60      # seconds between readings of GitHub that no open page asked for
 _looking = threading.Lock()      # one look at a time, or an older one could forget what a newer one told
+_unread = set()
 # The notice names the kind only: a lock screen and a sign-in that may only read see it.
 KINDS = dict(approval="an approval",task="a task",feature="a feature",proposal="a proposal",update="an update",pr="a pull request")
 TODO = dict(state="unknown",why="Your to-do list is in your private notes. Atlas has no key for them, which needs your yes.")
@@ -25,7 +26,7 @@ def approvals(c,practice):
     return [item("approval:"+a["id"],f"Allow {a['action']} {a['target']}","Asked by "+a["actor"]) for a in controls.listing(c,"owner")
             if a["status"]=="waiting" and (practice or a["action"] not in ("restart","dns-pause"))]
 def tasks(c,practice):
-    """The same cases in which the page says that a task needs the owner (jobState in 120-agent-ways.js)."""
+    """The cases in which the page says that a task needs the owner (jobState in 120-agent-ways.js), also while it is held back."""
     out = []
     for id, in c.execute("SELECT id FROM tasks WHERE status NOT IN ('accepted','cancelled') ORDER BY rowid").fetchall():
         t = core.task(c,id)
@@ -74,8 +75,11 @@ def recorded(c):
     parts = (("approvals",lambda:approvals(c,practice)),("tasks",lambda:tasks(c,practice)),("features",lambda:features(c,practice)),
              ("proposals",lambda:proposals(c)),("updates",lambda:update(c)))
     for name,part in parts:
-        try: out[name] = part()
-        except Exception as error: out[name] = None; print("Needs me, unread:",name,type(error).__name__,file=sys.stderr)
+        try: out[name] = part(); _unread.discard(name)
+        except Exception as error:
+            out[name] = None
+            if name not in _unread: print("Needs me, unread:",name,type(error).__name__,file=sys.stderr)      # said once, not at every look
+            _unread.add(name)
     return out
 def pulls(changes,state):
     """The open changes whose title says that they wait for the owner."""
@@ -100,12 +104,14 @@ def view(c,waiting_pulls,github):
     return dict(waiting=found+waiting_pulls,unread=unread,github=github,todo=TODO,
         notify=dict(on=bool(kept and kept.get("on")),phones=len(push.status()["devices"]) if kept is not None else 0))
 
-def current():
-    """What waits now, by source. None for a source that could not be read whole."""
+def current(fresh=False):
+    """What waits now, by source. None for a source that could not be read whole. fresh: do not go by an earlier reading."""
     import repo_tickets
     with store(False) as c: parts = recorded(c)
     live = repo_tickets.asking()
-    repo_tickets.refresh(live,BACKGROUND)
+    if fresh:
+        with repo_tickets._lock: repo_tickets._held["read"] = None
+    repo_tickets.refresh(live,0 if fresh else BACKGROUND)
     with repo_tickets._lock:
         at = repo_tickets._held["read"]
         good = live and not repo_tickets._held["trouble"] and not repo_tickets._held["more"] and at is not None and 0<=core.now()-at<BACKGROUND+repo_tickets.FRESH
@@ -116,30 +122,41 @@ def words(new):
     """One line for each kind of what is new, with how many."""
     kinds = [x["key"].split(":",1)[0] for x in new]
     return [f"Started waiting for you: {KINDS[k] if kinds.count(k)==1 else f'{kinds.count(k)} of the kind '+KINDS[k].split(' ',1)[1]}. See Development" for k in dict.fromkeys(kinds)]
-def tick():
+def compared(kept,now):
+    """What was seen before, what is seen now and what of that is new."""
+    before = dict(kept.get("seen") or {}); seen,new = dict(before),[]
+    for source,found in now.items():
+        if found is None: continue
+        if source in seen: new += [x for x in found if x["key"] not in seen[source]]
+        seen[source] = [x["key"] for x in found]
+    return before,seen,new
+def tick(fresh=False):
     """Tell once what has started to wait since the last look. The first look of a source only remembers it."""
     import push
     if not push.file().is_file() or not (held() or {}).get("on"): return
     with _looking:
-        now = current()
+        now = current(fresh)
         with push._lock:
             kept = held()
             if not kept or not kept.get("on"): return      # switched off meanwhile
-            before = dict(kept.get("seen") or {}); seen,new = dict(before),[]
-            for source,found in now.items():
-                if found is None: continue
-                if source in seen: new += [x for x in found if x["key"] not in seen[source]]
-                seen[source] = [x["key"] for x in found]
+            before,seen,new = compared(kept,now)
             if seen==before: return
             if not new: return keep(seen=seen)
-            # Both or neither: a notice that is not stored is tried again, and one that is stored is not repeated.
-            try:
-                with store() as c:
+        # Both or neither: a notice that is not stored is tried again, and one that is stored is not repeated. The database
+        # comes before the phones' lock, as in the switch, and the lock is never held while waiting for another write.
+        before = None
+        try:
+            with store() as c:
+                with push._lock:
+                    kept = held()
+                    if not kept or not kept.get("on"): return
+                    before,seen,new = compared(kept,now)
                     c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,'needs',?)",(core.now(),json.dumps(words(new))))
                     keep(seen=seen)
-            except Exception:
+        except Exception:
+            if before is not None:
                 with contextlib.suppress(Exception): keep(seen=before)
-                raise
+            raise
 
 class Notify(Request):
     on:bool
@@ -153,6 +170,6 @@ def notify(req:Notify,authorization:str|None=Header(None)):
         return dict(on=req.on)
     result = mutate(authorization,"owner","needs-me:notify",req,op)
     if req.on:
-        try: tick()      # what waits at this moment counts as known
+        try: tick(fresh=True)      # what waits at this moment counts as known
         except Exception as error: print("Needs me:",type(error).__name__,file=sys.stderr)
     return result
