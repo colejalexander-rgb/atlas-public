@@ -114,7 +114,7 @@ def current(fresh=False):
         at = repo_tickets._held["read"]
         good = live and not repo_tickets._held["trouble"] and not repo_tickets._held["more"] and at is not None and 0<=core.now()-at<BACKGROUND+repo_tickets.FRESH
         if fresh: good = good and at>=asked      # only a reading made now says what already waits
-        waiting = pulls(repo_tickets._held["changes"],None) if good else None
+        waiting = pulls(repo_tickets.open_changes(),None) if good else None
     return dict(parts,github=waiting)
 
 def words(new):

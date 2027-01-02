@@ -120,7 +120,35 @@ class ClosedLists(Case):
         self.assertEqual(["1","2"],[r.url.params["page"] for r in self.pulls_asked()])
         slow[0] = False; self.every.clear(); self.clock += repo_tickets.AGAIN
         d = self.list(); self.assertEqual(([],"asked"),(d["missing"],d["tickets"][0]["state"]))
-        self.assertEqual(["2","3"],[r.url.params["page"] for r in self.pulls_asked()])      # not from the start
+        self.assertEqual(["2","3","1"],[r.url.params["page"] for r in self.pulls_asked()])      # on from there, then the top once more
+    def test_a_merge_or_a_reopening_between_two_parts_of_a_read_is_not_lost(self):
+        """Page 3 is slow the first time. Then one entry leaves the list and one change is merged."""
+        every = self.many(80); slow = [True]
+        def pages(request):
+            page = int(request.url.params["page"])
+            if page==3 and slow[0]: self.clock += repo_tickets.WHOLE+1
+            return httpx.Response(200,json=every[(page-1)*25:page*25])
+        tickets = [issue(n,created_at="2026-01-01T00:00:00Z") for n in (1,2)]
+        self.answers = [tickets]; self.pulls = pages
+        every[50]["body"] = "## User outcome and scope\n\nIssue 2"
+        self.list(); slow[0] = False; del every[10]
+        every.insert(0,pull(2000,"Issue 1","2027-01-02T00:00:00Z",updated_at="2027-01-02T00:00:00Z"))
+        del every[1]
+        self.clock += repo_tickets.AGAIN
+        d = self.list()
+        self.assertEqual([[2000],[every[next(i for i,x in enumerate(every) if "Issue 2" in x["body"])]["number"]]],[[c["number"] for c in t["changes"]] for t in d["tickets"]])
+    def test_a_list_that_fails_after_a_good_reading_says_so(self):
+        self.answers = [[issue(1),issue(2)]]; self.pulls = [pull(40,"Issue 1","2026-12-31T10:00:00Z")]
+        self.assertEqual("asked",self.list()["tickets"][1]["state"])
+        self.pulls = lambda r:httpx.Response(500); self.clock += repo_tickets.FRESH
+        with patch.object(repo_tickets.follow,"installed",lambda c:f"{40:040x}"): d = self.list()
+        self.assertEqual(["installed","unknown"],[t["state"] for t in d["tickets"]]); self.assertTrue(d["missing"])
+        self.assertIn("Newer",d["tickets"][0]["note"])
+    def test_a_change_merged_between_the_two_requests_is_not_still_waiting(self):
+        self.answers = [[issue(1),pull(40,"Issue 1",title="Waits for the owner: x")]]
+        self.pulls = [pull(40,"Issue 1","2026-12-31T10:00:00Z",title="Waits for the owner: x")]
+        d = self.list()
+        self.assertEqual(("merged",[]),(d["tickets"][0]["state"],[w for w in d["needs"]["waiting"] if w["key"].startswith("pr:")]))
     def test_what_was_read_is_not_downloaded_again(self):
         self.answers = [[issue(1,created_at="2026-01-01T00:00:00Z")]]; self.pulls = self.many(60)
         self.list(); self.assertEqual(3,len(self.pulls_asked()))

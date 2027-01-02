@@ -133,11 +133,16 @@ def closed_pull(items,x):
 def follow_list(client,until,held,path,floor,keep):
     """Bring one closed list up to date, newest change first: back to what was read before, or else to floor. Each page
     that arrives is kept, and an unfinished read goes on from there the next time. True when pages arrived and more are left."""
-    job,got = held["job"],False
-    if not job:
+    job,got = held["job"],0
+    def new(stop,deep): return dict(page=1,stop=stop,deep=deep,newest=None,etag=None,got=0)
+    resumed = bool(job) and job["deep"]
+    if job:
+        # An entry that left the list since then moved the others up: one page is read again, if that still gets further.
+        if job["got"]>1: job["page"] = max(1,job["page"]-1)
+    else:
         # Deeper than last time: an old ticket was opened again.
         deeper = held["mark"] is not None and floor<min(held["reach"],held["asked"])      # not again when the page limit ended it
-        job = dict(page=1,stop=floor if deeper or held["mark"] is None else held["mark"],deep=deeper or held["mark"] is None,newest=None,etag=None)
+        job = new(floor if deeper or held["mark"] is None else held["mark"],deeper or held["mark"] is None)
     try:
         while True:
             if core.now()>=until: raise Trouble("unreachable")
@@ -146,8 +151,8 @@ def follow_list(client,until,held,path,floor,keep):
             if found is None: break
             stamps = [stamp(x["updated_at"]) for x in found]
             for x in found: keep(held["items"],x)
-            if job["page"]==1: job.update(newest=max(stamps,default=job["stop"]),etag=etag)
-            job["page"] += 1; got = True
+            if job["page"]==1 and job["newest"] is None: job.update(newest=max(stamps,default=job["stop"]),etag=etag)
+            job["page"] += 1; got += 1
             short = len(found)<SMALL
             if short or min(stamps)<job["stop"] or job["page"]>DEEPEST:
                 # With a gap too long to close, only what was just read counts as complete.
@@ -155,26 +160,33 @@ def follow_list(client,until,held,path,floor,keep):
                 elif job["deep"] or min(stamps)>=job["stop"]: held["reach"] = min(stamps)
                 held.update(mark=job["newest"],etag=job["etag"])
                 if job["deep"]: held["asked"] = job["stop"]
-                break
+                if not resumed: break
+                # Read over several times: what changed meanwhile is at the top.
+                resumed,job = False,new(held["mark"],False)
             held["job"] = job
         held.update(job=None,trouble=None)
     except (KeyError,TypeError,ValueError,AttributeError): held.update(job=None,trouble="broken")
     except Trouble as e:
         held["trouble"] = str(e)
         if str(e)=="broken": held["job"] = None
-    return got and held["job"] is not None and held["trouble"]!="limit"
+    if held["job"]: held["job"]["got"] = got
+    return bool(got) and held["job"] is not None and held["trouble"]!="limit"
 
 def read_closed(client,until):
     """The closed lists. What they fail to give never hides the open tickets."""
-    soon = follow_list(client,until,_held["issues"],"issues",core.now()-DONE,closed_issue)
+    # Half of the time that is left at most, so that a slow list of tickets does not keep the changes from being read.
+    soon = follow_list(client,core.now()+(until-core.now())/2,_held["issues"],"issues",core.now()-DONE,closed_issue)
     if _held["issues"]["trouble"]=="limit": _held["pulls"]["trouble"] = "limit"; return soon
     # Changes that name a ticket are no older than the ticket.
-    floor = min([stamp(t["opened_at"]) for t in [*_held["tickets"],*recently_closed()]]+[core.now()-DONE])
+    floor = min([stamp(t["opened_at"]) for t in [*_held["tickets"],*recently_closed()]] or [core.now()-DONE])
     return follow_list(client,until,_held["pulls"],"pulls",floor,closed_pull) or soon
 
 def recently_closed():
     now,open_now = core.now(),{t["number"] for t in _held["tickets"]}
     return [t for n,t in sorted(_held["issues"]["items"].items()) if n not in open_now and now-stamp(t["closed_at"])<DONE]
+def open_changes():
+    """The open changes, less those already read as merged a moment later."""
+    return [x for x in _held["changes"] if x["number"] not in _held["pulls"]["items"]]
 def complete(held): return held["mark"] is not None and not held["job"] and not held["trouble"]
 
 def refresh(live,most=0,force=False):
@@ -219,13 +231,14 @@ def view(live,commit=None):
     now,at = core.now(),_held["read"]
     current = live and not _held["trouble"] and at is not None and 0<=now-at<FRESH
     merged,ended = _held["pulls"],_held["issues"]
-    changes = sorted({**merged["items"],**{x["number"]:x for x in _held["changes"]}}.values(),key=lambda x:x["number"])
+    changes = sorted([*merged["items"].values(),*open_changes()],key=lambda x:x["number"])
     # While merged changes are missing, no ticket without one is said to be only asked for.
     since = merged["reach"] if complete(merged) else float("inf")
     until = installed_until(changes,commit)
     planned = {n for t in _held["tickets"] for n in t["plans"]}
     def told(t,closed):
         got = state_of(t,changes,until,since,planned,closed)
+        if got and got["changes"] and got["state"] in ("merged","installed","live") and not complete(merged): got["note"] = got["note"] or "Newer changes may be missing."
         return got and dict({k:v for k,v in t.items() if k!="plans"},**got)
     missing = []
     if at is not None and not complete(merged): missing.append("Merged changes could not all be read yet, so how far a ticket is may be unknown.")
@@ -242,6 +255,6 @@ def listing(authorization:str|None=Header(None)):
     with store(False) as c:      # closed before GitHub is asked
         authenticate(c,authorization,"owner"); commit = follow.installed(c)
     live = asking(); refresh(live)
-    with _lock: found = view(live,commit); waiting = needs_me.pulls(_held["changes"],found["state"])
+    with _lock: found = view(live,commit); waiting = needs_me.pulls(open_changes(),found["state"])
     # A list that was cut off may miss a change that waits.
     with store(False) as c: return dict(found,needs=needs_me.view(c,waiting,"unknown" if found["more"] and found["state"]=="current" else found["state"]))
