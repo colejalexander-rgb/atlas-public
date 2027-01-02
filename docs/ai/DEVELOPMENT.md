@@ -61,7 +61,7 @@ Before adopting look at the license, maintenance, security, data leaving the hos
 
 ## The weekly read
 
-The checks cannot tell whether a sentence is still true, so once a week an assistant reads. A scheduled task in the owner's Claude project starts it.
+The checks cannot tell whether a sentence is still true, so once a week an assistant reads, as the [Documentation helper](roles/documentation.md). A scheduled task in the owner's Claude project starts it, and another starts the weekly [code review](roles/code-review.md).
 
 1. List what was merged to main in the last seven days, and what of it the owner sees, switches or does.
 2. Compare the pages with that and with the running Atlas, as far as you can read it. What you cannot see stays unverified.
