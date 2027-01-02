@@ -68,7 +68,7 @@ def decided_since(c,since):
 LIMITS = ("limit_pay","limit_years","limit_drive","limit_title")
 _titles = (None,{})      # (the title settings, {title: what they say about it})
 def title_rules(s):
-    """gate.title_exclusion under these settings, asked once for each title while they stay (SPEED-04)."""
+    """gate.title_exclusion under these settings, asked once for each title while they stay (SPEED-05)."""
     global _titles
     said,(before,known) = json.dumps(s["titles"]),_titles
     if said!=before or len(known)>100_000: known = {}; _titles = (said,known)
@@ -89,7 +89,7 @@ def beyond(p,r,s,excluded):
     if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
 _held = (None,None,None)      # (storage.unchanged_since, job_list.shown, facts)
 def held(c):
-    """(job_list.shown(c), facts(c)), kept in memory until a job table is written (SPEED-04). Only for a reading that changes nothing.
+    """(job_list.shown(c), facts(c)), kept in memory until a job table is written (SPEED-05). Only for a reading that changes nothing.
     The postings are copies, which the caller may add to and sort."""
     global _held
     key,kept = storage.unchanged_since(c,"job_"),_held

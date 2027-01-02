@@ -1,4 +1,4 @@
-"""SPEED-04: what the day's picks and the search rules keep in memory is never old, and gives the answers it gave before. Every record is made up."""
+"""SPEED-05: what the day's picks and the search rules keep in memory is never old, and gives the answers it gave before. Every record is made up."""
 import json, sqlite3, unittest
 from unittest.mock import patch
 import core, job_day, job_list, job_store, storage

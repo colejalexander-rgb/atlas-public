@@ -28,7 +28,7 @@ _initialized = None
 _tables = None      # makes every table. app.py gives it, once it has read every module
 
 _written,_count = {},0        # table to the number of the write that last touched it, and that number. LIVE-01
-# For what is worked out once and kept (SPEED-04): a connection that only asks SQLite whether another one has committed.
+# For what is worked out once and kept (SPEED-05): a connection that only asks SQLite whether another one has committed.
 _watching,_watch,_explained,_outside = Lock(),None,None,0      # _watch: (the file, that connection). _explained: its answer after the last write of this process
 _writes = (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE)
 

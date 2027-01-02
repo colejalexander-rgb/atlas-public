@@ -4,7 +4,7 @@
 
 *State: planned. Waits for the timing on the server.*
 
-## SPEED-04 v1
+## SPEED-05 v1
 
 2 January 2027. Issue 236, batch J1b of issue 242, the sprint the owner queued: the picks should be on screen within 300 ms. Refines SPEED-01. Large by the rule's doubt: a kept result that misses a write would show an old status.
 
