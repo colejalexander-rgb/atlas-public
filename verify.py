@@ -187,8 +187,9 @@ if __name__ == "__main__":
             env = {k:os.environ[k] for k in ("PATH","SYSTEMROOT","PATHEXT","LD_LIBRARY_PATH","LANG","CHROMIUM_PATH","WEBKIT_PATH") if k in os.environ}
             env.update(HOME=tmp,USERPROFILE=tmp,TMPDIR=tmp,TEMP=tmp,TMP=tmp,PYTHONDONTWRITEBYTECODE="1",NO_PROXY="127.0.0.1,localhost")
             shutil.copy(root/"compose.yaml",tmp)
-            if folder == "tools":
+            if folder in ("tools","atlas"):   # Atlas's tests too: what its agents may not change must be there (test_agents_home).
                 for doc in ("README.md", "verify.py", ".dockerignore", ".gitattributes", ".gitignore"): shutil.copy(root/doc, tmp)
+            if folder == "atlas": shutil.copytree(root/".github",Path(tmp)/".github")
             if folder == "tools/template":   # A new project takes these from Atlas.
                 shutil.copy(root/".gitattributes",tmp)
                 shutil.copytree(root/".github",Path(tmp)/".github")
