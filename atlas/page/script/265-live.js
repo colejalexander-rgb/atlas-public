@@ -25,17 +25,46 @@ function clearLive(){for(const p of liveParts){p.seen=[];p.line.setAttribute('po
 function forgetLive(){live.stream?.abort();live.stream=null;live.heard=live.tried=live.wait=live.read=usedAt=0;live.again=live.missed=false;live.changed.clear();clearLive();liveState.textContent=''}
 // Each app's own tables, and how it is read again (LIVE-01 step 2). Only the app on the screen is read: another is read when opened.
 const liveApps=[
- [()=>tab==='Apps'&&hunt.shown,/^(job_|draft_|owner|tickets$)/,()=>Promise.all([loadHunt(),loadJobs(),loadOwner(),loadFetch()])],
- [()=>tab==='Apps'&&fin.shown,/^ledger_/,()=>againFin()],
+ // While a fetch runs, its own look every few seconds reads the list again at the end, and not at each posting that comes in.
+ [()=>tab==='Apps'&&hunt.shown&&!seek.data?.running,/^(job_|draft_|owner|tickets$|providers$|advisor_questions$|crew$)/,()=>Promise.all([loadHunt(false,true),loadJobs(),loadOwner(),loadFetch()])],
+ [()=>tab==='Apps'&&fin.shown,/^ledger_/,()=>{fin.keep=true;return Promise.all([loadBank(),loadFin()])}],
  [()=>tab==='Apps'&&bur.shown,/^burble_/,()=>loadBur(true)],
  [()=>tab==='Apps'&&eat.shown,/^food_/,()=>loadFood()],
  [()=>tab==='Apps'&&income.shown,/^(income_|resale_)/,()=>loadIncome()],
  [()=>tab==='Apps'&&gig.shown,/^gig_/,()=>loadGig()],
- [()=>tab==='Chat',/^chat/,()=>loadChat()]
+ [()=>tab==='Chat',/^(chat|providers$|controls$)/,()=>loadChat()]
 ]
+// A reading draws parts of the page anew. The keyboard, the caret, what was folded open and the line being read stay where they
+// were. A control is found again by its kind and words, without the numbers in them, which a new reading may change.
+const liveMark=n=>[n.tagName,n.key||n.posting||'',n.ariaLabel||n.name||n.labels?.[0]?.textContent||String(n.textContent).replace(/\d+/g,'')].join('|')
+async function keepView(read){
+ const all=(which='button,a,summary,input,select,textarea,[tabindex]')=>[...appsBox.querySelectorAll(which)]
+ const spot=n=>{const key=liveMark(n);return {n,key,nth:all().filter(m=>liveMark(m)===key).indexOf(n),top:n.getBoundingClientRect().top}}
+ const found=({n,key,nth})=>{if(n.isConnected&&n.checkVisibility())return n;const same=all().filter(m=>liveMark(m)===key&&m.checkVisibility());return same[nth]||same[0]}
+ const was=document.activeElement,held=appsBox.contains(was)?spot(was):null,caret=held&&was.selectionStart!=null?[was.selectionStart,was.selectionEnd]:null
+ const seen=n=>{const r=n.getBoundingClientRect();return r.height>0&&r.top>=0&&r.top<innerHeight}
+ // What stays at the top as the page scrolls says nothing about the line being read.
+ const stuck=n=>{for(;n&&n!==appsBox;n=n.parentElement)if(/sticky|fixed/.test(getComputedStyle(n).position))return true;return false}
+ const first=held&&seen(was)&&!stuck(was)?was:all().find(n=>seen(n)&&!stuck(n)),line=scrollY>0&&first?spot(first):null
+ const open=all('details[open]>summary').map(spot),began=Date.now()
+ await read()
+ for(const s of open){const n=found(s)||all('summary').filter(m=>liveMark(m)===s.key)[s.nth];if(n&&!n.parentElement.open)n.parentElement.open=true}
+ if(usedAt>began)return      // somebody is at it again
+ if(held){
+  const to=document.activeElement===document.body?found(held):document.activeElement
+  if(to&&liveMark(to)===held.key){to.focus({preventScroll:true});if(caret)try{to.setSelectionRange(...caret)}catch{}}
+ }
+ const now=line&&found(line)
+ if(now)scrollBy(0,now.getBoundingClientRect().top-line.top)
+}
+// Not under somebody's finger or selected words, which a redraw would take away.
+async function unused(){while(Date.now()-usedAt<1500||globalThis.getSelection?.()?.toString())await new Promise(r=>setTimeout(r,500))}
 // missed: what was written is not known, so the app on the screen is read whatever it holds.
 async function readApp(tables,missed){
- for(const [open,own,read] of liveApps)if(open()&&(missed||tables.some(t=>own.test(t))))await read()
+ for(const [open,own,read] of liveApps)if(open()&&(missed||tables.some(t=>own.test(t)))){
+  await unused()
+  if(open())await (tab==='Apps'?keepView(read):read())
+ }
 }
 // One read at a time, at most one a second, and one more for what was written meanwhile. live.read is when the next may start.
 async function readChanged(){
@@ -44,8 +73,7 @@ async function readChanged(){
  live.busy=true
  while(live.again&&credential&&!document.hidden){
   await new Promise(r=>setTimeout(r,Math.max(0,live.read-Date.now())))
-  // Not under somebody's finger or selected words, which a redraw would take away.
-  while(Date.now()-usedAt<1500||globalThis.getSelection?.()?.toString())await new Promise(r=>setTimeout(r,500))
+  await unused()
   if(!live.again)break      // forgotten meanwhile
   live.again=false;const began=Date.now(),tables=[...live.changed],missed=live.missed;live.changed.clear();live.missed=false
   await checkStatus()
@@ -68,7 +96,7 @@ async function openLive(){
   const from=r.body.pipeThrough(new TextDecoderStream()).getReader()
   let text=''
   // What was written while no stream was open has to be read once.
-  if(live.wait){live.missed=true;readChanged()}
+  if(live.wait||live.missed){live.missed=true;readChanged()}
   for(;;){
    const {value,done}=await from.read()
    if(done||current!==session||live.stream!==stop)break
@@ -86,8 +114,8 @@ async function openLive(){
 // Opened while the page is seen and signed in, closed when it is not, and opened again after a phone has slept.
 function tendLive(){
  liveBox.hidden=tab!=='Status'||!credential||!overview
- // Closed on purpose, there is nothing to catch up on: coming back to the page reads it anyway.
- if(live.stream&&(!credential||document.hidden||live.session!==session)){live.stream.abort();live.stream=null;live.wait=0;clearLive()}
+ // Closed while the page was not seen: what changed meanwhile is read once when it is back.
+ if(live.stream&&(!credential||document.hidden||live.session!==session)){live.missed=!!credential&&live.session===session;live.stream.abort();live.stream=null;live.wait=0;clearLive()}
  else if(live.stream&&Date.now()-live.heard>5000){live.stream.abort();live.stream=null;live.wait=live.wait||1000}
  if(live.stream)return
  if(liveState.textContent==='Live'){liveState.textContent='Reconnecting';clearLive()}
