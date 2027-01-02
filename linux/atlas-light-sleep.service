@@ -1,0 +1,23 @@
+[Unit]
+Description=Let the processor sleep only lightly, so that the network card loses nothing
+Documentation=https://github.com/colejalexander-rgb/atlas-public/blob/main/docs/ai/setup/SERVER.md#light-sleep
+
+[Service]
+# The kernel keeps to this many microseconds (written in hexadecimal) for as long as the file stays open, so stopping the
+# service undoes it.
+ExecStart=/bin/sh -c 'test -c /dev/cpu_dma_latency && exec 3>/dev/cpu_dma_latency && echo 2 >&3 && exec sleep infinity'
+Restart=always
+RestartSec=10
+DevicePolicy=closed
+DeviceAllow=/dev/cpu_dma_latency w
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=none
+ReadOnlyPaths=/proc/sys /sys
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
