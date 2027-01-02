@@ -4,7 +4,7 @@
 
 *State: planned. Waits for its merge.*
 
-## SPEED-05 v1
+## SPEED-06 v1
 
 Issue 236, batch M3 of issue 242, queued by the owner. Large by the rule: what the browser keeps, and how money figures are worked out.
 
@@ -14,6 +14,6 @@ Issue 236, batch M3 of issue 242, queued by the owner. Large by the rule: what t
 
 **Reuse:** the browser's own ETag. **Left out:** a service worker, the server's posting list. **Affected:** atlas/app.py, page scripts, apps/finance/figures.js. **Way back:** revert.
 
-1. SPEED-5. Reload, Back and an update: the newest page shows, signed out, with no record in it. Tests: atlas/test_hardening.py, atlas/smoke_speed.py.
-2. SPEED-6. Made-up records give the same figures as the starting code. Test: existing figure tests and a recorded comparison.
-3. SPEED-7. On the phone profile Finance's top cards take less time than at the starting point. Measured, in the pull request.
+1. OPEN-1. Reload, Back and an update: the newest page shows, signed out, with no record in it. Tests: atlas/test_hardening.py, atlas/smoke_speed.py.
+2. OPEN-2. Made-up records give the same figures as the starting code. Test: existing figure tests and a recorded comparison.
+3. OPEN-3. On the phone profile Finance's top cards take less time than at the starting point. Measured, in the pull request.
