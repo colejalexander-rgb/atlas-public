@@ -9,7 +9,10 @@ Each page says what an area is for, what works, what is next, what Cole decided 
 | Finding and applying for jobs | [Job Search](Job-Search.md) |
 | Money in, money out, how long it lasts | [Finance](Finance.md) |
 | Trying ways to earn | [Income experiments](Income-Experiments.md) |
+| Cooking and shopping | [Food](Food.md) |
+| Weather and load boards for skydiving | [Burble](Burble.md) |
+| Everything that is not one app | [Atlas itself](Atlas.md) |
 
-Agents, Skydiving, Home and network, and Atlas itself have no page yet.
+Each page ends with notes for whoever builds it, and holds at most 8,000 characters. Each area has a [Product Owner role](../../ai/roles/README.md).
 
 `python tools/status.py` lists what is built and waiting, and the [roadmap](../ROADMAP-STATUS.md) the order across areas. Anyone can read these pages, so nothing personal goes in.

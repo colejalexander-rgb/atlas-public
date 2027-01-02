@@ -60,7 +60,7 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "docs/human/2-Using-Atlas.md":1700,
 }
 # Words in all of docs together. Raise it only on purpose, with the reason in the pull request.
-TOTAL = 98000
+TOTAL = 101000     # raised from 98000 for the area notes and role files (ROLE-01)
 # What was retired, as text that would call it current. Retiring something adds a line.
 RETIRED = (
     (r"\bruns?\b[^.\n]{0,30}\bon (the owner's |your |a |the )?Windows (desktop|computer|PC)\b","Atlas runs on the Linux server. The Windows desktop is only the way back"),
@@ -69,6 +69,10 @@ RETIRED = (
 )
 # Pages that may speak of the desktop: the way back and a second computer.
 WAY_BACK = {f"docs/ai/setup/{n}.md" for n in ("WAY-BACK","install","host-readiness","migration")}
+# The notes of each area, one page each, and the role files (ROLE-01). A page x-y.md has the role owner-x-y.md.
+AREA_PAGES,ROLES,ROOM = "docs/human/areas/","docs/ai/roles/",8000     # characters of one area page
+HELPERS = ("product-owner","documentation","code-review","updater")
+PROVIDERS = re.compile(r"(?i)\b(claude|codex|chatgpt|anthropic|openai|gemini|copilot)\b")
 PAST = re.compile(r"(?i)(^|/)(history|archive)/")
 # Code, and the pages that describe it. A change to the first without the second is a warning, never a failure.
 DESCRIBES = {
@@ -200,6 +204,17 @@ def retired(name,text):
         for found in re.finditer(pattern,text,re.I): yield f"{name} says \"{found[0]}\", but {now}"
 
 
+def areas(files,root=ROOT):
+    pages = [f for f in files if f.startswith(AREA_PAGES) and f!=AREA_PAGES+"README.md"]
+    for name in pages:
+        count = len((root/name).read_text("utf8"))
+        if count>ROOM: yield f"{name} has {count} characters, {count-ROOM} more than an area page holds. Shorten it"
+    wanted = [f"owner-{Path(f).stem.lower()}" for f in pages]+list(HELPERS) if pages else []
+    yield from (f"{ROLES}{role}.md is missing" for role in wanted if f"{ROLES}{role}.md" not in files)
+    for name in (f for f in files if f.startswith(ROLES)):
+        if found := PROVIDERS.search((root/name).read_text("utf8")): yield f"{name} names {found[0]}. A role file names no AI provider"
+
+
 def unsaid(changed):
     """Pages that may have fallen behind the code."""
     changed = [f for f in changed if not re.search(r"(^|/)(test_|smoke_)[^/]*$",f)]
@@ -224,6 +239,7 @@ def problems(root=ROOT):
         wrong += place(name,text)
         if name.startswith("docs/"): total += len(text.split())
         if PAST.search(name): wrong.append(f"{name} lies in a folder for old pages. Delete it: Git keeps it")
+    wrong += areas(files,root)
     if total>TOTAL: wrong.append(f"docs has {total} words, {total-TOTAL} more than its budget of {TOTAL}. Delete what is finished or repeated")
     for name in (f for f in files if f.endswith(".md") and not f.startswith(ELSEWHERE_LINKS)):
         text = (root/name).read_text("utf8")
