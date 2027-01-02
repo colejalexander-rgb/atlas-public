@@ -49,6 +49,8 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     check("old",["unknown","GitHub cannot be reached","may have changed","#2 Show the cash date"],["Read from GitHub","No ticket is open"])
     given.append(answer("unknown","limit",read=False))
     check("never-read",["unknown","hourly limit is used up","Nothing is known about the open tickets."],["No ticket is open","may have changed"])
+    given.append(dict(answer(tickets=SOME),missing=["Recently closed tickets could not all be read yet."]))
+    page.evaluate("loadTickets()"); comes(lambda:"could not all be read yet" in words(),True)
     given.append(answer(more=True))
     check("none-read",["No ticket is among those that were read.","There are more than could be read here."],["No ticket is open"])
     given.append(answer())

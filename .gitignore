@@ -30,6 +30,8 @@ burble-loads.on
 # The keys and phones for alerts
 push.json
 push.*.new
+tickets-cache.json
+tickets-cache.new
 # The owner's own words for the finance figures
 /apps/finance/owner.json
 /finance/owner.json

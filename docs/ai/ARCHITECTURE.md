@@ -69,7 +69,7 @@ The job modules use each other one way: job_store (tables and rows), job_list (e
 | auctions.py | The government's surplus auctions | auctions.json |
 | strategy_lab.py | The exchange's two public daily files | |
 | push.py | Apple's push service | push.json |
-| repo_tickets.py | GitHub's issues | |
+| repo_tickets.py | GitHub | tickets-cache.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
 | local_model.py, for chat.py | The model server on the owner's desktop, at a Tailscale address from the settings | a key in the settings |
 
