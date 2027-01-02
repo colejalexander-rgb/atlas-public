@@ -35,6 +35,26 @@ def zooming(page,chart):
     for _ in range(12): page.mouse.wheel(0,600); page.wait_for_timeout(60)
     expect(spot()=="null","LOC-01 the wheel does not zoom out")
 def fresh(page): page.evaluate("refresh()"); page.wait_for_timeout(400)
+# LOC-02: made-up work of two periods, put into what Atlas answers.
+WORK = dict(week=[["2026-12-21",3,[["Claude Sonnet 5.6",3,900,800,300,90]]],
+                  ["2026-12-28",41,[["Claude Opus 5.6",30,29555,24608,17566,4947],["GPT-6",1,270,259,191,11],["Unknown",2,14,2,0,12]]]],
+            month=[["2026-12-01",44,[["Claude Opus 5.6",44,30000,24000,17000,4000]]]])
+def with_work(route):
+    answer = route.fetch(); body = answer.json(); log = body.get("usage_log")
+    if log is not None: log["code"] = dict(log.get("code") or {},at=1_798_900_000,read=1_798_900_000,work=WORK)
+    route.fulfill(response=answer,json=body)
+def working(page,url):
+    page.route("**/v1/overview*",with_work); fresh(page); section(page,"Development")
+    tile = page.locator(".dev-tiles button",has_text="Work and usage"); expect("41 merged" in tile.inner_text(),"WORK-5 the tile says nothing: "+tile.inner_text()); tile.click()
+    work = page.locator(".lc.work"); words = work.inner_text()
+    expect(all(x in words for x in ("Anthropic","OpenAI","Provider unknown","tokens unknown","41 pull requests merged","so far")),"WORK-5 the week: "+words)
+    work.locator("summary",has_text="Claude Opus 5.6").click(); fresh(page)
+    expect("4,947" in work.inner_text() or "4947" in work.inner_text(),"WORK-5 a model's rest is not behind a press, or a refresh closes it")
+    work.get_by_role("button",name="Earlier",exact=True).click(); expect("Claude Sonnet 5.6" in work.inner_text() and "so far" not in work.inner_text().split("Tokens are")[0].split("\n")[0],"WORK-5 the week before")
+    work.get_by_role("button",name="Months",exact=True).click(); expect("44 pull requests merged" in work.inner_text(),"WORK-5 the month")
+    work.get_by_role("button",name="Weeks",exact=True).click()
+    for width,theme in looks(page,(390,1440)): expect(not sideways(page),f"WORK-5 sideways at {width} {theme}"); picture(page,f"work-{width}-{theme}")
+    tile.click(); page.unroute("**/v1/overview*")
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(viewport=dict(width=1440,height=900)); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); section(page,"Development"); now = time.time()
@@ -54,6 +74,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for span in ("24 hours","3 days","7 days","30 days","All"): chart.get_by_role("button",name=span,exact=True).click(); expect(chart.get_by_role("button",name=span,exact=True).get_attribute("aria-pressed")=="true",f"LOC-01 range {span}")
     options.click(); zooming(page,chart)
     for width,theme in looks(page,(390,1440)): expect(not sideways(page),f"LOC-01 sideways at {width} {theme}"); picture(page,f"lines-{width}-{theme}")
+    page.set_viewport_size(dict(width=1440,height=900)); page.evaluate("does.theme()") if page.locator("body.light").count() else None
+    working(page,url)
     page.set_viewport_size(dict(width=1440,height=900)); page.evaluate("does.theme()") if page.locator("body.light").count() else None
     section(page,"Usage")
     # FUEL-13: the first screen of a phone answers what is left and whether it lasts, for both, with nothing opened.

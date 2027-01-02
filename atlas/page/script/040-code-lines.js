@@ -240,7 +240,7 @@ function codeChart(data){
   shown.append(body)
   below.append(strip,el('small',(S.view==='Lanes'?'':'Drag on the graph to '+(b-a<(t1-t0)*.999?'move along it':'zoom')+', or pinch. The wheel zooms after a click on it. ')+(pool.some(p=>p.merge)?'Each tick under the small graph is a merge, taller for a bigger one.':'')),
    presets,group('chips',...rows),...list5?[codeFold('Biggest merges in view',list5)]:[],
-   ...areas?[]:[el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.')])
+   ...areas?[]:[el('p','Estimates from the credit on each commit. Removed counts deletions made by that model. Retained is how much of its own work remains.')])
   // Reading a point moves the line and changes words and figures. Nothing is drawn again.
   // The text of the point lies by the pointer, or by the point when the keyboard or a button reads it.
   function say(i,pointer){
