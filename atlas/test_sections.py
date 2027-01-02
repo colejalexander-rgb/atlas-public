@@ -25,11 +25,11 @@ class Sections(ApiCase):
         self.scoped("phone","read")
         for value in (None,"","on","yes","offline"):
             if value is not None: os.environ["ATLAS_PRACTICE"] = value
-            self.assertEqual((True,OWNER,["Job Search","GigCheck","Finance","Burble","Food","Income experiments"]),self.seen(),value)
+            self.assertEqual((True,OWNER,["Job Search","GigCheck","Finance","Burble","Food","Shopping","Income experiments"]),self.seen(),value)
             self.assertEqual((True,EVERY,["Job Search","GigCheck","Finance"]),self.seen("phone"),value)
     def test_off_shows_only_what_has_something_real(self):
         self.off(); self.scoped("phone","read")
-        self.assertEqual((False,["Today","Apps","Development","Agents","Status","Network","Settings"],["Job Search","Finance","Burble","Food","Income experiments"]),self.seen())
+        self.assertEqual((False,["Today","Apps","Development","Agents","Status","Network","Settings"],["Job Search","Finance","Burble","Food","Shopping","Income experiments"]),self.seen())
         self.assertEqual((False,["Today","Development","Status"],[]),self.seen("phone"))
         # A sample resolver or receiver is not a real one.
         self.resolver("sample-pihole",True); self.receiver("sample-radio",True)
@@ -44,7 +44,7 @@ class Sections(ApiCase):
         self.off()
         self.assertNotIn("GigCheck",self.seen()[2])
         self.ok("owner","gig/shifts",id="made-up",day="2026-12-28",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
-        self.assertEqual(["Job Search","GigCheck","Finance","Burble","Food","Income experiments"],self.seen()[2])
+        self.assertEqual(["Job Search","GigCheck","Finance","Burble","Food","Shopping","Income experiments"],self.seen()[2])
         # Removed by mistake, it can still be put back, so the app stays.
         self.ok("owner","gig/shifts/made-up/removed",removed=True)
         self.assertIn("GigCheck",self.seen()[2])

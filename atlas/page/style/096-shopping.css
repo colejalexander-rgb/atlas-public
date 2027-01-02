@@ -1,0 +1,7 @@
+/* Shopping: one list, prices and shops. */
+#shopping .field{min-width:0;min-height:44px}#shopping textarea.field{resize:vertical;line-height:1.4}#shopping .wide{grid-column:1/-1}#shopping .acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#shopping .buyline{min-height:44px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between}#shopping .told{flex:1 1 200px;color:var(--ink);margin:0;min-width:0;overflow-wrap:anywhere}#shopping .told.bad{color:var(--bad)}#shopping .buyline button{max-width:100%;overflow-wrap:anywhere;text-align:left;border-color:transparent;color:var(--soft)}
+#shopping .item b{white-space:normal}#shopping .item span,#shopping .item p,#shopping h3,#shopping .host>p,#shopping summary{min-width:0;overflow-wrap:anywhere}
+#shopping summary{min-height:44px;padding:12px 0;line-height:20px;cursor:pointer}#shopping a.out{display:flex;align-items:center;min-height:44px;overflow-wrap:anywhere;color:var(--accent)}
+#shopping details label{display:block}#shopping details label .field{display:block;width:100%}
+#shopping label.tick{display:flex;align-items:center;gap:10px;min-height:44px;flex-direction:row;justify-content:flex-start}#shopping label.tick input{flex:none;margin:0}#shopping form>button{margin:8px 8px 0 0}#shopping .bought{border-top:1px solid var(--line);padding:4px 0}

@@ -155,7 +155,7 @@ function kitchenView(){
 function shopView(){
  const box=el('div',''),split=el('div',''),left=el('div',''),right=el('div',''),list=el('div',''),staples=el('div',''),trips=el('div',''),answer=el('div','')
  const add=gigForm('Put something on the list','Add',async()=>{const f=foodNamed(want.value);if(!f){want.focus();throw Error(want.value.trim()?'Atlas does not know “'+want.value.trim()+'”. Add it under Kitchen first.':'Type a food first.')}await sendFood('mark',{food:f.id,what:'wanted'});want.value='';tellFood(f.name+' is on your list.')}),want=typedFood(add.fields,'Food');add.end()
- const receipt=receiptForm(),check=priceForm(answer);const acts=el('div','');acts.className='acts';acts.append(receipt.opener,check.opener);split.className='split';left.append(list);right.append(add.box,staples,trips);split.append(left,right);box.append(acts,receipt.box,check.box,answer,split)
+ const receipt=receiptForm(),check=priceForm(answer);const acts=el('div','');acts.className='acts';acts.append(receipt.opener,check.opener,foodButton('Whole list in Shopping','',()=>goApp('Shopping')));split.className='split';left.append(list);right.append(add.box,staples,trips);split.append(left,right);box.append(acts,receipt.box,check.box,answer,split)
  const draw=()=>{
   const d=eat.data,wanted=d.shopping.map(foodOf),stores=[...new Set(wanted.map(f=>f.best?.store||''))].sort((a,b)=>!a-!b||a.localeCompare(b)),o=d.one_stop
   const line=f=>{const r=item(f.name,f.best?(f.best.assumed?'about ':'')+usd(f.best.usual_cents):'no price yet',f.best?'for '+f.usual+', last seen '+dayText(f.best.day):''),acts=el('div','');acts.className='acts'

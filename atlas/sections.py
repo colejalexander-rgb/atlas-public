@@ -30,11 +30,11 @@ def sections(c,actor):
 def apps(c,actor):
     """The apps to show this sign-in, in order."""
     owner = actor=="owner"
-    if practice(): return ["Job Search","GigCheck","Finance",*(["Burble","Food","Income experiments"] if owner else [])]
+    if practice(): return ["Job Search","GigCheck","Finance",*(["Burble","Food","Shopping","Income experiments"] if owner else [])]
     if not owner: return []
     # GigCheck is set aside until it holds a shift. A removed one counts, so that it can still be put back.
-    # Food and Income experiments are always offered: their pages are where the first thing is typed.
-    return ["Job Search",*(["GigCheck"] if holds(c,"SELECT 1 FROM gig_shifts") else []),"Finance","Burble","Food","Income experiments"]
+    # Food, Shopping and Income experiments are always offered: their pages are where the first thing is typed.
+    return ["Job Search",*(["GigCheck"] if holds(c,"SELECT 1 FROM gig_shifts") else []),"Finance","Burble","Food","Shopping","Income experiments"]
 
 def names(c):
     """The names of the real hosts, resolvers and services, and those of the sample ones."""
