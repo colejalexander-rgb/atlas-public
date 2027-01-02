@@ -1,2 +1,2 @@
-/* What each Product Owner knows (NOTES-01). */
-#appnotes{min-width:0;overflow-wrap:anywhere}#appnotes summary,#appnotes button{min-height:44px}#appnotes>summary{font-weight:600}#appnotes h3{margin:16px 0 4px}#appnotes .stop{color:var(--warn)}.note{border-top:1px solid var(--line);padding:6px 0}.note .said{margin:0 0 2px;white-space:pre-wrap;max-width:70ch}.note small{color:var(--soft)}
+/* The page of each area (NOTES-02). */
+#appnotes{min-width:0;overflow-wrap:anywhere}#appnotes summary,#appnotes button{min-height:44px}#appnotes>summary{font-weight:600}#appnotes h3{margin:16px 0 4px}#appnotes h4{margin:10px 0 2px}#appnotes .areapage{max-width:70ch}#appnotes a{display:inline-flex;align-items:center;min-height:44px}.note{border-top:1px solid var(--line);padding:6px 0}.note .said{margin:0 0 2px;white-space:pre-wrap;max-width:70ch}.note small{color:var(--soft)}

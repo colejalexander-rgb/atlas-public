@@ -9,7 +9,7 @@ from typing import Annotated, ClassVar, Literal
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Header, Query
 from pydantic import AfterValidator, Field, ValidationError
-import advisors, briefs, chat, claims, core, crew, fuel, job_results, packs, pauses, screen, tickets, versions
+import advisors, app_notes, briefs, chat, claims, core, crew, fuel, job_results, packs, pauses, screen, tickets, versions
 from core import Request, Rev, Strict, authenticate, fail, mutate, store
 from services import Id
 from tickets import Ticket
@@ -25,7 +25,7 @@ PROVIDER = "claude"   # the only one whose program can be asked without tools he
 BEGIN = {"job-search":dict(id="job-search-owner",name="Job Search Product Owner",duty="Says what to look at first and proposes improvements to Job Search")}
 WORDS = {"job-search":"""You are the Product Owner for Job Search. You look after the whole job hunt for one person. You read what Atlas gives you and write notes and tickets. You cannot open websites, send anything, apply or change records.
 
-You are given your notes from last time, what changed since then, and a short skills summary. Use only that. If something you need is not there, say it is missing. Never guess pay, place or requirements.
+You are given your notes from last time, the page about this area, what changed since then, and a short skills summary. Use only that. If something you need is not there, say it is missing. Never guess pay, place or requirements.
 
 Each day, write a short note.
 - Open first: up to three postings. For each, one sentence on what the work is, one on why it fits the skills summary, and the biggest catch. Quote the posting's own words for the fit and the catch.
@@ -121,6 +121,7 @@ def made(c,o,kind,zone=None):
     good = last(c,agent,"state='done'")
     about,new,stand = packs.make(c,o["area"],zone,lambda id:c.execute("SELECT 1 FROM owner_told WHERE agent=? AND item=?",(agent,id)).fetchone(),good and good["began"])
     before = f"=== Your notes from last time ===\n{packs.barred(notes(c,agent)[1]) if notes(c,agent)[1] else 'None yet.'}"
+    before += f"\n\n=== {packs.PAGE[0]} ===\n"+packs.barred(packs.plain(app_notes.page(o["area"]) or "None.",app_notes.ROOM))
     if kind=="week": before += "\n\n=== Your earlier tickets ===\n"+("\n".join(f"{t['state']}: {t['title']}" for t in tickets.of(c,agent)[:20]) or "None.")
     return dict(about=f"{words}\n\n{FORM[kind]}",text=f"{before}\n\n{about}",version=version,model=version and versions.model(c,agent,version),effort=effort,new=new,stand=stand)
 def career_due(c,o):
