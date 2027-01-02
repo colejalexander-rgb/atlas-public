@@ -34,8 +34,7 @@ SAFARI = "smoke_safari.py"   # Needs WebKit instead of Chromium.
 def browser_gates(): return [script("atlas",n) for n in names("atlas","smoke_*.py") if n not in NO_BROWSER and n!=SAFARI]
 gates = [
     ("tools", unit),
-    *atlas,
-    *((*g,{"ATLAS_TS_HOST":"atlas.example.ts.net"}) for g in atlas),
+    *atlas,      # Once. No setting of this computer reaches a test, so one that depends on the server's settings sets them itself.
     *(script("atlas",n) for n in NO_BROWSER),
     script("atlas","acceptance.py"),
     *(node("atlas",n) for n in names("atlas","test_*.*js")),
@@ -143,18 +142,17 @@ def preflight():
     for check in (undated,unsaid,astray,gaps): wrong += check()
     return wrong
 DONE = re.compile(r" \.\.\. (ok|skipped .*)$")
-def said(folder,cmd,extra,output,problem,took):
+def said(folder,cmd,output,problem,took):
     """What one gate has to say. A pass is one line with its counts. A failure is shown without the tests that passed."""
     text = output.decode(errors="replace")
     ran = sum(map(int,re.findall(r"(?m)^Ran (\d+) tests? in ",text)))
     skipped = sum(map(int,re.findall(r"(?m)^(?:OK|FAILED) \(.*?skipped=(\d+)",text)))
     words = [w for w in cmd[1:] if w not in ("-B","-m","unittest","-v")]
-    name = " ".join([folder,*words[:3],*([f"and {len(words)-3} more"] if len(words)>3 else []),*(extra[0] if extra else {})])
+    name = " ".join([folder,*words[:3],*([f"and {len(words)-3} more"] if len(words)>3 else [])])
     line = f"{'FAILED' if problem else 'ok'}  {name}  {took:.0f}s"+(f"  {ran} tests" if ran else "")+(f", {skipped} skipped" if skipped else "")
     if not problem: line += "".join("\n    "+l for l in text.splitlines() if l.startswith("Skipped, so unverified"))   # Never hidden.
     else:
-        full = " ".join([*(f"{k}={v}" for k,v in (extra[0] if extra else {}).items()),*cmd])
-        line += "\n"+problem+" in "+folder+": "+full+"\n"+"\n".join(l for l in text.splitlines() if not DONE.search(l))
+        line += "\n"+problem+" in "+folder+": "+" ".join(cmd)+"\n"+"\n".join(l for l in text.splitlines() if not DONE.search(l))
     return line, ran, skipped
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -184,7 +182,7 @@ if __name__ == "__main__":
     skip = shutil.ignore_patterns("*.db*",".env*","__pycache__",".venv","node_modules")
     def run(gate):
         """One gate in its own copy of the source, so gates can run side by side."""
-        folder,cmd,*extra = gate; began = time.monotonic()
+        folder,cmd = gate; began = time.monotonic()
         with tempfile.TemporaryDirectory() as tmp:
             env = {k:os.environ[k] for k in ("PATH","SYSTEMROOT","PATHEXT","LD_LIBRARY_PATH","LANG","CHROMIUM_PATH","WEBKIT_PATH") if k in os.environ}
             env.update(HOME=tmp,USERPROFILE=tmp,TMPDIR=tmp,TEMP=tmp,TMP=tmp,PYTHONDONTWRITEBYTECODE="1",NO_PROXY="127.0.0.1,localhost")
@@ -196,7 +194,7 @@ if __name__ == "__main__":
                 shutil.copytree(root/".github",Path(tmp)/".github")
             for name in folders: shutil.copytree(root/name,Path(tmp)/name,ignore=skip)
             try:
-                done = subprocess.run(cmd,cwd=Path(tmp)/folder,env={**env,**(extra[0] if extra else {})},timeout=600,   # Far above the slowest gate, so only one that hangs is stopped.
+                done = subprocess.run(cmd,cwd=Path(tmp)/folder,env=env,timeout=600,   # Far above the slowest gate, so only one that hangs is stopped.
                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
                 return done.stdout, done.returncode and f"exit status {done.returncode}", time.monotonic()-began
             except subprocess.TimeoutExpired as error: return error.stdout or b"", "timed out", time.monotonic()-began
@@ -206,8 +204,8 @@ if __name__ == "__main__":
     # ATLAS_JOBS sets another number, as GitHub's computers do.
     with ThreadPoolExecutor(int(os.environ.get("ATLAS_JOBS") or min(4,max(least,(os.cpu_count() or 2)//2)))) as pool:
         tests = skips = 0
-        for (folder,cmd,*extra),(output,problem,took) in zip(gates,pool.map(run,gates)):
-            line,ran,skipped = said(folder,cmd,extra,output,problem,took); tests += ran; skips += skipped
+        for (folder,cmd),(output,problem,took) in zip(gates,pool.map(run,gates)):
+            line,ran,skipped = said(folder,cmd,output,problem,took); tests += ran; skips += skipped
             print(line,flush=True)
             if chosen.loud and not problem: print(output.decode(errors="replace"),flush=True)
             if problem: failures.append((folder,cmd[-1],problem))
