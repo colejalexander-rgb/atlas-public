@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 1 January 2027.*
+*Last edited 2 January 2027.*
 
 Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off, so nothing essential at home may depend on Atlas. It must be able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](../human/HOME.md#moving-to-another-computer)). `python tools/status.py` says which parts are installed. What the installed copy holds is in the private notes.
 
@@ -49,7 +49,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 | Development | features, feature_steps, rules, changes, projects, handoff |
 | Finance | ledger, ledger_shape, ledger_edit, ledger_settings, ledger_import, bank, bank_merge, bank_reads |
 | Job Search | See below |
-| Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, food, food_book, food_receipt, food_sums, income, resale, auctions, chat, chatgpt |
+| Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, burble_loads, food, food_book, food_receipt, food_sums, income, resale, auctions, chat, chatgpt |
 | Practice and tests | appviews, insights, walkthrough, sample_work, fake_provider, fake_upstream, pretend_openai, acceptance, api_case, browser_case, isolation, old_database |
 
 The job modules use each other one way: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (the owner's changes), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (today's work). Around them: job_records (their shape), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me, job_record, resume_files (resumes), career (the weekly review), job_options, job_looks (what the rules left out), job_score (score sums), job_industry, job_talks, job_results, job_add, job_places, job_known and job_search_import (older records). job_fetch finds new postings through job_sources, job_sites, job_careers, job_service and word_search, judging them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
@@ -61,20 +61,21 @@ The job modules use each other one way: job_store (tables and rows), job_list (s
 - **Product Owner and advisors.** A Product Owner never reaches an AI from inside Atlas: a worker brings the text to the provider's program. packs.py holds the one list of fields that may be in it, and the owner's yes stands for exactly that list. The weekly career review is a second kind of its run, with its own list and its own yes.
 - **Drafts of an application.** job_drafts.py writes the text for a worker, takes the owner's contact details out of it and stores the answer whole or not at all. claims.py marks what the lines it names do not say. The owner starts every draft, and nothing is sent to an employer. Drafts and the career review need at least half of the week's allowance.
 
-**What Atlas itself asks outside.** Each is off until the owner switches it on. A file named here is beside the database and in no backup, because it holds a sign-in or key.
+**What Atlas itself asks outside.** Each is off until switched on. A file named here is beside the database, in no backup, as it holds a sign-in or key.
 
 | Module | Asks | Kept in |
 |---|---|---|
 | bank.py | SimpleFIN Bridge, every 6 hours | bank.json |
 | job_fetch.py, word_search.py | Job boards. job_known.py gets a list of employers from GitHub when pressed | |
 | burble_weather.py, burble_directory.py | Two weather services while viewed, load boards when pressed | |
+| burble_loads.py | While shown | |
 | auctions.py | The government's surplus auctions | auctions.json |
 | push.py | Apple's push service | push.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
 
 ## Packages without a service
 
-jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or are read by Atlas. Used alone, each owns the file named on its command line.
+jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or Atlas reads them. Alone, each owns the file it is given.
 
 ## The older programs on the desktop
 
