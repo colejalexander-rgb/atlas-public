@@ -20,12 +20,13 @@ class Timers(unittest.TestCase):
     def text(self,name,end="service"): return (self.to/f"u/atlas-server-{name}.{end}").read_text()
     def test_only_the_updater_has_docker_and_it_has_an_account_of_its_own(self):
         self.go()
-        self.assertEqual(8,len(list((self.to/"u").iterdir())))
+        self.assertEqual(10,len(list((self.to/"u").iterdir())))
         for name in s.JOBS:
             self.assertIn("NoNewPrivileges=yes",self.text(name)); self.assertIn(f"OnUnitActiveSec={s.JOBS[name][1]}\n",self.text(name,"timer"))
             self.assertIn("User=atlas-updater\n" if name=="updater" else "User=someone\n",self.text(name))
             self.assertEqual(name=="updater","SupplementaryGroups=docker" in self.text(name))
         self.assertIn("--backup /var/lib/atlas-updater/AtlasUpdater/backups",self.text("updater"))
+        self.assertIn("--live --key-file /home/someone/AtlasNextDNS/key --token-file /home/someone/AtlasNextDNS/token",self.text("nextdns"))      # NEXT-8
     def test_no_updater_from_a_folder_that_others_can_change_and_nothing_is_written(self):
         with patch.object(s,"others_can_change",lambda code:True): self.assertIn("alone can change",self.go(code=1))
         self.assertFalse((self.to/"u").exists())
