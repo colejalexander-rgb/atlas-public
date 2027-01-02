@@ -8,4 +8,5 @@
 #fin .wide{overflow-x:auto}#fin .months small{display:block}#fin .months th span{white-space:nowrap}#fin .months :is(th,td){padding-left:6px}#fin .months :is(th,td):first-child{padding-left:0}#fin .months tbody tr:first-child>*{font-weight:400}
 /* Loans. */
 #fin .extra{margin-top:12px;border-top:1px solid var(--line)}#fin .extra .field{max-width:220px;margin-bottom:6px}#fin .extra .item b{white-space:nowrap}
+#fin .whatif .fields .field{max-width:none}#fin .whatif .fields label{justify-content:flex-end}#fin .whatif .fields .tick{flex-direction:row;justify-content:flex-start;align-items:center;align-self:center}#fin .whatif table{max-width:640px}.whatif-tag{display:inline-block;margin:10px 0 4px;padding:2px 8px;border:1px dashed var(--warn);border-radius:var(--radius);color:var(--warn);font-size:13px}
 @media(forced-colors:active){.bar{fill:CanvasText}.bar-at{fill:Canvas;stroke:Highlight}.bar-none{fill:GrayText}.bars .loc-grid,.bar-mean{stroke:CanvasText}}

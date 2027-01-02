@@ -54,7 +54,7 @@ Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as
 - **Below:** subscriptions and price rises, loans, accounts, bills, budget and every transaction with a search.
 - **To change something,** press the button beside it. A category can change for one row or all with the same text. The bank's amounts, dates and names stay.
 - **Balances the bank does not send** you type under **Accounts and cards** or **Net worth**.
-- **How long the cash lasts** lets you try another income, unsaved. **Today** shows the day and why it moved.
+- **How long the cash lasts** shows when; the **What if** card tries other income and spending, unsaved. **Today** shows the day and why it moved.
 - **Bank data** comes every 6 hours through SimpleFIN Bridge, read only. Connect it under **Settings**, or press **Sync now**. After an outage Atlas gets up to 89 days back and names missing days.
 - Hotels and flights count as work travel until you press the button on **Spending**.
 

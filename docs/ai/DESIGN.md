@@ -6,6 +6,8 @@
 
 Added by ChatGPT on 29 December 2026 as a check for each screen. Start on a phone: can someone spot the next follow-up, see why a shift falls short, or tell whether a stopped task needs a retry? Put action, data age and consequence together, keep assumptions and source on demand, then repeat with stale data and a failed refresh. Recovery must keep their place and not repeat the action.
 
+**A recommendation, for example.** "Also try operations analyst." Under it: three postings that ask for what the resume shows, then "Not shown: SQL", then "Not for me", which takes it back. Evidence, uncertainty and the correction stand together.
+
 ## Orbit, Atlas's own look
 
 Cole chose this look on 30 December 2026 (ORBIT-01). It overrides the directive below where the two differ, and only there.
