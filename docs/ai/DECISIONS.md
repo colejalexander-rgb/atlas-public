@@ -37,6 +37,6 @@ For every assistant, so that Cole is not asked twice. Quotes are Cole's. Dates a
 
 ## What is open
 
-1. The [open issues](https://github.com/colejalexander-rgb/atlas-public/issues) and pull requests. The order is in [issue 242](https://github.com/colejalexander-rgb/atlas-public/issues/242), with its progress list.
-2. The [roadmap](../human/ROADMAP-STATUS.md), `python tools/status.py` and the notes in [handoffs](handoffs).
+1. [Open issues](https://github.com/colejalexander-rgb/atlas-public/issues) and pull requests, in the order of [issue 242](https://github.com/colejalexander-rgb/atlas-public/issues/242).
+2. The [roadmap](../human/ROADMAP-STATUS.md), `python tools/status.py` and [handoffs](handoffs).
 3. What waits on Cole: `todo.md` in the private memory repository.

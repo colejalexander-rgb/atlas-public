@@ -7,9 +7,9 @@ What binds a change to the page and the owner's records. Fetching and rating are
 ## On every view
 
 - Only the owner's sign-in reads or changes anything. Others see a marked made-up page. Reading changes nothing.
-- No address, log, audit text, request record or browser storage holds a note, answer, reason, name, stage, limit, town, employer, link or search. Signing out removes them from the page.
-- What a posting or the owner types goes in as text. Only a plain http or https address without a sign-in becomes a link, opens apart and tells the site nothing. Text that looks like a password, token or key is refused without repeating it.
-- A press whose answer is lost counts once. A save from an out-of-date view overwrites nothing and keeps what was typed. A save is reported only once Atlas confirms it.
+- No address, log, audit, request record or browser storage holds what the owner wrote, chose or searched. Signing out clears the page.
+- What a posting or the owner types is only text. Only a plain http or https address without a sign-in becomes a link, which tells the site nothing. What looks like a password, token or key is refused unrepeated.
+- A press with a lost answer counts once. An out-of-date save overwrites nothing and keeps what was typed. A save is reported only once confirmed.
 - 320, 390, 768, 1440 and 1920 pixels in both themes: no sideways scroll, controls labelled and 44 pixels high, all reachable by keyboard, focus and typed text not lost on reload.
 - Records are in backups and the recovery of Job Search alone.
 - Atlas sends nothing, fills no form, signs in nowhere, reads no email and writes in no calendar.
@@ -21,7 +21,7 @@ Tabs: Jobs, Applied, Resumes, Settings. Jobs opens on Picked. From 900 pixels of
 - Picked and All jobs are each one list that loads 25 at a time, none twice or left out, and keeps its place after opening or deciding. No daily cap and no limit per employer.
 - Worth a look means undecided, not a repeat, listed, rated other than long shot, and within the limits and earlier answers. Order: by chance, with long shots after the others, then local jobs, then dropped or unrated. A filter's omissions are never called missing.
 - A "Not interested" reason teaches the picks for 90 days, by rules the page names: pay at or below the refused pay, senior, same place, or a kind refused three times. Unknown pay is never a reason.
-- The limits stand above the jobs with every rule in words, how many each leaves out (a job counts under its first failed rule) and where to change it. The page never proposes or changes a limit by itself. Title, employer, place and address of a dropped posting are kept only if the title fits or it is suggested (JOB-33).
+- The limits stand above the jobs: each rule in words, how many it leaves out (first failed rule counts) and where to change it. The page never proposes or changes one. A dropped posting's title, employer, place and address are kept only if the title fits or is suggested.
 - The open job says where pay, drive town and years came from, and says nothing it does not know. What is unknown says so, and the page never says a posting is open.
 - At 390 by 844 the first job and the most urgent due follow-up, with Copy the note, show without a press.
 
@@ -42,7 +42,7 @@ The page opens on two cards: the **Source document** (the record: how much is ch
 
 ## Suggested titles (JOB-33)
 
-[Its spec](../specs/JOB-33.md) binds it. Only Save adds a title.
+Suggested: a title of two words or more that no search or leave-out rule covers, in 2 postings naming 3 listed resume skills, that rules and rating allow. Each skill shows a checked record line or that none does. Only Save keeps it, with Undo. A gap needs 3 good postings. Results say since when, and under 8 sent that it is too few.
 
 ## Results (JOB-19)
 
@@ -55,4 +55,4 @@ Read only, each application counted once. An AI is told gaps in skills only (JOB
 - Changed limits apply to the picks at once and to fetching from the next fetch. Weights, pattern rules, states to move to and agencies stay in the settings file. Switches stay on the server.
 - A showing of a hidden employer survives later imports. Pausing or removing an employer removes no posting or decision.
 - An employer is added by its jobs page link. The link is never fetched itself: Atlas reads that known board once, only while fetching is on and no fetch runs, never at a site that asked to be left alone. The same board is not added twice, and two employers at one site need two names.
-- The public employer list (career-ops, CC BY 4.0, shown with its license) is downloaded only on a press, about 35 MB from a fixed GitHub address, sending nothing about the owner. It is not in the repository or backups. Only names and links are kept from it and nothing is run. A bad or much smaller download changes nothing.
+- The public employer list (career-ops, CC BY 4.0, shown with its license) is downloaded only on a press, about 35 MB from a fixed GitHub address, sending nothing about the owner. Not in Git or backups. Only names and links are kept from it and nothing is run. A bad or much smaller download changes nothing.

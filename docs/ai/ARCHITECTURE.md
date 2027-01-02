@@ -2,11 +2,11 @@
 
 *Last edited 2 January 2027.*
 
-Atlas is a container on a Linux server at home, and the only running Atlas ([HOST.md](HOST.md)). The server can fail, so nothing essential at home may depend on it. Atlas must stay able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](../human/HOME.md#moving-to-another-computer)).
+Atlas is a container on a Linux server at home, and the only running Atlas ([HOST.md](HOST.md)). The server can fail, so nothing essential at home may depend on it. It must stay [able to move](../human/HOME.md#moving-to-another-computer).
 
 ## Before adding a service
 
-Name the decision it improves, who owns the data already, and what still works when the server or an AI provider is off. Prefer a plain function in the owning package for calculations, routing and checks. A new service needs a reason to run separately, a way to recover and a clear cost.
+Name the decision it improves, who owns the data, and what works with the server or an AI provider off. Prefer a plain function in the owning package. A service needs a reason to run apart, a way back and a clear cost.
 
 ## Services in Atlas
 
@@ -23,7 +23,7 @@ A program's tests are in `test_` files beside it. Every program that reports to 
 | Allowance reader | install/allowance_reader.py, every 20 minutes | A short log | Reports for one named provider. Asks Claude Code and Codex, never opens a sign-in file | The fuel gauge holds agents back after an hour, where it is on |
 | Check-in | install/desktop_checkin.py, every five minutes. linux/checkin.py also watches Pi-hole | A short log | Its outside address is secret | Healthchecks.io sends an email |
 | NextDNS reader, no timer yet | install/nextdns_reporter.py | A log beside its key | Its NextDNS key could change that account | Unknown after three hours |
-| Model on the desktop, not installed | install/model_host.py starting llama.cpp's server, [HOST.md section 17](HOST.md#17-a-model-on-the-desktop) | Its log, a key and a sign-in that can only report | Listens on the Tailscale address with a key. A firewall rule lets only the server in | The chat says the desktop is not reachable |
+| Model on the desktop, not installed | install/model_host.py, [HOST.md section 17](HOST.md#17-a-model-on-the-desktop) | A log, a key, a report-only sign-in | Tailscale address, the key, and a firewall that lets the server in | The chat says it is not reachable |
 | Worker | atlas/worker.py or atlas/isolated.py, by hand | Nothing. Results go through the API | The worker scope: no overview, no accepting. isolated.py needs a disposable Git repository | Its lease ends and the attempt reads interrupted |
 | Agent loop | atlas/loop.py, by hand or in the next row | Nothing. It asks Atlas what is next each time | Three tokens: read, worker and review, never the owner's. By hand it starts only pretend programs | Jobs wait. A running lease ends |
 | The loop's home, not installed | atlas/compose.agents.yaml, [HOST.md section 15](HOST.md#15-let-agents-work-with-claude) | Copies of Atlas's public project, its sign-ins, and Claude's in a volume that nothing else mounts | It holds Docker's control, so it runs only Atlas's own code | It waits and says what is missing |
@@ -49,7 +49,7 @@ A program's tests are in `test_` files beside it. Every program that reports to 
 | Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, burble_loads, food, food_book, food_receipt, food_sums, shops, income, resale, auctions, chat, chatgpt |
 | Practice and tests | appviews, insights, walkthrough, sample_work, fake_provider, fake_upstream, pretend_openai, acceptance, api_case, browser_case, isolation, old_database |
 
-The job modules use each other one way: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (the owner's changes), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (today's work). Around them: job_records (their shape), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me, job_record, resume_files (resumes), career (the weekly review), job_options, job_looks (what the rules left out), job_score (score sums), job_industry, job_talks, job_results, job_add, job_places, job_known and job_search_import (older records). job_fetch finds new postings through job_sources, job_sites, job_careers, job_service and word_search, judging them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
+The job modules use each other one way: job_store (tables and rows), job_list (each posting), job_decisions (the owner's changes), then job_search, job_copy and job_day. job_fetch finds postings through job_sources, job_sites, job_careers, job_service and word_search, judged by jobs/. Each other job module says its part in its first lines. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
 
 **The owner's own records** are in atlas.db, and only the owner's sign-in reads them.
 
@@ -133,17 +133,15 @@ Each caller repeats its own request, and the server removes the repeats by reque
 
 ## Ranked findings
 
-Tests name the numbers. What keeps the finished ones done: **1, 2** tools/test_copies.py, **3** atlas/test_modules.py (the overview is still written by hand in atlas/core.py), **4** tools/status.py, **7** atlas/recovery.py and atlas/test_recovery_tables.py, which reset or keep every table in a restored copy, **8** atlas/page_parts.py. The browser still gets one script, which lets the page forbid any other.
+Tests name the numbers. Open, both minor:
 
-Both open, minor:
-
-- **5.** atlas/core.py imports most modules at its end, and they import it, so import order decides whether it starts. Deferred: hard to undo, and every test covers the order.
-- **6.** Starting a temporary Atlas is written out in several test files. Change them when they are next edited.
+- **5.** atlas/core.py imports most modules at its end and they import it, so order decides whether it starts. Deferred: every test covers it.
+- **6.** Starting a temporary Atlas is written out in several tests.
 
 ## Separations to keep
 
 - **The copied files.** bridge and atlas/adapters run without their neighbours, and atlas/rules.py lets Atlas judge a feature exactly as tools/check.py does.
-- **Reporters outside Atlas.** Their credential can only report, and Atlas has no way to run a command on the host.
+- **Reporters outside Atlas.** Atlas cannot run a command on the host.
 - **The backup outside Atlas.** It must work when Atlas does not. Every backup tool restores the same database file, which lets Atlas move.
 - **Pi-hole and the outside watcher.** Restarting Atlas must not stop the home's DNS, and a computer cannot report its own silence.
 - **Notes and code in Git, history in SQLite.** Each has one writer and its own revision number.

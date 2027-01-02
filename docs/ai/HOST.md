@@ -124,7 +124,7 @@ Change employers, searches and local jobs in Job Search under **Settings**. File
 
 **LinkedIn and Indeed** are a switch only the owner turns on. Both forbid automated reading and may refuse this address for a while, also in the owner's browser. Atlas asks about once a day without a sign-in and stops for a day at a refusal. Add `:compose.words.yaml` to the end of the line `COMPOSE_FILE=` in .env, with `ATLAS_JOB_FETCH=on` in the same file, and use the `up` line. The reading program gets a container of its own, without network, data or sign-in. To switch it off take the file out again and use the `up` line with `--remove-orphans`.
 
-**Going back to an older Atlas** needs nothing more with the backup from before the update. An older version refuses newer records: take `local` out of the rules and `jobspy` out of the lists first, and before JOB-27 the columns `why` and `about` out of job_dropped.
+**Going back to an older Atlas** takes the backup from before the update, as in section 5.
 
 ## 5. Stop and rollback
 
@@ -358,58 +358,22 @@ After your yes, a result that you accept in Atlas becomes a pull request at GitH
 `--look` says how things stand, `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore run it again. Where the page says Connect-GitHub.cmd, use this line.
 ## 17. A model on the desktop
 
-[LOCAL-01](specs/LOCAL-01.md). Atlas runs on the server and the model on the Windows desktop. Do this after the server has the update, with the owner's yes. About 35 GB on `C:` and half an hour, most of it downloading. Nothing costs money.
+[LOCAL-01](specs/LOCAL-01.md), only with the owner's yes: about 35 GB of downloads on a desktop with Tailscale, Git and Python. No cost.
 
-Run the desktop's lines in PowerShell as the user who plays. Both computers need Tailscale. `tailscale ip -4` on each gives the two addresses below, `DESKTOP` and `SERVER`.
+1. In Atlas under **Settings**, add a limited sign-in `model-host` with **report** only and copy it. On the server, `tailscale ip -4` gives `SERVER`.
+2. On the desktop, in PowerShell as the user who plays:
 
-1. The code and the server program (31 MB, llama.cpp b13806, MIT):
+        git clone https://github.com/colejalexander-rgb/atlas-public $HOME\AtlasModel\code
+        powershell -ExecutionPolicy Bypass -File $HOME\AtlasModel\code\install\Setup-Model.ps1 -Server SERVER -Atlas https://SERVER-NAME.TAILNET.ts.net
 
-        New-Item -ItemType Directory -Force $HOME\AtlasModel | Out-Null
-        cd $HOME\AtlasModel
-        git clone https://github.com/colejalexander-rgb/atlas-public code
-        curl.exe -L -o llama.zip https://github.com/ggml-org/llama.cpp/releases/download/b13806/llama-b13806-bin-win-vulkan-x64.zip
-        (Get-FileHash llama.zip).Hash -eq 'cad0fecb890914a5e32cf04291d42978d59bf6d82bf71a3013f842336313378e'
-        Expand-Archive llama.zip llama
-
-2. The model (Qwen4-35B-A3B, Apache 2.0) in two files, 13.4 GB and 21.8 GB. The second is read from the disk, so it belongs on the fast one. Each check must say `True`.
-
-        $from = 'https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main'
-        curl.exe -L -C - -o model-00001-of-00002.gguf "$from/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
-        curl.exe -L -C - -o model-00002-of-00002.gguf "$from/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf"
-        (Get-FileHash model-00001-of-00002.gguf).Hash -eq 'd7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11'
-        (Get-FileHash model-00002-of-00002.gguf).Hash -eq '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e'
-
-3. A key for the model server, and the settings. Put the desktop's and the server's names in place of the capitals:
-
-        -join ((1..32) | % { '{0:x2}' -f [Security.Cryptography.RandomNumberGenerator]::GetInt32(256) }) | Set-Content key -NoNewline -Encoding ascii
-        @{atlas='https://SERVER-NAME.TAILNET.ts.net'; host='DESKTOP'; name='qwen4-35b'; server="$HOME\AtlasModel\llama\llama-server.exe"; model="$HOME\AtlasModel\model-00001-of-00002.gguf"} | ConvertTo-Json | Set-Content config.json
-
-4. In Atlas, under **Settings**, add a limited sign-in named `model-host` with **report** only. Save it in `$HOME\AtlasModel\token`, then set who may read both secrets:
-
-        icacls key /inheritance:d /q
-        icacls token /inheritance:d /q
-
-5. The firewall, in PowerShell **as administrator**, before the model first starts, so that Windows does not ask. The second command prints one more rule. Run that too.
-
-        New-NetFirewallRule -DisplayName "Atlas model: the server" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8878 -RemoteAddress SERVER -Program "$HOME\AtlasModel\llama\llama-server.exe"
-        python $HOME\AtlasModel\code\install\model_host.py --firewall SERVER
-
-6. Look, then have it start at sign-in:
-
-        python $HOME\AtlasModel\code\install\model_host.py --check
-        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument "`"$HOME\AtlasModel\code\install\model_host.py`""
-        $how = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries
-        Register-ScheduledTask -TaskName "Atlas model" -Action $do -Settings $how -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME)
-        Start-ScheduledTask -TaskName "Atlas model"
-
-7. On the server, add `ATLAS_MODEL_URL=http://DESKTOP:8878` and `ATLAS_MODEL_KEY=` with the text of the desktop's `key` file to Atlas's `.env`, keep the file readable by its owner only, and run `docker compose up -d --wait` in the folder Atlas runs from. Do not paste the key into a chat.
-8. In Atlas, open **Settings**, press **Switch on** under **My PC's model**, and write to **My PC** in the chat. The first answer takes a minute while the model loads. Then start a game: within half a minute the state reads **Waiting for a game to end** and Task Manager shows the card's memory free.
-9. The trial on made-up records, with no game running. Add `--show` to read the answers. The second line compares a model already in Ollama.
+    It checks every download, asks for the sign-in, and asks for administrator once for the firewall and the start at sign-in. Run it again if it stops.
+3. On the server add the two lines it prints to `.env`, as under [How to switch something on or off](#how-to-switch-something-on-or-off). The key is in `$HOME\AtlasModel\key`. Never paste it into a chat.
+4. In Atlas **Settings**, press **Switch on** under **My PC's model** and write to **My PC**. Then start a game: the state reads **Waiting for a game to end**.
+5. The trial, with no game running. The second line compares the model already in Ollama.
 
         python $HOME\AtlasModel\code\install\model_trial.py
         python $HOME\AtlasModel\code\install\model_trial.py --url http://127.0.0.1:11434 --model gpt-oss:20b
 
-**Update** the helper with `git -C $HOME\AtlasModel\code pull`, then stop and start the task. It does not update itself.
+**Update:** `git -C $HOME\AtlasModel\code pull`, then restart the task **Atlas model**.
 
-**The way back.** Switch it off in Atlas. Then on the desktop: `Unregister-ScheduledTask "Atlas model"`, end `pythonw.exe` and `llama-server.exe` in Task Manager, and as administrator `Remove-NetFirewallRule -DisplayName "Atlas model*"`. Delete `$HOME\AtlasModel`. On the server remove the two `.env` lines and revoke `model-host` under **List identities**.
-
+**The way back.** Switch it off in Atlas, run the setup line with `-Remove` instead of its two addresses, and delete `$HOME\AtlasModel`. Remove the two `.env` lines and revoke `model-host`.

@@ -23,7 +23,7 @@ STATES = {
 }
 AREAS = {"Job Search":"JOB","Finance":"FIN SUBS","Other apps":"BURBLE GIG INCOME FOOD SHOP","Status, services and alerts":"SERV ALERT PAGE DASH MON LIVE","Home network":"NET",
          "Backups and updates":"SAFE ONE UPDATE NEWS INSTALL HOME DESKTOP","The page and signing in":"ORBIT FRAME UI SIGN CHAT",
-         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE PROOF TEAM LINE ADVISE OWNER NOTES POOL STICK","Development":"DEV LOC DEPS ARCH REF SAFARI SPEED MEM DOCS TICK ROLE"}
+         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE PROOF TEAM LINE ADVISE OWNER NOTES POOL STICK LOCAL","Development":"DEV LOC DEPS ARCH REF SAFARI SPEED MEM DOCS TICK ROLE"}
 # Agreed text that shares a page with other text has no page of its own to carry the line. Do not add to this list: a new spec gets its own file.
 SHARED = {
     "JOB-01":("Weekly response rates","SPEC.md#job-01-v1","practice","an independent audit"),

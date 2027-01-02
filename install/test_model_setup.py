@@ -1,4 +1,4 @@
-"""LOCAL-01, Setup-Model.ps1 run against a pretend Windows desktop. Not a check on Windows itself."""
+"""LOCAL-8 of LOCAL-01: Setup-Model.ps1 run against a pretend Windows desktop. Not a check on Windows itself."""
 import base64, json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 

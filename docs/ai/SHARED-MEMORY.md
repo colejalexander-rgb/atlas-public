@@ -34,7 +34,4 @@ The memory is plain files in the owner's private GitHub repository. A chat reads
 
 ## Not shown yet
 
-- A fact that starts in Claude, and whether a chat looks without being told to.
-- The phone apps, a restart, and use with the computer off.
-- A lost answer or lost connection while an app saves, and a restore made in an app.
-- A sign-in that was cancelled, and a second person.
+A fact that starts in Claude, whether a chat looks unasked, the phone apps, a restart or a computer that is off, a lost answer or connection while saving, a restore made in an app, a cancelled sign-in and a second person.

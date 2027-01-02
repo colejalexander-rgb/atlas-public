@@ -83,6 +83,5 @@ Nothing here changes until Cole says. Each keeps its current behaviour.
 
 ## Never shown yet
 
-- A review by a different AI than the one that wrote the code. So far a second Claude session reads each large change.
-- The browser checks on a real phone.
+- A review by a different AI than the author. A second Claude reads large changes.
 - The owner's acceptance of a feature, recorded in Atlas.
