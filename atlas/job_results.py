@@ -28,7 +28,7 @@ def grouped(rows,of):
     for r in rows:
         if (name := of(r)) is None: continue
         g = found.setdefault(name,[name,0,0,0,0,0,None]); g[1] += 1; g[2] += r["answered"]; g[3] += r["interview"]; g[4] += r["no"]; g[5] += r["waiting"]
-        g[6] = min(filter(None,(g[6],r["events"][0]["at"][:10])),default=None)
+        g[6] = min(filter(None,(g[6],r["events"][0]["sure"] and r["events"][0]["at"][:10])),default=None)
     return sorted(found.values(),key=lambda g:(-g[1],g[0]))
 def chance(line,total,answered):
     """How often the answers would fall on this line at least as much, if they fell on the applications at random (Fisher's exact test)."""

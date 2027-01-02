@@ -8,8 +8,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from fastapi import APIRouter, Header
 import core, job_day, job_record, job_store
-from adapters.jobsearch import gate, rating
-from adapters.jobsearch.posting import company_key
+from adapters.jobsearch import gate, posting, rating
 from core import authenticate, store
 
 router = APIRouter(prefix="/v1/job-search/roles")
@@ -25,10 +24,11 @@ def role_of(title):
             return words if len(words)<=60 and len(words.split())<=5 and gate.starting(words).search(title.lower()) else ""
     return ""
 def unsearched(title,s):
-    """The role of a title that no searched phrase, general word or leave-out rule covers, or an empty text."""
+    """The role of a title that no searched phrase, general word or leave-out rule covers, or an empty text.
+    One word alone is not suggested: searched, it would match every title that holds it."""
     t = (title or "").lower()
     if gate.phrases_in(title,s) or gate.word_in(s["titles"]["generic"],t) or gate.title_exclusion(title,s)[0]: return ""
-    return role_of(title)
+    role = role_of(title); return role if " " in role else ""
 
 class Judge:
     """For one fetch: which dropped titles are worth noting. learned: rating.lessons() of the owner's answers."""
@@ -46,12 +46,15 @@ class Judge:
         if len(self.skills)<SKILLS or not job.description or not (role := unsearched(job.title,s)): return None
         text = job.description.lower(); have = [t for t in self.skills if t.lower() in text and rating.has(job.description,t)]
         if len(have)<SKILLS: return None
-        tried = dict(s,titles=dict(s["titles"],families={**s["titles"]["families"],"suggested":[role]})); now = datetime.fromtimestamp(core.now(),timezone.utc)
-        g = gate.gate(job,tried,place,now)
+        try: return self.judged(job,place,role,have)
+        except (ValueError,TypeError,LookupError,AttributeError,OverflowError): return None      # a fetch goes on as it did
+    def judged(self,job,place,role,have):
+        s = self.settings; tried = dict(s,titles=dict(s["titles"],families={**s["titles"]["families"],"suggested":[role]})); now = datetime.fromtimestamp(core.now(),timezone.utc)
+        g = gate.gate(job,tried,place,now); key = posting.job_key(job,s)
         if not g.passed: return None
         rated = rating.rate(job,g,place,tried,now,lessons=self.learned)
         if not rated or rated["rule_verdict"]=="skip": return None
-        return dict(have=have[:12],lack=[*json.loads(rated["kw_missing"] or "[]"),*json.loads(rated["rule_gaps"])][:8])
+        return dict(key=key,have=have[:12],lack=[*json.loads(rated["kw_missing"] or "[]"),*json.loads(rated["rule_gaps"])][:8])
 
 def fact(entries,skill):
     """The first checked line of the record that says a skill, or the checked entry that does, or an empty text."""
@@ -62,17 +65,17 @@ def fact(entries,skill):
 def seen(c,s):
     """(role, posting) of every posting whose title could be suggested: those a fetch noted and those Atlas holds."""
     for id,why,about,_ in job_store.dropped(c):
-        if why=="family" and about and (role := unsearched(about["title"],s)): yield role,dict(about,id=None)
+        if why=="family" and about and "have" in about and (role := unsearched(about["title"],s)): yield role,dict(about,id=None)
     every,known = job_day.held(c)
-    for p in every:
-        if p["local"] or not job_day.worth(p) or not (role := unsearched(p["title"],s)): continue
+    for p in job_day.sift(c,every,known,s)[0]:      # what the limits and earlier answers leave, as for the picks
+        if p["local"] or not (role := unsearched(p["title"],s)): continue
         have,lack = (job_store.words_of(known[p["id"]][k]) for k in ("kw_hits","kw_missing"))
-        if len(have)>=SKILLS: yield role,dict(id=p["id"],title=p["title"],company=p["company"],location=p["location"],url=None,have=have,lack=lack)
+        if len(have)>=SKILLS: yield role,dict(id=p["id"],key=p["job"],title=p["title"],company=p["company"],location=p["location"],url=None,have=have,lack=lack)
 def found(c,s):
     refused = {role_of(title) for title,reasons in c.execute("SELECT title,reasons FROM job_passes WHERE active=1") if "work" in job_store.words_of(reasons)}
     roles,entries = {},job_record.held(c)["entries"]
     for role,p in seen(c,s):
-        if role not in refused: roles.setdefault(role,{}).setdefault((company_key(p["company"]),p["title"].casefold(),(p["location"] or "").casefold()),p)
+        if role not in refused: roles.setdefault(role,{}).setdefault(p["key"],p)      # one job listed twice is one posting
     out = []
     for role,held in sorted(roles.items(),key=lambda r:(-len(r[1]),r[0])):
         if len(held)<POSTINGS or len(out)==ROLES: break

@@ -46,6 +46,14 @@ class Suggested(ApiCase):
         self.board([*two("Fern Helper",1),*two("Head Fern Tender",3),*two("Vine Tender",5,text=SKILLED+" An active forklift license is required."),drop(7,"Soil Tender",where="Newtown, OH"),drop(8,"Soil Tender",where="Farsample, OH"),
             *two("Bulb Tender",9),*two("Leaf Tender",11,text="Seedlings, compost and pruning. Pay $30,000 - $35,000 a year.")])
         self.assertEqual([],self.names(),"A general word, a leave-out word, a license, a far town, a searched phrase and low pay")
+    def test_one_job_twice_and_one_word(self):
+        """ROLE-1. Two spellings of one town are one job, and a single word would match too much."""
+        self.board([drop(1,"Fern Tender"),drop(2,"Fern Tender",where="Exampleton, Ohio"),*two("Tender",3)]); self.assertEqual([],self.names())
+    def test_held_beyond_the_limits(self):
+        """ROLE-2. What is held passes the same limits as the picks."""
+        self.ready(only("greenhouse")); hits = json.dumps(["seedlings","compost","pruning"])
+        self.hold(postings=[one(n,company=f"Garden {n}",title="Fern Tender",salary_min=None) for n in (1,2)],ratings=[fit(n,kw_hits=hits,yoe=9) for n in (1,2)])
+        self.assertEqual([],self.names())
     def test_the_owners_answers(self):
         """ROLE-2. Experience they said they lack, and work they did not want."""
         self.ready(only("greenhouse")); self.hold(postings=many(1,2,3),ratings=[fit(1),fit(2),fit(3)])

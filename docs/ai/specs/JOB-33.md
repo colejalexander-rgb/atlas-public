@@ -14,7 +14,7 @@
 
 **Exclusions.** What is fetched, picked and rated stays. No setting changes without Save. No AI, and an AI is told nothing new.
 
-A suggestion is a title that no searched phrase, general word or leave-out rule covers, in 2 different postings whose text names 3 listed skills of a resume and that the other rules and the rating allow. A fetch judges only text the site's list gave.
+A suggestion is a title that no searched phrase, general word or leave-out rule covers, in 2 different postings whose text names 3 listed skills of a resume and that the other rules and the rating allow. A fetch judges only text the site's list gave, and what it noted can be a week old. A title of one word is not suggested.
 
 1. ROLE-1. One posting, the same one twice or 2 skills suggest nothing.
 2. ROLE-2. Nor do a license, a far town, low pay, experience the owner said they lack, refused work or a closed posting.
