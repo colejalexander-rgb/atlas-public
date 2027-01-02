@@ -174,7 +174,7 @@ function dnsChanges(d,home,owner,approvals){
 }
 function alertView(a,sources,owner){
  const rings=a.delivery==='phone',out=[el('h2','Notices'),el('p',rings?'Problems ring on your phone. What is over arrives there without a sound.':'Shown here only. Nothing is sent to a phone or by email.')]
- for(const n of a.notices.slice(0,5))out.push(item({recovery:'Recovered',unchecked:'No longer checked'}[n.kind]||'Problem',new Date(n.at).toLocaleString(),...n.lines,n.phones?'Sent to '+many(n.phones,'phone'):rings&&'Shown here only'))
+ for(const n of a.notices.slice(0,5))out.push(item({recovery:'Recovered',unchecked:'No longer checked',needs:'Waiting for you'}[n.kind]||'Problem',new Date(n.at).toLocaleString(),...n.lines,n.phones?'Sent to '+many(n.phones,'phone'):rings&&'Shown here only'))
  if(!a.notices.length)out.push(el('p','No notices yet.'))
  for(const s of sources){
   const plan=a.planned.find(p=>p.source===s.id)

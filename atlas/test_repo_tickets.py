@@ -1,4 +1,4 @@
-"""TICK-1 to TICK-3: which issues are tickets, what is never shown as current, and when GitHub is not asked. GitHub is made up."""
+"""TICK-1 to TICK-3 and TICK-5: which issues are tickets, what is never shown as current, and when GitHub is not asked. GitHub is made up."""
 import json, os, unittest
 from unittest.mock import patch
 import httpx
@@ -13,9 +13,12 @@ class Case(ApiCase):
     def setUp(self):
         super().setUp(); repo_tickets.reset(); self.addCleanup(repo_tickets.reset)
         self.asked,self.answers = [],[]
+        self.every,self.pulls,self.closed = [],[],[]
         real = httpx.Client
         def made_up(**how):
             def answer(request):
+                self.every.append(request)
+                if request.url.params.get("state")=="closed": return httpx.Response(200,json=self.pulls if request.url.path.endswith("/pulls") else self.closed)
                 self.asked.append(request)
                 given = self.answers.pop(0) if len(self.answers)>1 else self.answers[0]
                 if isinstance(given,Exception): raise given
@@ -51,6 +54,34 @@ class Tickets(Case):
         d = self.list(full(1),[issue(101)]); self.assertEqual((101,False,2),(len(d["tickets"]),d["more"],len(self.asked)))
         repo_tickets.reset(); self.asked.clear()
         d = self.list(full(1),full(101),full(201)); self.assertEqual((300,True,3),(len(d["tickets"]),d["more"],len(self.asked)))
+
+def pull(number,text,merged=None,title="A change",who=OWNER_NAME,**more):
+    return {**issue(number,title,f"## User outcome and scope\n\n{text}\n\n## Evidence\n\nAlso #99.",who,pull_request={}),
+        "merged_at":merged,"merge_commit_sha":f"{number:040x}",**more}
+def done(number,at,**more): return issue(number,state="closed",state_reason="completed",closed_at=at,**more)
+
+class States(Case):
+    def states(self,commit=None):
+        with patch.object(repo_tickets.follow,"installed",lambda c:commit): d = self.list()
+        return {t["number"]:t["state"] for t in [*d["tickets"],*d["done"]]},d
+    def test_each_state_comes_from_a_record(self):
+        plan = issue(20,"Plan: the next sprint","## Order\n\n| P | #2 |")
+        self.answers = [[*map(issue,(1,2,3,4,5,6,99)),plan,pull(30,"Issue 3",draft=True),pull(31,"Issue 4"),pull(32,"Issue 1",who="stranger")]]
+        self.pulls = [pull(40,"Closes nothing, issue 5","2026-12-31T10:00:00Z"),pull(41,"issue #6","2026-12-31T12:00:00Z"),pull(42,"Issue 7","2026-12-31T09:00:00Z"),
+            pull(43,"Issue 8","2026-12-31T13:00:00Z"),pull(44,"Issue 1","2026-12-31T08:00:00Z",who="stranger"),pull(45,"Issue 1")]
+        now = repo_tickets.datetime.fromtimestamp(self.clock,repo_tickets.datetime.now().astimezone().tzinfo).isoformat()
+        self.closed = [done(7,now),done(8,now),done(9,now),done(10,"2020-01-01T00:00:00Z"),done(11,now,who="stranger")]
+        found,d = self.states(f"{40:040x}")
+        self.assertEqual({1:"asked",2:"planned",3:"building",4:"in review",5:"installed",6:"merged",99:"asked",20:"asked",7:"live",8:"merged"},found)
+        self.assertEqual([31],[c["number"] for c in d["tickets"][3]["changes"]])
+        repo_tickets.reset(); found,d = self.states(None)
+        self.assertEqual(("merged","merged"),(found[5],found[7])); self.assertIn("not known",d["tickets"][4]["note"])
+    def test_what_older_changes_did_is_unknown_when_they_were_not_read(self):
+        self.answers = [[issue(1)]]; self.pulls = [pull(100+n,"Nothing","2027-01-01T00:00:00Z") for n in range(100)]
+        self.assertEqual("unknown",self.states()[0][1])
+    def test_a_change_names_its_tickets_in_set_places(self):
+        body = "Mentions #1.\n\n## User outcome and scope\n\nIssue 2 and #3\n\n## Evidence\n\n#4, closes #5"
+        self.assertEqual([2,3,5,6],repo_tickets.named_in("Do it (issue 6)",body))
 
 class Honest(Case):
     def test_a_failed_read_is_unknown_and_keeps_the_last_list(self):

@@ -35,7 +35,7 @@
 
 2 January 2027. Batch P3 of issue 242 (issue 232 step 2, issue 238 step 1), which the owner queued. v1 stands, except as said here.
 
-**Outcome.** Development answers "what waits on me" and "is it live" on one screen.
+**Outcome.** Development shows what waits on the owner and whether each ticket is live.
 
 **Rules**
 

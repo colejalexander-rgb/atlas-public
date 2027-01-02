@@ -185,12 +185,12 @@ def since(c,last):
 def message(notices):
     """Several notices as one. Problems ring and come first. What is over arrives silently."""
     lines = lambda *kinds: [" ".join("".join(x if x.isprintable() else " " for x in str(l)).split()) for n in notices if n[2] in kinds for l in json.loads(n[3])]
-    bad,good,left = lines("problem"),lines("recovery"),lines("unchecked")
-    title = "a problem" if len(bad)==1 else f"{len(bad)} problems" if bad else "news" if good and left else "over" if good else "no longer checked"
-    all = bad+good+left
+    bad,good,left,mine = lines("problem"),lines("recovery"),lines("unchecked"),lines("needs")
+    title = "a problem" if len(bad)==1 else f"{len(bad)} problems" if bad else "waiting for you" if mine else "news" if good and left else "over" if good else "no longer checked"
+    all = bad+mine+good+left
     text = [l if len(l)<=WIDTH else l[:WIDTH-1]+"…" for l in (all if len(all)<=LINES else all[:LINES-1])]
     if len(all)>LINES: text.append(f"and {len(all)-LINES+1} more")
-    return pack("Atlas: "+title,"\n".join(text),silent=not bad)
+    return pack("Atlas: "+title,"\n".join(text),silent=not (bad or mine))
 def pack(title,body,silent):
     """What Safari shows by itself, without a script on the phone."""
     return json.dumps(dict(web_push=8030,notification=dict(title=title,body=body,navigate=home(),silent=silent)),ensure_ascii=False).encode("utf-8","replace")
@@ -297,8 +297,11 @@ def tick():
     with store(False) as c: work = after(c)      # the database is not held while Apple is asked
     if work: deliver(work)
 async def forever():
+    import needs_me
     while True:
         await asyncio.sleep(LOOK)
+        try: await asyncio.to_thread(needs_me.tick)      # before the sending, so that what it finds goes out at once
+        except Exception as error: print("Needs me failed:",type(error).__name__,file=sys.stderr)
         try: await asyncio.to_thread(tick)
         except Exception as error: print("Alert sending failed:",type(error).__name__,file=sys.stderr)
 

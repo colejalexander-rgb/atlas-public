@@ -65,6 +65,10 @@ def row(c):
     pull = json.loads(pull) if pull and lately(asked,ASKED) else None
     return dict(revision=revision,auto=bool(auto),pull=pull and dict(pull,asked=asked),heard=at,report=json.loads(report) if report else None)
 def listening(r): return lately(r["heard"],LONG if r["report"] and r["report"]["step"]=="preparing" else SILENT)
+def installed(c):
+    """The commit the updater says is installed, or None when it does not say. A silent one says nothing about now."""
+    r = row(c)
+    return r["report"]["installed"] if r["report"] and listening(r) else None
 def view(c):
     r = row(c)
     return dict(revision=r["revision"],auto=r["auto"],pull=r["pull"],heard_epoch=r["heard"],listening=listening(r),report=r["report"],
