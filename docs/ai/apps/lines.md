@@ -17,4 +17,4 @@ The rules of the graph on Development (LOC-01, built). It ranks nobody's product
 - [The reader](../../../linux/changes_reader.py) counts main every ten minutes while atlas-public is listed, and runs nothing it fetched.
 - It sends numbers, dates, model names and merge titles. Atlas takes them only from a sign-in that can only report, with live readings on, and keeps the last count in memory.
 
-Work and usage, beside the graph, is [LOC-02](../specs/LOC-02.md).
+Work and usage, beside the graph, lists models by name with no ranking, by weeks from Monday (UTC) or months.

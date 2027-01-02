@@ -20,7 +20,7 @@ SIZES = {"/":550,"/v1/ledger/screen":300,"/v1/job-search/day":150,"/v1/job-searc
 USEFUL = {"Finance":"[...document.querySelectorAll('#fin h3')].some(n=>n.textContent==='Daily review')",
     "Job Search":"!!document.querySelector('#jobday .jobline-pick,#jobday .jobpick')",
     "GigCheck":"!!document.querySelector('#gig .host')","Burble":"!!bur.data&&!!document.querySelector('#bur p')",
-    "Food":"!!eat.data&&!!document.querySelector('#food .tabs')","Income experiments":"!!plans.data&&!!document.querySelector('#plans .host')"}
+    "Food":"!!eat.data&&!!document.querySelector('#food .tabs')","Shopping":"!!buy.data&&!!document.querySelector('#shopping .tabs')","Income experiments":"!!plans.data&&!!document.querySelector('#plans .host')"}
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
 today = date.today(); now = datetime.now(timezone.utc)

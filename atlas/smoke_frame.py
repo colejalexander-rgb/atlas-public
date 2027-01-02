@@ -7,7 +7,7 @@ def expect(ok,what): problems.append(what) if not ok else None
 def call(url,path,**body):
     r = urllib.request.Request(url+"/v1/"+path,json.dumps(dict(request_id=path.replace("/","-"))|body).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
     with urllib.request.urlopen(r,timeout=10) as a: return json.load(a)
-APPS = {"Job Search":"#jobday,#ws-content","Finance":"#fin","GigCheck":"#gig","Burble":"#bur","Food":"#food","Income experiments":"#income"}
+APPS = {"Job Search":"#jobday,#ws-content","Finance":"#fin","GigCheck":"#gig","Burble":"#bur","Food":"#food","Shopping":"#shopping","Income experiments":"#income"}
 SMALL = "[...document.querySelectorAll('header button,.apptabs button,#apps button,#controls button,#settings button,.set-link button')].filter(n=>n.checkVisibility()).filter(n=>{const b=n.getBoundingClientRect();return b.height<44||b.width<44}).map(n=>n.textContent||n.id)"
 NAMELESS = "[...document.querySelectorAll('header button,#controls button')].filter(n=>n.checkVisibility()&&!(n.textContent.trim()||n.ariaLabel)).map(n=>n.id)"
 # Whether two things to press in the bar stand on one another.
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.wait_for_timeout(800); page.evaluate("wm.textContent='Saved for the check'"); expect(comes(lambda:page.locator("#ws-message.fresh").count(),1)==1 and page.locator("#ws-message").bounding_box()["width"]>100,"FRAME-6 an answer is not seen")
 
     # SET-1 to SET-3. Atlas's settings lead to each app's, and each app's lead back.
-    for name in ("Job Search","Finance","GigCheck","Food","Income experiments"):
+    for name in ("Job Search","Finance","GigCheck","Food","Shopping","Income experiments"):
         section(page,"Settings"); page.get_by_role("button",name="Open the settings of "+name,exact=True).click(); expect(comes(lambda:(at(),current()),(["Apps",name],"Settings"))==(["Apps",name],"Settings"),f"SET-2 {name}: {at()} {current()}")
         link = page.locator(".set-link button").locator("visible=true"); link.click(); expect(comes(lambda:at()[0],"Settings")=="Settings" and page.locator("#settings").is_visible(),f"SET-2 {name} does not lead back"); page.go_back(); expect(comes(at,["Apps",name])==["Apps",name],f"SET-2 Back from Atlas's settings: {at()}")
     page.keyboard.press("Control+k"); page.fill("#find-text","finance settings"); page.keyboard.press("Enter"); expect(comes(lambda:(at(),current()),(["Apps","Finance"],"Settings"))==(["Apps","Finance"],"Settings"),"SET-3 search does not lead to an app's settings")

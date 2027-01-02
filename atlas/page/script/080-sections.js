@@ -56,7 +56,7 @@ function showTab(name){
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
  been()
- return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():eat.shown?loadFood():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadTickets(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Status'?Promise.all([loadServices(),loadMonitor()]):tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():eat.shown?loadFood():buy.shown?loadBuy():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadTickets(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Status'?Promise.all([loadServices(),loadMonitor()]):tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
 }
 // Where the owner is. An open app has one bar above it and the rest of the window to itself (FRAME-01).
 // What the bar leaves out is one press away and lies over the app: Atlas's sections, the other apps, and the lines behind the state. One at a time.
