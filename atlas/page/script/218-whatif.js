@@ -1,4 +1,4 @@
-// Cash what-ifs (FIN-19). apps/finance/preview.js works them out, on the runway and the loan payments. What is chosen here stays on the
+// Cash what-ifs (FIN-19). apps/finance/loans.js works them out, on the runway and the loan payments. What is chosen here stays on the
 // page: it is neither stored nor sent, and goes when the owner signs out.
 const WHATIF_EVERY=[['once','Once'],['week','Every week'],['2weeks','Every 2 weeks'],['month','Every month']]
 function finWhatIf(part,work){
@@ -10,7 +10,7 @@ function finWhatIf(part,work){
 }
 function finWhatIfBody(part,work){
  if(!part.value)return [el('p','A what-if starts from the runway, and that is not known.'),...finPlanWhy(part)]
- const p=FinancePreview,loans=FinanceLoans.loans(fin.files,work.own,{now:work.now,plan:work.plan}),cash=loans.count?loans.cash:null
+ const p=FinanceLoans,loans=FinanceLoans.loans(fin.files,work.own,{now:work.now,plan:work.plan}),cash=loans.count?loans.cash:null
  const base=p.start(part.value,cash?.value||null,!!cash&&!cash.value),draft=fin.whatif??={},box=el('div',''),out=el('div',''),fields=el('div','');box.className='extra whatif';fields.className='fields';out.role='status'
  const saved=dollars(base.income)+' a month',buffer=finShown(fin.files['budget-settings']?.safetyBuffer)
  const field=(name,title,value,options,type='text')=>{

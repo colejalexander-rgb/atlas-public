@@ -89,7 +89,7 @@ Different on purpose: a row without a real date is left out with a doubt, as the
 
 ## What-ifs
 
-preview.js (FIN-19) works out the saved case and the tried one alike. Below zero is short. Nothing is stored.
+loans.js (FIN-19) works out the saved case and the tried one alike. Below zero is short. Nothing is stored.
 
 ## The day on Today
 

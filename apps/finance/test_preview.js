@@ -1,7 +1,7 @@
 // FIN-19. Every name, amount and account here is made up. Run: node test_preview.js
 "use strict";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), { test } = require("node:test");
-const { preview, start } = require("./preview.js"), { plan } = require("./plan.js"), { loans } = require("./loans.js");
+const { preview, start, loans } = require("./loans.js"), { plan } = require("./plan.js");
 const OWNER = JSON.parse(fs.readFileSync(path.join(__dirname, "owner.sample.json"), "utf8")), NOW = new Date("2026-12-30T18:00:00Z");
 const freeze = (x) => { if (x && typeof x === "object") Object.values(Object.freeze(x)).forEach(freeze); return x; };
 const bill = (id, amount, dueDay, more = {}) => ({ id, name: id, amount, everyMonths: 1, dueDay, nextDate: "", decision: "keep", ...more });
