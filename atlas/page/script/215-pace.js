@@ -13,7 +13,7 @@ function finPace(f,newest,work){
   const days=(p.daily.value?.days||[]).map(d=>d.date>newest?{...d,waiting:true,spent:null,everyday:null,bills:null}:d)
   work.paceReview={left,first,day:days.at(-1)}
   return [finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age),finByMonth(own,now,age)]
- }catch(e){return [finCard('Run rate and daily spending',el('p','These could not be worked out. '+e.message))]}
+ }catch(e){return [finCard('Run rate and daily spending',el('p','These could not be worked out. '+finPlain(e.message)))]}
 }
 // As on the cards for bills and budget: the headline, one line on what it is, why it can be wrong and how old it is. Then the detail.
 function finPaceCard(title,part,age,show){
@@ -52,7 +52,7 @@ function finRate(v,first){
 }
 // On its own, so that a mistake here leaves the other cards.
 function finByMonth(own,now,age){
- try{return finPaceCard('Month by month',FinancePace.record(fin.files,own,{now}).record,age,finRecord)}catch(e){return finCard('Month by month',el('p','This could not be worked out. '+e.message))}
+ try{return finPaceCard('Month by month',FinancePace.record(fin.files,own,{now}).record,age,finRecord)}catch(e){return finCard('Month by month',el('p','This could not be worked out. '+finPlain(e.message)))}
 }
 const NOT_WHOLE={empty:'no records',beside:'may be incomplete',unpaid:'income may be missing',unbought:'purchases may be missing'}
 // The months in whole dollars, so that four columns fit a phone. The sum of rounded amounts can be off by one.

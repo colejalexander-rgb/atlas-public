@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). apps/finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:''}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,ticks:{},folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:''}
 finBox.id='fin'
 // Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
 const finTabs=el('div',''),finSet=el('div',''),finSetRows=el('div',''),bankLine=el('div','')
@@ -21,7 +21,8 @@ function drawFinSet(){
  const budget=fin.files['budget-settings']||{},each=Object.values(budget.categoryBudgets||{}).filter(finValue).length,runway=finOwn('runway')||{},items=Array.isArray(runway.items)?runway.items.length:0,travel=fin.openers.get('travel')
  const rows=[['budget','Spending limits',(finValue(budget.monthlySpendLimit)?dollars(finValue(budget.monthlySpendLimit))+' a month':'No monthly limit')+' · '+(each?many(each,'category','categories')+' with a limit':'no category has a limit')],
   ['income','Monthly income',finIncomeLabel(finIncome(runway.monthlyIncome))],['c+','Commitments',items?many(items,'commitment'):'None'],['bills','What counts as a bill',''],
-  ['travel','Hotels and flights',travel?/^Count/.test(travel.textContent)?'Left out as work travel':'Count as spending':'']]
+  ['travel','Hotels and flights',travel?/^Count/.test(travel.textContent)?'Left out as work travel':'Count as spending':''],
+  ...Object.entries(ASK).map(([id,a])=>{const held=finStored(id);return ['ask-'+id,a.title,held?held.length?held.join(', '):a.empty:'Not answered']})]
  finSetRows.className='host';finSetRows.replaceChildren(el('h3','Figures and rules'),...rows.filter(([key])=>fin.openers.has(key)).map(([key,name,line])=>setRow(name,line,'Change',()=>finOpen(key),'Change: '+name)))
 }
 const dollars=v=>v==null?'Not known':usd(Math.round(v*100)),dayText=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'no date'
@@ -43,7 +44,7 @@ async function loadFin(){
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();drawFinTabs();showTag()
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',income:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',income:'',ticks:{}});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -58,8 +59,8 @@ function finItem(name,value,pieces,...lines){
 function finList(title,lines){const box=el('details',''),list=el('ul','');list.append(...lines.map(t=>el('li',flat(t))));box.append(el('summary',title),list);return box}
 // Why a figure is not known, or what could make it wrong. It always stands beside the figure.
 function finWhy(...parts){
- const unknown=[...new Set(parts.flatMap(p=>p.unknown))],names=unknown.filter(t=>/^(words|profile)\./.test(t)),why=unknown.filter(t=>!names.includes(t)),doubts=[...new Set(parts.flatMap(p=>p.unknown.length?[]:p.doubts))]
- return [...why.map(t=>el('p','Not known: '+flat(t))),...(names.length?[finList('Not known: '+many(names.length,'private setting is','private settings are')+' missing',names)]:[]),
+ const unknown=[...new Set(parts.flatMap(p=>p.unknown))],names=unknown.filter(finSettingName),why=[...new Set(unknown.filter(t=>!finSettingName(t)).map(finPlain))],doubts=[...new Set(parts.flatMap(p=>p.unknown.length?[]:p.doubts).map(finPlain))]
+ return [...why.map(t=>el('p','Not known: '+flat(t))),...finMissing(names),
   ...(doubts.length?[finList(many(doubts.length,'thing')+' could make this wrong',doubts)]:unknown.length?[]:[el('p','No gaps were found in the records behind this.')])]
 }
 // Cash less cards, day by day (ORB-13). Only days that Atlas kept are drawn, and a line never crosses a day that is missing.
@@ -120,17 +121,17 @@ function drawFin(){
  // After a sync the search keeps what was typed, the month and the keyboard.
  const was=fin.keep&&fin.fields,typed=was&&was.map(n=>n.value),held=was?was.indexOf(document.activeElement):-1,at=finSpots().get(document.activeElement)
  fin.keep=false;fin.fields=null;fin.shut=null;fin.openers.clear()
- if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...(d.settings?[]:[el('p','The private settings are not here either. atlas/ledger_settings.py stores them.')]));return}
+ if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...(d.settings?[]:[el('p','Your private settings are not in Atlas either. This page cannot add them yet.')]));return}
  let f,refused='',work
  try{
   const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date()
   try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;refused=e.message;f=FinanceFigures.figures(files,null,{now})}
   fin.files=files;fin.work=work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
- }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+e.message));return}
+ }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+finPlain(e.message)));return}
  const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
- const rejected=refused?[el('p','Your private settings are not used, because one cannot be read. '+refused)]:[]
+ const rejected=refused?[el('p','Your private settings are not used, because one of them cannot be read. What needs them is not known.')]:[]
  try{work.end=FinanceEndDay.endDay(fin.files,work.own,{now:work.now})}
  catch{work.end={value:null,unknown:["The runway could not be worked out."]}}
  const plan=finPlan(f,newest,work),pace=finPace(f,newest,work),transactions=finRows(f)
@@ -183,7 +184,7 @@ function finRunwayTarget(){
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
-const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count',balance:'a balance',retirement:'the retirement balance',checked:'that income and fixed costs are right'}
+const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',answer:'a card or bill answer',loan:'a loan',travel:'how hotels and flights count',balance:'a balance',retirement:'the retirement balance',checked:'that income and fixed costs are right'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
 function finIncome(value){
  if(value==null||String(value).trim()==='')return null
@@ -397,14 +398,14 @@ function finCopy(){
  if(!fin.copy)return
  const [p,label,records]=fin.copy,fed=!!bank.data?.last_good
  p.textContent=records?(fed?'Atlas adds to these records from your bank.':'This is a copy of your older Finance app. It does not update by itself.')
-  :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank under Settings, or bring in a copy of your older Finance app':'They come from a copy of your older Finance app, brought in')+' on the desktop with atlas/ledger_import.py.'
+  :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank under Settings, or have a copy of your older Finance app brought in.':'They come from a copy of your older Finance app.')
  if(label)label.textContent=fed?'Last bank update':'That app’s last bank update'
 }
 // Bills, budget and how long the cash lasts (FIN-04). apps/finance/plan.js works them out here, on the page. Missed payments are listed
 // under Needs attention, so here they are only counted.
 function finPlan(f,newest,work){
  let p
- try{p=work.plan=FinancePlan.plan(fin.files,work.own,{now:work.now})}catch(e){return finCard('Bills, budget and cash',el('p','These could not be worked out. '+e.message))}
+ try{p=work.plan=FinancePlan.plan(fin.files,work.own,{now:work.now})}catch(e){return finCard('Bills, budget and cash',el('p','These could not be worked out. '+finPlain(e.message)))}
  const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.',month=p.today.slice(0,7)
  // As for spending: a month the records do not reach is not a month with its whole limit left.
  const budget=newest.startsWith(month)?p.budget:{value:null,doubts:[],unknown:p.budget.unknown.length?p.budget.unknown:[newest&&newest<month?'The records end before '+monthText(month)+'.':'No posted transaction is in '+monthText(month)+'.']}
@@ -414,8 +415,8 @@ function finPlan(f,newest,work){
  // and a payment made since would still count as missed.
  const ended=!newest?'No posted transaction is in these records.':daysOld(newest)>FinanceFigures.parts.RECORDS_OLD_DAYS?'The records end on '+dayText(newest)+'.':''
  const current=part=>ended?{value:null,doubts:[],unknown:[ended,...part.unknown]}:part
- const box=el('div','')
- const cash=finPlanCard('How long the cash lasts',current(runway),age,finPlanRunway),due=finPlanCard('Bills due',current(p.bills),age,v=>finPlanBills(v,p.today)),spend=finPlanCard('Budget',budget.value?current(budget):budget,age,finPlanBudget)
+ const box=el('div',''),asks=finAsks()
+ const cash=finPlanCard('How long the cash lasts',{...current(runway),here:!!work.own},age,finPlanRunway,asks.waiting),due=finPlanCard('Bills due',current(p.bills),age,v=>finPlanBills(v,p.today)),spend=finPlanCard('Budget',budget.value?current(budget):budget,age,finPlanBudget)
  cash.id='finance-runway'
  const warnings=work.end?.value?.distrust
  if(warnings?.length){
@@ -423,24 +424,24 @@ function finPlan(f,newest,work){
   const [head,...rest]=cash.children,others=warnings.length>1?[finFold(many(warnings.length-1,'more warning','more warnings'),...warnings.slice(1).map(w=>el('p',endText(w))))]:[]
   cash.replaceChildren(head,note,...others,...rest)
  }
- cash.append(...finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
+  cash.append(...asks.answered,...finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
  box.append(finPair(cash,due),
   finPair(spend,...(p.missed.value?.length?[ended?finPlanCard('Missed payments',current(p.missed),age):finPlanMissed(p.missed)]:[])))
  return box
 }
 // The headline first, then why it is not known or what could make it wrong, then how old the records are.
-function finPlanCard(title,part,age,show){
+function finPlanCard(title,part,age,show,asks=[]){
  const [head,...rest]=part.value?show(part.value):[finPlanBig('Not known')]
- return finCard(title,head,...finPlanWhy(part),el('p',age),...rest)
+ return finCard(title,head,...finPlanWhy(part),...asks,el('p',age),...rest)
 }
 function finPlanBig(text){const n=el('strong',text);n.className='big';return n}
 function finPlanWhy(part,where='this card',lists='this card'){
- const setting=t=>/^(words|profile|plan)\.\w+$/.test(t),names=part.unknown.filter(setting),other=part.unknown.filter(t=>!setting(t))
+ const names=part.unknown.filter(finSettingName),other=part.unknown.filter(t=>!finSettingName(t))
  // What would make it known. Each reason has its own way out, and the same one is said once.
  const newer='bring newer finance records into Atlas, from the bank or from the older app',limit='set it with Set the limits, on '+where,list='add or change it under Monthly income and commitments, on '+lists
- const way=t=>/^The records start/.test(t)?'bring in older finance records, or wait for a whole month':/^(words|profile|plan)\b/.test(t)?'put the private settings right and store them with atlas/ledger_settings.py':/monthly limit/.test(t)?limit:/commitments are entered|more than one merchant/.test(t)?list:newer
- const ways=[...new Set(part.unknown.map(way))]
- return [...(names.length?[finList('Not known: '+many(names.length,'private setting is','private settings are')+' missing',names)]:[]),
+ const way=t=>/^The records start/.test(t)?'bring in older finance records, or wait for a whole month':finSettingName(t)||finPlain(t)!==t?'':/monthly limit/.test(t)?limit:/commitments are entered|more than one merchant/.test(t)?list:newer
+ const ways=[...new Set(part.unknown.map(way))].filter(Boolean)
+ return [...finMissing(names,where==='this card'&&lists==='this card'&&part.here),
   ...(!names.length||other.length?finWhy({unknown:other,doubts:part.doubts}):[]),...(ways.length?[el('p','To know it: '+ways.join('; and ')+'.')]:[])]
 }
 // The day the cash ends and the months until then. The arithmetic looks 730 days ahead.
@@ -508,7 +509,7 @@ function finOld(a){
 // Whether every hotel and flight is work travel, as the older app has it (FIN-14). One press changes it.
 function finTravel(f){
  const said=el('p','');said.role='status'
- if(!f.travel)return [el('p','Whether hotels and flights count as spending is not known, because private settings are missing.')]
+ if(!f.travel)return [el('p','Whether hotels and flights count as spending is not known, because private settings are missing. This page cannot add them yet.')]
  const {on,rows,refunds,total,stray,strayTotal}=f.travel,b=finButton(on?'Count hotels and flights as spending':'Leave hotels and flights out as work travel','',()=>finSend('change',{change:JSON.stringify({op:'travel',spending:on})},on?'Hotels and flights count as spending now, in past months too.':'Hotels and flights count as work travel now and are out of spending, in past months too.','travel',said))
  fin.openers.set('travel',b)
  return [el('p',on?'Every hotel and flight counts as work travel, so it is not in spending. In these records that is '+many(rows,'payment')+', '+dollars(total)+' in all'+(refunds?' after '+many(refunds,'refund'):'')+'.':'Hotels and flights count as spending. If one was for work, press Change beside it under Transactions and choose “Work expense, not spending”.'),

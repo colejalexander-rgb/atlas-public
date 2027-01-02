@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     CARDS = ("Left per day","Run rate","Daily spending","Month by month")
     # Without the private settings nothing is known, and each card says so.
     bring(files(extra=EXTRA)); sign_in(page,url); section(page,"Apps","Finance"); card("Run rate").wait_for()
-    for title in CARDS: has(title,"Not known","private settings are missing","atlas/ledger_settings.py"); expect("$" not in text(title),"PACEVIEW-4 an amount without settings: "+text(title))
+    for title in CARDS: has(title,"Not known","private settings that Atlas sorts your transactions with are missing"); expect("$" not in text(title),"PACEVIEW-4 an amount without settings: "+text(title))
     # The figures by hand. Left: 1,000.00 less 690.00 spent, 7.50 pending and 25.00 to come is 277.50. With today's 17.50 back in, over two days.
     run(ledger_settings,OWNER,"--url",url); page.evaluate("fin.day='';loadFin()"); comes(lambda:"a day" in text("Left per day"),True)
     has("Left per day","$147.50 a day","For each of the 2 days up to Dec 31, 2026, with today.","$130.00 of today’s share is left, after $17.50 today.","$277.50","$1,000.00","$690.00","$7.50","$25.00","From records up to Dec 30, 2026 · today.")

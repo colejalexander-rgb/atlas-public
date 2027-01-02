@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.clock.set_fixed_time("2026-12-30T17:00:00"); card = page.locator("#fin .host",has=page.locator("h3",has_text="Subscriptions and repeating charges")); text = lambda:card.inner_text()
     def has(*wants): [expect(w in text(),f"missing {w!r}: "+text()) for w in wants]
     again = lambda:page.evaluate("fin.day='';loadFin()")
-    bring(files()); sign_in(page,url); section(page,"Apps","Finance"); card.wait_for(); has("Not known","private settings are missing"); expect("$" not in text(),"SUBSVIEW-5 an amount without settings: "+text())
+    bring(files()); sign_in(page,url); section(page,"Apps","Finance"); card.wait_for(); has("Not known","private settings that Atlas sorts your transactions with are missing"); expect("$" not in text(),"SUBSVIEW-5 an amount without settings: "+text())
     # By hand: 12.50 + 20.00 + 50.00/12 + the average of ten power bills, 85.00.
     run(ledger_settings,OWNER,"--url",url); again(); comes(lambda:"a month" in text(),True)
     has("$121.67 a month","4 charges come again and again, $1,460.00 a year.","Subscriptions, 3","$36.67 a month","Bills, 1","$85.00 a month","From records up to Dec 30, 2026 · today.")
