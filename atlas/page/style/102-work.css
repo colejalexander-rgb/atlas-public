@@ -1,0 +1,6 @@
+/* Work and usage (LOC-02). It borrows the controls of the lines-of-code chart. */
+.work h3,.work h4{margin:12px 0 4px}
+.work details{border-top:1px solid var(--line)}.work summary{min-height:44px;padding-block:8px}.work summary strong{display:inline-block;margin-right:8px}.work summary small{color:var(--soft)}
+.work-trend{display:flex;gap:4px;align-items:end;margin:8px 0}
+.work .work-trend button{flex:1;min-width:0;max-width:56px;display:grid;gap:2px;justify-items:center;align-content:end;padding:4px 0;margin:0;border-color:transparent}
+.work-trend small{font-size:11px}.work-trend i{width:100%;max-width:28px;background:var(--accent);opacity:.45;border-radius:2px}.work-trend [aria-pressed=true] i{opacity:1}

@@ -14,7 +14,7 @@ async function refresh(first){
  showStatus(data.status,null,shownDevice(data))
  showControls(data)
  // Made while the old page still stands: the graph measures the width, which an emptied page would answer by jumping to its top.
- const code=codeView(overview.usage_log?.code)
+ const code=codeView(overview.usage_log?.code),done=workView(overview.usage_log?.code)
  ws.replaceChildren()
  daySeen(data);daily.money=null;ws.append(newsSlot,todayBox)
  // Everything added since the last call belongs to this section.
@@ -38,8 +38,8 @@ async function refresh(first){
  place('Agents')
  // What needs you, then the version, then changes and features side by side, then what is only looked up.
  const pair=el('div',''),left=el('div','');pair.className='dev-pair';left.append(changesBox);if(can('owner'))left.append(changeFormBox)
- pair.append(left,featuresBox);tellLines(overview.usage_log?.code,code[0]);tellFeatures()
- ws.append(devBox,...code,updateBox,sentBox,pair,ticketsBox,...projectsView())
+ pair.append(left,featuresBox);tellLines(overview.usage_log?.code,code[0]);tellWork(overview.usage_log?.code,done[0]);tellFeatures()
+ ws.append(devBox,...code,...done,updateBox,sentBox,pair,ticketsBox,...projectsView())
  place('Development')
  ws.append(...usagePage(data))
  place('Usage')
