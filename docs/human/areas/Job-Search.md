@@ -20,7 +20,8 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 - Lists jobs in one endless list, with your limits beside it and how many jobs each one leaves out.
 - Keeps every decision, application, follow-up, interview and offer. Open Saved under Jobs to resume saved and ready roles on either device.
 - Helps you apply: the closest resume, your saved answers to copy and a follow-up note.
-- Shows what gets answers, and has its settings in one tab.
+- Shows what gets answers and what keeps being asked, and has its settings in one tab.
+- Suggests titles you do not search for, under **Search rules and results**. Only your Save adds one.
 - Keeps your resume facts once, and makes PDF and Word versions from the ones you tick.
 
 **Not reliable yet**

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, job_records, job_service as service, job_sources as sources, job_store, word_search as words
+import core, job_records, job_roles, job_service as service, job_sources as sources, job_store, word_search as words
 from adapters.jobsearch import gate, local, posting
 from adapters.jobsearch import rating as scoring
 from core import Request, Strict, authenticate, digest, fail, mutate, note, store
@@ -73,12 +73,14 @@ def unread(searches):
     return out
 
 # ─── One source ──────────────────────────────────────────────────────────────
-def left_out(job,g,place):
-    """What is kept of a posting that the rules drop. Nothing but the rule where the title is not one the owner looks for."""
+def left_out(job,g,place,judge_roles=None):
+    """What is kept of a posting that the rules drop. Nothing but the rule where the title is not one the owner looks for,
+    unless the owner's skills fit it (JOB-33)."""
     why,words = gate.rule_of(g.reasons[0],place),lambda text,most:(text or "")[:most].encode("utf8","replace").decode()
-    about = None if why=="family" else json.dumps(dict(title=words(job.title,300),company=words(job.company,200),location=words(job.location,300),url=job.url if job.url.startswith("https://") and len(job.url)<=sources.URL else None))
+    fits = judge_roles.note(job,place) if judge_roles and why=="family" else None
+    about = None if why=="family" and not fits else json.dumps(dict(title=words(job.title,300),company=words(job.company,200),location=words(job.location,300),url=job.url if job.url.startswith("https://") and len(job.url)<=sources.URL else None,**(fits or {})))
     return job.id,why,about
-def read(site,cfg,web,settings,known,dropped,unsaid=frozenset()):
+def read(site,cfg,web,settings,known,dropped,unsaid=frozenset(),judge_roles=None):
     """unsaid: those of the dropped that no reason is kept of. They are judged again from what the list says, without a request.
     (IDs listed, whether a posting missing from them has closed, [(posting, decision, place, what the local list says or None)] to add, what left_out() gives of each one dropped, how many wait for the next run, how many were left out as unreadable,
     IDs under which jobs that were not read in full are listed already, why the full postings stopped before the end or None)"""
@@ -113,7 +115,7 @@ def read(site,cfg,web,settings,known,dropped,unsaid=frozenset()):
             job = sources.placed(job,cfg.get("place"))
             g,place,near = judge(job)
             if job.id in dropped:
-                if not (g.passed or g.read_posting or near): out.append(left_out(job,g,place))
+                if not (g.passed or g.read_posting or near): out.append(left_out(job,g,place,judge_roles))
                 continue
             if near and job.id in details and not g.read_posting and not again: near_ones.append(given); continue
             if job.id in details and (g.passed or g.read_posting or near):
@@ -132,7 +134,7 @@ def read(site,cfg,web,settings,known,dropped,unsaid=frozenset()):
                     cut = str(error); left += 1; continue
                 asked += 1; g,place,near = judge(job)
             if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
-            else: out.append(left_out(job,g,place))
+            else: out.append(left_out(job,g,place,judge_roles))
         except sources.BAD: bad += job.id not in dropped      # one that was left out before is not news
     if site in words.SITES or site==service.SITE: cut = cut or found.cut
     if site==service.SITE: cfg["seen"],cfg["asked"] = found.seen,found.last
@@ -359,6 +361,7 @@ def run():
 def ask_all(web):
     with store() as c:
         rules,searches = job_store.saved(c),held_searches(c)
+        learned = scoring.lessons(job_store.rows(c,"passes","active=1 ORDER BY id"))
         data = state(c)
         # Other rules or lists judge everything afresh.
         if data.get("basis")!=[rules[0],searches[0]]:
@@ -369,6 +372,7 @@ def ask_all(web):
     settings,searches = rules[1],searches[1]
     makes_near = "local" in settings and not local.problem(settings) and bool(settings["local"]["kinds"].keys()-{*settings["local"]["off"]}); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
     web.slow = left_alone(data); results,added = [],0
+    judge_roles = job_roles.Judge(settings,learned) if settings else None
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
     data["workday"] = turns = {k:t for k,t in turns.items() if t["at"]<=core.now()+AHEAD and (k in held_now or core.now()-t["at"]<ONCE)}
@@ -391,7 +395,7 @@ def ask_all(web):
             with store() as c:
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
                 dropped = dict(c.execute("SELECT id,why FROM job_dropped"))
-            listed,proves,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped,{id for id,why in dropped.items() if not why})
+            listed,proves,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped,{id for id,why in dropped.items() if not why},judge_roles)
             sure,key = gap(site)>0 or sources.alone(cfg,searches["companies"]),board(site,cfg)
             proves,days,long_ago = proves and sure,None,None
             if gap(site): long_ago = moment(core.now()-UNSEEN)

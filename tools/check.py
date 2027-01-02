@@ -61,7 +61,7 @@ SPECS = {
     'docs/ai/specs/JOB-25.md': ('efeab71ec9df', 'JOB-25 v1', {'CAREER-1','CAREER-2','CAREER-3','CAREER-4','CAREER-5','CAREER-6','CAREER-7','CAREER-8'}),
     'docs/ai/specs/SPEED-06.md': ('13820b2dde23', 'SPEED-06 v1', {'OPEN-1','OPEN-2','OPEN-3'}),
     'docs/ai/specs/SPEED-03.md': ('b22721308f4b', 'SPEED-03 v1', {'YEARS-1','YEARS-2','YEARS-3','YEARS-4','YEARS-5'}),
-    'docs/ai/specs/SPEED-05.md': ('7fd7d319b798', 'SPEED-05 v1', {'KEEP-1','KEEP-2','KEEP-3','KEEP-4'}),
+    'docs/ai/specs/JOB-33.md': ('ede112eba42e', 'JOB-33 v1', {'ROLE-1','ROLE-2','ROLE-3','ROLE-4','ROLE-5','ROLE-6','ROLE-7','ROLE-8'}),
 }
 
 
