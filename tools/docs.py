@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDES = re.compile(r"docs/human/(README|\d-[^/]+)\.md")     # what is written about the page, so its buttons are looked up
 SWITCHES = "docs/ai/SWITCHES.md"
 BUILT = (SWITCHES,)
-ON_DEMAND = ("docs/human/Complete-Guide.html","docs/ai/STATUS.md")     # built when somebody wants them, never committed
+ON_DEMAND = ("docs/ai/STATUS.md",)     # built when somebody wants them, never committed
 SPEC = "docs/ai/SPEC.md"
-FIXED = ("docs/ai/specs/","docs/ai/handoffs/","docs/ai/history/")   # true on their day, so at most their links are looked at
+FIXED = ("docs/ai/specs/","docs/ai/handoffs/")   # true on their day, so at most their links are looked at
 CLOSED = FIXED[1:]                                             # not even those: a note may not be edited when a file moves
 # Files a new project gets. Their links work in that project, not here.
 ELSEWHERE_LINKS = "tools/template/files/"
@@ -46,7 +46,6 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "docs/ai/SPEC.md":5700,
     "docs/ai/ACTIVATION.md":2850,
     "docs/ai/atlas.md":2500,
-    "docs/ai/orbit/PRODUCT.md":1550,
     "docs/ai/apps/LOANS.md":1450,
     "docs/ai/apps/PACE.md":1850,
     "docs/ai/apps/PLAN.md":1700,

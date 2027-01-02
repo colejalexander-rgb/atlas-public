@@ -6,7 +6,7 @@
 
 ## ORBIT-01 v1
 
-30 December 2026. Requested by the owner on 30 December 2026: take the Orbit redesign from its handoff through implementation and verification, keep the selected look, and put the visibility of AI agents and development progress first. Refines DASH-01, UI-01, CREW-01, MAP-02, DEV-02, FIN-05 and PAGE-01. The full wishes are [PRODUCT.md](../orbit/PRODUCT.md) and the order of work is [DELIVERY.md](../orbit/DELIVERY.md).
+30 December 2026. Requested by the owner on 30 December 2026: take the Orbit redesign from its handoff through implementation and verification, keep the selected look, and put the visibility of AI agents and development progress first. Refines DASH-01, UI-01, CREW-01, MAP-02, DEV-02, FIN-05 and PAGE-01. The full wishes are [PRODUCT.md](https://github.com/colejalexander-rgb/atlas-public/blob/773ab7da2a91/docs/ai/orbit/PRODUCT.md) and the order of work is [DELIVERY.md](https://github.com/colejalexander-rgb/atlas-public/blob/773ab7da2a91/docs/ai/orbit/DELIVERY.md).
 
 **Outcome.** The owner opens Atlas on a phone or a desktop and sees at once what needs them, what the agents are doing and how far development is. One or two taps lead to the cause, the evidence and who acts next. The apps open inside the same frame.
 

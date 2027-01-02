@@ -1,8 +1,8 @@
 # One memory for ChatGPT and Claude
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
-SYNC-03 v2. The owner tells one assistant something once, and the other uses it in a new conversation. The agreed text, checks M1 to M8 and the results of 30 December 2026 are in [the history](history/SHARED-MEMORY-2026-12-30.md).
+SYNC-03 v2. The owner tells one assistant something once, and the other uses it in a new conversation. The agreed text, checks M1 to M8 and the results of 30 December 2026 are in [the history](https://github.com/colejalexander-rgb/atlas-public/blob/773ab7da2a91/docs/ai/history/SHARED-MEMORY-2026-12-30.md).
 
 ## How it works
 

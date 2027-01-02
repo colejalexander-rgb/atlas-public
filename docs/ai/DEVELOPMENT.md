@@ -73,8 +73,8 @@ Before adopting look at the license, maintenance, security, data leaving the hos
 The checks cannot tell whether a sentence is still true, so once a week an assistant reads (DOC-8, agreed on 31 December 2026). A scheduled task in the owner's Claude project starts it. Any assistant can do it by these steps.
 
 1. List what was merged to main in the last seven days, and read the difference of each to what the owner sees, switches or does.
-2. Compare that with the five guides, HOST.md, the state line of each spec it touched and the roadmap's "What is next".
-3. Move a handoff note whose next step is done to docs/ai/history/handoffs, unchanged.
+2. Compare that with the guides in docs/human, HOST.md, the state line of each spec it touched and the roadmap's "What is next".
+3. Delete a handoff note whose next step is done.
 4. Where something is wrong, correct it in one pull request, a small change by the rules above. Where nothing is, open none and say so in one line.
 
 It changes documents only, adds no page and makes none longer without need.
@@ -108,4 +108,4 @@ More about the record:
 - For a release, deployment.prior_commit is the version that was live before it. For its live rollback, from_commit is the released commit and commit that earlier version. With --release both must resolve to different full commits, so run it from a full clone.
 - The check compares names, not accounts. A person must still verify who reviewed, what the evidence shows and whether a check was reworded.
 
-The reviews of 28 December 2026 that led to these rules are in [the history](history/DEVELOPMENT-2026-12-31.md#review-08-clarification).
+The reviews of 28 December 2026 that led to these rules are in [the history](https://github.com/colejalexander-rgb/atlas-public/blob/773ab7da2a91/docs/ai/history/DEVELOPMENT-2026-12-31.md#review-08-clarification).

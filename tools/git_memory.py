@@ -6,8 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = 'docs/ai/handoffs/'            # work with a next step still open
-ARCHIVE = 'docs/ai/history/handoffs/'      # notes whose next step is done, unchanged
-BEFORE = {'process/handoffs/': FOLDER, 'docs/history/handoffs/': ARCHIVE}   # where they were until 31 December 2026
+BEFORE = {'process/handoffs/': FOLDER}   # where they were until 31 December 2026
 ID = r'[A-Za-z0-9_-]{1,64}'
 FIELDS, MAY = {'Project', 'ID', 'Evidence', 'Next'}, {'Choice', 'Base'}   # Base counted the revisions of a brief that has ended
 
@@ -22,7 +21,9 @@ def pin(ref):
 
 def read(sha):
     found = {}
-    for path in git('ls-tree', '-r', '--name-only', sha, '--', FOLDER, ARCHIVE, *BEFORE).splitlines():
+    for path in git('ls-tree', '-r', '--name-only', sha, '--', FOLDER, *BEFORE).splitlines():
+        if path.endswith('/README.md'):
+            continue
         old = next((b for b in BEFORE if path.startswith(b)), '')
         now = BEFORE.get(old, '') + path.removeprefix(old)
         if now in found:
@@ -44,26 +45,24 @@ def fields(text):
 
 
 def inspect(files):
-    """The IDs of the open notes. Every note, also an archived one, must be well formed and there once."""
+    """The IDs of the open notes. Every note must be well formed and there once."""
     for path, text in files.items():
         note = fields(text)
         key = note['ID']
-        if (not re.fullmatch(ID, key) or path not in (FOLDER + key + '.md', ARCHIVE + key + '.md')
+        if (not re.fullmatch(ID, key) or path != FOLDER + key + '.md'
                 or note['Project'] not in ('ATLAS', 'RELAY')):
             raise ValueError('Invalid note identity')
     ids = [p.rpartition('/')[2].casefold() for p in files]
     if len(ids) != len(set(ids)):
-        raise ValueError('A note is open or archived, never both, and an ID is used once')
-    return sorted(p[len(FOLDER):-3] for p in files if p.startswith(FOLDER))
+        raise ValueError('An ID is used once')
+    return sorted(p[len(FOLDER):-3] for p in files)
 
 
 def compare(before, after):
-    """The new open notes. Refuses a note that was changed, lost or taken back out of the archive."""
+    """The new open notes. A note whose next step is done is deleted. One that stays is never changed."""
     opened = inspect(after)
     for path, body in before.items():
-        # A finished note may move to the archive, with the same bytes.
-        moved = ARCHIVE + path.removeprefix(FOLDER)
-        if [after[p] for p in {path, moved} if p in after] != [body]:
+        if path in after and after[path] != body:
             raise ValueError('Preserve the original handoff')
     return [key for key in opened if FOLDER + key + '.md' not in before]
 
