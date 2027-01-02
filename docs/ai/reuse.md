@@ -10,6 +10,6 @@ Sign in as owner and open Usage → Compare local CLI usage. Select that file or
 
 One preview replaces the last and is never uploaded. Categories show by assistant, unknowns stay unknown, legacy Codex cached input counts once and an invalid report is refused. Session names, paths, prompts and cost estimates are not shown. Nothing is written to the ledger or credited to a task, and no file changes a provider's limit or causes a switch. Check with atlas/test_ui.cjs and atlas/smoke_fuel.py.
 
-## What stays in place
+## Kept
 
-Keep crew.py and loop.py, with no second queue. Uptime Kuma and scc are optional extras, not installed.
+crew.py and loop.py, with no second queue. Uptime Kuma and scc stay optional.
