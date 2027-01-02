@@ -70,6 +70,7 @@ SECONDS = {
     "smoke_balances.py":10,
     "smoke_bank.py":39,
     "smoke_browser.py":17,
+    "smoke_speed.py":30,
     "smoke_burble.py":50,
     "smoke_burble_loads.py":15,
     "smoke_chain.py":14,

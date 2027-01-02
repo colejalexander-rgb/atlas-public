@@ -1392,8 +1392,20 @@
     return report(prepare(records, owner, options));
   }
 
+  // Whoever holds records says that they, the settings and the time will not change, and asks many times over (SPEED-04). Then
+  // the records are read once, for as long as they are kept. Nothing that reads them may change what was read.
+  const held = new WeakMap();
+  function hold(records, owner, { now } = {}) { held.set(records, { owner, now, base: prepare(records, owner, { now }) }); }
+
   // What figures() and plan.js both start from.
   function prepare(records, owner, { now } = {}) {
+    const same = isRecord(records) ? held.get(records) : null;
+    return same && same.owner === owner && same.now === now ? same.base : readRecords(records, owner, now);
+  }
+
+  let reads = 0;      // how often the records were read, for the speed check
+  function readRecords(records, owner, now) {
+    reads++;
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("Say what the time is.");
     const data = records?.["finance-data"];
     if (!isRecord(data) || !isRecord(data.accounts) || !isRecord(data.transactions)) throw new TypeError("These are not the finance records.");
@@ -1535,7 +1547,7 @@
     try { return anyOf([normalizeText(name)], "name").test(normalizeText(name)); } catch (error) { if (error instanceof TypeError) return false; throw error; }
   }
 
-  return { figures, parts: { canName, anyOf, forget, RECORDS_OLD_DAYS, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
+  return { figures, parts: { canName, anyOf, forget, RECORDS_OLD_DAYS, hold, reads: () => reads, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
     isIsoDate, isRealDay, isAmount, isRecord, isTooGeneral, EVERYDAY, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, merchantKey, creditCardDebt, DEFAULT_EXPENSE_CATEGORY_DEFINITIONS,
     sanitizeManualLoans, loanMatchTerms, applyPaymentsToLoan, loanDoubts } };
 }));
