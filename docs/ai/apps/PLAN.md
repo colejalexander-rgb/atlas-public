@@ -87,6 +87,10 @@ For the owner to decide.
 
 Different on purpose: a row without a real date is left out with a doubt, as the older code can fail on it, and the budget has no category color. Slow patterns for bracketed text were rewritten with the same answers.
 
+## What-ifs
+
+preview.js (FIN-19) works out the saved case and the tried one alike. Below zero is short. Nothing is stored.
+
 ## The day on Today
 
 endday.js shows on Today the same day as the runway, what moved it since 7 to 14 days ago, and whether to trust it. It works the runway out again from the cash, rows and settings of then, and changes one thing at a time: late or early payments, balance, income, bills and loans, everyday spending and a bill without a next date. The order decides each one's days, not their sum.

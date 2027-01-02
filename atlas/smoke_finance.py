@@ -9,7 +9,7 @@ OWNER = Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"
 NOW = date(2026,12,30)
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
-SMALL = "[...document.querySelectorAll('#fin button,#fin input,#fin select,#fin summary')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent||n.type)"
+SMALL = "[...document.querySelectorAll('#fin button,#fin input:not([type=checkbox]),#fin label.tick,#fin select,#fin summary')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent||n.type)"
 # A setting's own name, or a script. Nothing on a card may show one (FIN-18).
 INTERNAL = r"\b(?:words|profile|plan)\.[a-zA-Z]|\b(?:words|profile) has\b|\w\.py\b"
 NAMELESS = "[...document.querySelectorAll('#fin input,#fin select')].filter(n=>!n.labels.length).length"

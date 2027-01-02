@@ -185,7 +185,7 @@
       return { runsOutOn, daysLeft, left: runsOutOn ? null : points[points.length - 1].balance };
     };
     stops.sort((a, b) => String(a.last || "9999").localeCompare(String(b.last || "9999")) || a.name.localeCompare(b.name));
-    return { from: runway.freeCash, dueToday, income: runway.monthlyIncome, everyday: runway.everyday.monthly, until: shiftIsoDate(today, RUNWAY_HORIZON_DAYS), withEnds: project(withEnds), goingOn: project(goingOn), loans: stops, openEnds, leftOut };
+    return { from: runway.freeCash, dueToday, items: withEnds, income: runway.monthlyIncome, everyday: runway.everyday.monthly, until: shiftIsoDate(today, RUNWAY_HORIZON_DAYS), withEnds: project(withEnds), goingOn: project(goingOn), loans: stops, openEnds, leftOut };
   }
 
   /**

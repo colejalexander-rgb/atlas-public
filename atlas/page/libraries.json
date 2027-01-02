@@ -6,6 +6,7 @@
   "../apps/finance/loans.js",
   "../apps/finance/subscriptions.js",
   "../apps/finance/endday.js",
+  "../apps/finance/preview.js",
   "../apps/burble/weather.js",
   "today.js",
   "chain.js",

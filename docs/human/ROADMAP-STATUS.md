@@ -18,6 +18,18 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. The owner a
 | 6. Home and network | One lamp works from Atlas, and from its wall switch when the computer is off. Ad blocking runs on one device, then the rest, and the internet never depends on Atlas |
 | 7. Income experiment | The first income experiment, retail arbitrage on paper, ends in keep going or stop. Others come after it, on paper first. The budget stays at zero until the owner changes it |
 
+## What each goal has to show
+
+The five [goals](GOALS.md), each by what you can see ([issue 233](https://github.com/colejalexander-rgb/atlas-public/issues/233)).
+
+| Goal | Shows itself when |
+|---|---|
+| Replace the older apps | One role leads to its effect on cash, without retyping |
+| Home services | Home works with Atlas off, and a restore brings Atlas back |
+| Agents | A suggestion names its evidence, what is uncertain and how to correct it |
+| Income experiments | A cheap test ends in keep going or stop. Hoped-for money stays out of your cash |
+| Building software | One page shows the agreed scope, a preview, the open decision and the version running |
+
 ## What is next
 
 **A week of normal use** on the server decides milestone 2: Job Search and Finance with the owner's own records. The older apps are already switched off.

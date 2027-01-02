@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-*State: planned.*
+*State: development. Waits for a look on the real records.*
 
 ## FIN-19 v1
 
