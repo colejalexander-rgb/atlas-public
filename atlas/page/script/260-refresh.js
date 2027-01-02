@@ -39,7 +39,7 @@ async function refresh(first){
  // What needs you, then the version, then changes and features side by side, then what is only looked up.
  const pair=el('div',''),left=el('div','');pair.className='dev-pair';left.append(changesBox);if(can('owner'))left.append(changeFormBox)
  pair.append(left,featuresBox);tellLines(overview.usage_log?.code,code[0]);tellWork(overview.usage_log?.code,done[0]);tellFeatures()
- ws.append(devBox,...code,...done,updateBox,sentBox,pair,ticketsBox,...projectsView())
+ ws.append(needsBox,devBox,...code,...done,updateBox,sentBox,pair,ticketsBox,...projectsView())
  place('Development')
  ws.append(...usagePage(data))
  place('Usage')

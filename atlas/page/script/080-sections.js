@@ -15,7 +15,7 @@ function layOut(d){
  if(!tabs.includes(tab))tab=tabs[0]
 }
 let tab='Today',appsLoaded=false
-const ticketsBox=el('div',''),featuresBox=el('div',''),changesBox=el('div',''),changeFormBox=el('div',''),changesOf=new Map()
+const ticketsBox=el('div',''),needsBox=el('div',''),featuresBox=el('div',''),changesBox=el('div',''),changeFormBox=el('div',''),changesOf=new Map()
 const appsBox=el('div',''),sampleBox=el('div',''),samples=el('div','')
 const servicesBox=el('div',''),serviceFormBox=el('div',''),histories=new Map()
 let formFor='',listed=0
