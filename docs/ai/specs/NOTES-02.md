@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-*State: being built.*
+*State: planned. Waits for its merge and a look on the server.*
 
 ## NOTES-02 v1
 

@@ -44,6 +44,7 @@ SPECS = {
     'docs/ai/specs/ADVISE-01.md': ('5b8eb59acc9d', 'ADVISE-01 v1', {'ADV-1','ADV-2','ADV-3','ADV-4','ADV-5','ADV-6','ADV-7','ADV-8'}),
     'docs/ai/specs/PROOF-01.md': ('bfe986671719', 'PROOF-01 v2', {'PROOF-1','PROOF-2','PROOF-3','PROOF-4'}),
     'docs/ai/specs/OWNER-01.md': ('e45b2a793cbd', 'OWNER-01 v1', {'POWN-1','POWN-2','POWN-3','POWN-4','POWN-5','POWN-6','POWN-7','POWN-8','POWN-9','POWN-10'}),
+    'docs/ai/specs/NOTES-02.md': ('afcc827e850c', 'NOTES-02 v1', {'AREA-1','AREA-2','AREA-3','AREA-4','AREA-5'}),
     'docs/ai/specs/LINE-02.md': ('6ec9666b28a5', 'LINE-02 v1', {'DESIGN-1','DESIGN-2','DESIGN-3','DESIGN-4','DESIGN-5'}),
     'docs/ai/specs/LINE-03.md': ('294d78b14f02', 'LINE-03 v1', {'FIRST-1','FIRST-2','FIRST-3','FIRST-4','FIRST-5','FIRST-6'}),
     'docs/ai/specs/LINE-04.md': ('b891ad03c4c7', 'LINE-04 v1', {'PULL-1','PULL-2','PULL-3','PULL-4','PULL-5','PULL-6','PULL-7'}),

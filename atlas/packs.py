@@ -33,9 +33,10 @@ SENT = {"job-search":{
     "searches":("What Atlas searches for now",{"words":"your search words"})}}
 
 OWN = ("What it wrote itself",["its notes from last time","once a week the titles of its earlier tickets, and whether you approved them"])
+PAGE = ("The area's page",["the whole page about this area, as anyone can read it in Atlas's public project"])     # NOTES-02
 
-def mark(area): return hashlib.sha256(core.stringify([RULE,*([] if area==CAREER else [OWN]),SENT[area]]).encode()).hexdigest()[:16]
-def told(area): return [dict(part=what,fields=list(fields.values())) for what,fields in SENT[area].values()]+([] if area==CAREER else [dict(part=OWN[0],fields=OWN[1])])
+def mark(area): return hashlib.sha256(core.stringify([RULE,*([] if area==CAREER else [OWN,PAGE]),SENT[area]]).encode()).hexdigest()[:16]
+def told(area): return [dict(part=what,fields=list(fields.values())) for what,fields in SENT[area].values()]+([] if area==CAREER else [dict(part=what,fields=fields) for what,fields in (OWN,PAGE)])
 def plain(value,most):
     text = briefs.lines(advisors.clean(str(value)))
     if screen.hidden(text): return "(left out: it looks like it holds a password or key)"

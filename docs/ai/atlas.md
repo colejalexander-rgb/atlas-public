@@ -73,7 +73,7 @@ The first attempt fails on purpose. Each attempt stays on its own branch. `--pro
 
 **Asked work.** The loop also brings advisors' questions (ADVISE-01) and runs the Product Owner of Job Search (OWNER-01). While a question is out, up to 14 minutes, that loop does nothing else. A ticket becomes a job only when the owner approves it. The weekly look at the job hunt (JOB-25) has a yes of its own. A draft of an application (JOB-24) goes before a Product Owner's look, and `claims.py` marks what the owner's own lines do not say.
 
-**App notes.** For each app Atlas keeps short statements that only the owner writes and reads, at most 8,000 characters in use per app. Builders of a ticket's job are given them, marked as notes that the code overrules. A statement about a file reads unchecked once that file differs. A private word or secret is refused, without a list of private words nothing is handed on, and no log holds the words.
+**Area pages.** Builders of a ticket's job and its Product Owner are given the app's [page](../human/areas/README.md), with what the owner wrote in Atlas before (NOTES-02).
 
 ## Several workers at once
 

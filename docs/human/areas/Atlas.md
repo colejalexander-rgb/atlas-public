@@ -44,7 +44,7 @@ Finance and Job Search take about a second or more to open ([issue 236](https://
 - `atlas/page_parts.py` joins `atlas/index.html` with the parts in atlas/page, and `atlas/sections.py` says which sections a sign-in is offered.
 - `atlas/recovery.py` makes a restored copy without sign-ins and says which tables are reset or kept.
 - `atlas/follow.py` shows how the updater beside Atlas stands, and `atlas/whatsnew.py` what changed since the owner last looked.
-- `atlas/app_notes.py` holds the statements agents inside Atlas are given about each app.
+- `atlas/app_notes.py` shows these pages in Atlas and hands them to its agents.
 - `atlas/loop.py` keeps the agents working, one step at a time.
 - `atlas/test_core.py` tests the core, and `atlas/test_modules.py` fails when a module is missing from `atlas/app.py`.
 

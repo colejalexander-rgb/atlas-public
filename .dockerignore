@@ -15,6 +15,7 @@
 !atlas/page/style/*.css
 !atlas/page/script/*.js
 !atlas/whats-new/*.json
+!docs/human/areas/*.md
 !atlas/adapters/*.py
 !atlas/adapters/jobsearch/*.py
 !atlas/adapters/jobsearch/README.md

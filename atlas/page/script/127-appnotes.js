@@ -1,63 +1,59 @@
-// What each Product Owner knows about its app (NOTES-01). Read only when the part is open. Every statement is shown as text, never as markup.
-const notesBox=el('details',''),noting={app:'job-search',list:null,data:null,lost:'',asked:0,drawn:'',forms:new Map(),adder:null,parts:null}
+// The page of each area, which agents are given too (NOTES-02), and what the owner wrote in Atlas before. Read only when the part is open.
+// Every word is shown as text, never as markup.
+const notesBox=el('details',''),noting={app:'job-search',list:null,data:null,lost:'',asked:0,drawn:'',parts:null}
 notesBox.id='appnotes';notesBox.className='host'
-const noteWho=by=>by==='owner'?'you':by,noteArea=most=>{const n=el('textarea','');n.rows=3;n.maxLength=most;return n}
-const noteField=(label,n,key)=>{const l=el('label',label);n.className='field';n.ariaLabel=label;n.key=key;l.append(n);return l}
-const notePress=(text,key,work,plain)=>{const b=action(text,work);b.key=key;if(plain)b.className='';return b}
-const noteFile=()=>{const n=el('input','');n.type='text';n.maxLength=200;n.autocapitalize='none';n.spellcheck=false;return n}
-const notePart=value=>{const n=el('select','');n.append(...Object.entries(noting.list.parts).map(([v,t])=>option(v,t)));n.value=value;return n}
-// The two fields every statement has besides its words.
-const noteBody=(part,text,file)=>({part:part.value,text:text.value.trim(),file:file.value.trim()||null})
-function noteForm(n){
- const key=n.id+':'+n.revision,held=noting.forms.get(key);if(held)return held
- const box=el('details',''),part=notePart(n.part),text=noteArea(600),file=noteFile(),lock=el('input',''),tick=el('label',''),gone=el('details','')
- text.value=n.text;file.value=n.file||'';lock.type='checkbox';lock.checked=n.locked;lock.key='lock '+n.id;tick.className='tick';tick.append(lock,el('span','Lock it. Agents may then not change it'))
- gone.append(el('summary','Delete statement '+n.id),el('p','This removes it and its earlier words for good. Setting it aside keeps them.'),notePress('Delete statement '+n.id+' for good','delete '+n.id,()=>api('app-notes/line/'+n.id+'/delete',{revision:n.revision}),true))
- box.append(el('summary','Change statement '+n.id),noteField('Part',part,'part '+n.id),noteField('Statement',text,'text '+n.id),noteField('File it is about (optional)',file,'file '+n.id),tick,
-  notePress('Save statement '+n.id,'save '+n.id,()=>api('app-notes/line/'+n.id+'/change',{revision:n.revision,...noteBody(part,text,file),locked:lock.checked})),gone)
- noting.forms.set(key,box);return box
+const notePress=(text,key,work)=>{const b=action(text,work);b.key=key;b.className='';return b}
+// Enough of Markdown for the area pages: headings, lists and table rows. Links and marks give way to their words.
+const noteWords=text=>text.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|`/g,'')
+function notePage(text){
+ const out=[];let list=null,para=null
+ for(const line of text.split('\n')){
+  const head=line.match(/^(#{1,6}) +(.*)/),item=line.match(/^ *(?:[-*]|\d+\.) +(.*)/),row=line.match(/^\|(.*)\|\s*$/)
+  if(item){if(!list){list=el('ul','');out.push(list)}list.append(el('li',noteWords(item[1])));para=null;continue}
+  list=null
+  const bold=line.match(/^\*\*([^*]+)\*\*$/)
+  if(bold){out.push(el('h4',noteWords(bold[1])));para=null}
+  else if(head){if(head[1].length>1)out.push(el(head[1].length>2?'h4':'h3',noteWords(head[2])));para=null}
+  else if(row){if(!/^[\s|:-]*$/.test(row[1]))out.push(el('p',row[1].split('|').map(cell=>noteWords(cell.trim())).join(' · ')));para=null}
+  else if(!line.trim())para=null
+  else if(para)para.textContent+=' '+noteWords(line.trim())
+  else{para=el('p',noteWords(line.trim().replace(/^\*(Last edited .*)\*$/,'$1')));out.push(para)}
+ }
+ return out
 }
-function noteRow(n){
- const row=el('div',''),words=el('p',n.text);row.className='note';words.className='said'
- const about=[n.file,n.state==='checked'&&'checked '+moment(n.checked),'written by '+noteWho(n.by),n.locked&&'locked'].filter(Boolean).join(' · ')
- row.append(words,el('small',about))
- if(n.state==='unchecked'){const warn=el('p','Unchecked: the file changed since this was last read against it.');warn.className='stop';row.append(warn,notePress('Statement '+n.id+' is still right','check '+n.id,()=>api('app-notes/line/'+n.id+'/check',{revision:n.revision}),true))}
- if(n.archived)row.append(notePress('Bring back statement '+n.id,'back '+n.id,()=>api('app-notes/line/'+n.id+'/back',{revision:n.revision}),true))
- else row.append(noteForm(n),notePress('Set statement '+n.id+' aside','aside '+n.id,()=>api('app-notes/line/'+n.id+'/aside',{revision:n.revision}),true))
+function noteRow(n,parts){
+ const row=el('div',''),words=el('p',n.text),gone=el('details','');row.className='note';words.className='said'
+ row.append(words,el('small',[parts[n.part],n.file,'written '+moment(n.changed)].filter(Boolean).join(' · ')))
+ gone.append(el('summary','Delete statement '+n.id),el('p','This removes it and its earlier words for good. Setting it aside keeps them.'),notePress('Delete statement '+n.id+' for good','delete '+n.id,()=>api('app-notes/line/'+n.id+'/delete',{revision:n.revision})))
+ row.append(n.archived?notePress('Bring back statement '+n.id,'back '+n.id,()=>api('app-notes/line/'+n.id+'/back',{revision:n.revision})):notePress('Set statement '+n.id+' aside','aside '+n.id,()=>api('app-notes/line/'+n.id+'/aside',{revision:n.revision})),gone)
  return row
 }
-// Made once, so that news never wipes what is being typed.
-function noteAdder(){
- if(noting.adder)return noting.adder
- const box=el('details',''),part=notePart('said'),text=noteArea(600),file=noteFile()
- box.append(el('summary','Add a statement'),noteField('Part for the new statement',part,'new part'),noteField('New statement, one line',text,'new text'),noteField('File the new statement is about (optional)',file,'new file'),
-  notePress('Add statement','add',async()=>{if(!text.value.trim())throw Error('Write the statement first.');await api('app-notes/'+noting.app,noteBody(part,text,file));text.value=file.value=''}))
- return noting.adder=box
-}
+const NOTE_PARTS={purpose:'What it is for',map:'Which file does what',rules:'What must stay true',said:'What you have said',open:'Open problem'}
 function noteParts(){
  if(noting.parts)return noting.parts
- const p=noting.parts={status:el('p',''),pick:el('select',''),room:el('p',''),list:el('div','')}
- p.status.role='status';p.pick.onchange=()=>{noting.app=p.pick.value;noting.data=null;noting.adder=null;noting.drawn='';noting.forms.clear();p.list.replaceChildren();loadNotes()}
- const head=el('summary','Product Owners’ notes');head.key='appnotes'
- notesBox.replaceChildren(head,el('p','What each app’s Product Owner knows. Nothing acts on it yet. No private records belong here.'),noteField('App',p.pick,'app'),p.status,p.room,p.list)
+ const p=noting.parts={status:el('p',''),pick:el('select',''),where:el('p',''),link:el('a','Open this page on GitHub to correct it'),page:el('div',''),yours:el('div','')}
+ const label=el('label','App');p.pick.ariaLabel='App';p.pick.className=label.className='field';label.append(p.pick)
+ p.status.role='status';p.pick.onchange=()=>{noting.app=p.pick.value;noting.data=null;noting.drawn='';p.page.replaceChildren();p.yours.replaceChildren();loadNotes()}
+ p.link.target='_blank';p.link.rel='noopener noreferrer';p.where.append(p.link);p.page.className='areapage'
+ const head=el('summary','Area pages');head.key='appnotes'
+ notesBox.replaceChildren(head,el('p','What Atlas and your coding tools know about each area. Agents here are given the same page.'),label,p.status,p.where,p.page,p.yours)
  return p
 }
 function drawNotes(){
  const p=noteParts(),l=noting.list,d=noting.data
- p.status.textContent=noting.lost;p.list.hidden=p.room.hidden=!!noting.lost||!d
+ p.status.textContent=noting.lost;p.page.hidden=p.yours.hidden=p.where.hidden=!!noting.lost||!d
  if(!l)return
- const names=l.apps.map(a=>a.name+(a.unchecked?' ('+a.unchecked+' unchecked)':''))
+ const names=l.apps.map(a=>a.name+(a.yours?' ('+a.yours+' of yours)':''))
  if(p.pick.children.length!==names.length||names.some((t,i)=>p.pick.children[i].textContent!==t)){p.pick.replaceChildren(...l.apps.map((a,i)=>option(a.id,names[i])));p.pick.value=noting.app}
  if(!d)return
- p.room.textContent=d.used.toLocaleString()+' of '+d.room.toLocaleString()+' characters used'
  const now=JSON.stringify(d);if(now===noting.drawn)return
  noting.drawn=now
+ p.link.href='https://github.com/colejalexander-rgb/atlas-public/blob/main/'+d.file
+ p.page.replaceChildren(...(d.text?notePage(d.text):[el('p','This copy of Atlas has no page for this app.')]))
  const live=d.notes.filter(n=>!n.archived),aside=d.notes.filter(n=>n.archived),out=[]
- for(const [id,title] of Object.entries(l.parts)){const these=live.filter(n=>n.part===id);if(these.length)out.push(el('h3',title),...these.map(noteRow))}
- if(!live.length)out.push(el('p','Nothing is written about this app yet.'))
- out.push(noteAdder())
- if(aside.length){const old=el('details','');old.append(el('summary','Set aside ('+aside.length+')'),...aside.map(noteRow));old.open=!!noting.aside;old.ontoggle=()=>{noting.aside=old.open};out.push(old)}
- p.list.replaceChildren(...out)
+ if(d.notes.length)out.push(el('h3','What you wrote in Atlas'),el('p','The page does not hold these. Agents here are still given the ones in use.'),...live.map(n=>noteRow(n,NOTE_PARTS)))
+ if(aside.length){const old=el('details','');old.append(el('summary','Set aside ('+aside.length+')'),...aside.map(n=>noteRow(n,NOTE_PARTS)));old.open=!!noting.aside;old.ontoggle=()=>{noting.aside=old.open};out.push(old)}
+ p.yours.replaceChildren(...out)
 }
 async function loadNotes(){
  if(!overview?.identity.scopes.includes('owner'))return
@@ -68,9 +64,9 @@ async function loadNotes(){
   const [l,d]=await Promise.all([api('app-notes',undefined,false,10),api('app-notes/'+noting.app,undefined,false,10)])
   if(old())return
   noting.list=l;noting.data=d;noting.lost=''
- }catch(e){if(old())return;noting.lost='The notes are unavailable. '+e.message;noting.data=null;noting.drawn=''}
+ }catch(e){if(old())return;noting.lost='The area pages are unavailable. '+e.message;noting.data=null;noting.drawn=''}
  drawNotes()
 }
 notesBox.ontoggle=()=>{if(notesBox.open)loadNotes()}
 // Signing out leaves nothing behind.
-function forgetNotes(){noting.asked++;noting.list=noting.data=noting.adder=noting.parts=null;noting.drawn=noting.lost='';noting.aside=false;noting.app='job-search';noting.forms.clear();notesBox.open=false;notesBox.replaceChildren()}
+function forgetNotes(){noting.asked++;noting.list=noting.data=noting.parts=null;noting.drawn=noting.lost='';noting.aside=false;noting.app='job-search';notesBox.open=false;notesBox.replaceChildren()}
