@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, all_jobs, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, all_jobs, browser, comes, looks, open_app, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # DAY-10. Old records, weak ones only, and no list to open a job from.
     def old(r): a = r.fetch(); r.fulfill(response=a,json={**a.json(),"as_of":at(40),"newest":at(40),"picks":[],"decided":0,"waiting":0,"left_out":{},"way":dict(found=3,worth=0,applied=0,answered=0,offers=0)})
     page.route("**/job-search/day*",old); view("Today").click(); says("40 days ago, so some may be gone"); says("No job that waits for your decision has a rating"); page.unroute("**/job-search/day*")
-    page.route("**/job-search/find",lambda r:r.abort()); page.evaluate("hunt.parts=hunt.data=null;loadJobs()"); comes(lambda:"40 days ago" in text(),False); box.get_by_role("button",name="Applied").first.click(); box.locator(".jobapp").first.click(); says("could not be read"); page.unroute("**/job-search/find"); page.evaluate("loadHunt()"); comes(lambda:page.evaluate("!!hunt.parts"),True)
+    page.route("**/job-search/find",lambda r:r.abort()); page.evaluate("hunt.parts=hunt.data=null;loadJobs()"); comes(lambda:"40 days ago" in text(),False); box.get_by_role("button",name="Applied").first.click(); box.locator(".jobapp").first.click(); says("could not be read"); page.unroute("**/job-search/find"); page.evaluate("loadHunt(false,false,true)"); comes(lambda:page.evaluate("!!hunt.parts"),True)
     # DAY-5 and DAY-6. Applications, and the way back to them.
     view("Applied").click(); says("7 applications are open"); line = box.locator(".jobapp",has_text="Orchard Hand 32").inner_text(); expect("Interview by" in line and "Prepare for the interview tomorrow" in line,"DAY-5 a line: "+line); expect("Quiet for 20 days" in text() and "Send the form, 2 days late" in text(),"DAY-5 quiet: "+text())
     box.locator(".jobtwo details summary").click(); expect("Orchard Hand 34" in text(),"the ended ones"); every("applied"); row = box.locator(".jobapp",has_text="Orchard Hand 31"); row.focus(); page.keyboard.press("Enter"); hunt = page.locator("#hunt"); hunt.get_by_text("What the posting said").wait_for(); hunt.get_by_role("button",name="Back to Applied").click(); expect(box.locator(".jobapp").first.is_visible() and not hunt.is_visible() and active()=="job "+id(31),"DAY-5 the way back: "+active())
@@ -146,7 +146,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     all_jobs(page); hunt.get_by_text("Show 3 weak matches too").click(); comes(lambda:hunt.get_by_text("Hide weak matches").count(),1); expect(hunt.get_by_text("18 postings").count()>0,"DAY-8 the weak matches: "+hunt.inner_text()[:500]); every("all")
     # A saved role stays available from a separate desktop browser.
     desktop = b.new_page(viewport=dict(width=1440,height=900))
+    finds = []; desktop.on("request",lambda r:finds.append(r.url) if r.url.endswith("/job-search/find") else None)
     sign_in(desktop,url); section(desktop,"Apps")
+    # Issue 236. The list that is not on the screen is not read, and one reading follows when it is opened.
+    desktop.locator("#jobday").get_by_role("button",name="Saved",exact=False).first.wait_for(); desktop.wait_for_timeout(700); expect(not finds,f"LOAD: the hidden list was read: {finds}")
+    all_jobs(desktop); desktop.locator("#hunt .post").first.wait_for(); desktop.wait_for_timeout(700); expect(len(finds)==1,f"LOAD: readings of the list: {len(finds)}"); desktop.locator(".jobviews").get_by_text("Today",exact=True).click()
     desktop.locator("#jobday").get_by_role("button",name="Saved",exact=False).first.click()
     result = desktop.locator("#hunt .post",has_text="Head Gardener")
     result.wait_for()
@@ -163,6 +167,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         "the manual application did not set the next follow-up")
     expect(sum(h["what"][:2]==["shortlisted","applied"] and h["undone"] is None for h in about(3)["history"])==1,
         "the manual application recorded more than one change")
+    # Issue 236. Apps opens the app used last, and reads nothing of another first.
+    open_app(desktop,"Finance"); first = []; sign_in(desktop,url); desktop.on("request",lambda r:first.append(r.url) if "/job-search/" in r.url else None); section(desktop,"Apps"); desktop.locator("h2.app-name",has_text="Finance").wait_for(state="attached"); desktop.wait_for_timeout(700)
+    expect(not first,f"LOAD: Job Search was read on the way to Finance: {first}")
+    # LOAD: the first posting of a visit waits for the list. A second press opens it once, and leaving meanwhile is not undone.
+    def visit():
+        p = b.new_page(viewport=dict(width=390,height=844)); sign_in(p,url); section(p,"Apps"); p.locator(".jobviews button",has_text="Applied").click(); p.locator(".jobapp").first.wait_for()
+        held = []; p.route("**/job-search/find",lambda r:held.append(r)); return p,held
+    p,held = visit(); row = p.locator(".jobapp").first; row.click(); p.wait_for_timeout(150); row.click(); comes(lambda:(p.evaluate("1"),len(held))[1],2); held[0].continue_(); p.wait_for_timeout(300)
+    expect("could not be read" not in p.locator("#jobday").inner_text(),"LOAD: a second press is told that the list could not be read"); held[1].continue_(); p.get_by_text("What the posting said",exact=True).wait_for(); p.locator("#hunt").get_by_role("button",name="Back to Applied").wait_for(); p.close()
+    p,held = visit(); p.locator(".jobapp").first.click(); comes(lambda:(p.evaluate("1"),len(held))[1],1); p.locator(".jobviews button",has_text="Resumes").click(); held[0].continue_(); p.wait_for_timeout(500)
+    expect(p.evaluate("jobs.view")=="resumes" and not p.locator("#hunt").is_visible(),"LOAD: a posting that was left opens anyway: "+p.evaluate("jobs.view")); p.close()
     desktop.close()
     # DAY-9. Nothing private in an address or kept by the browser, and gone after signing out.
     expect(not any(w in u for u in asked for w in ("Seed","Orchard",TOKEN)) and "Packer" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"DAY-9 what leaves the page"); page.click("#disconnect"); expect(page.evaluate("jobs.data===null&&!jobs.texts.size&&!jobDay.children.length"),"DAY-9 signing out")
