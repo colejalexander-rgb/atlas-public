@@ -22,7 +22,7 @@ The import stops whole at the first bad record and names its section and place, 
 - Only https to bridge.simplefin.org and beta-bridge.simplefin.org. No redirect while the token is exchanged. Later, a "not ready" redirect is followed only to those hosts' accounts path, with Atlas's own sign-in and its own dates, at most 4 more times and 8 minutes. A redirect is shown without its query or anything that could be secret.
 - Every 6 hours, by hand at most once in 5 minutes, 20 questions a day.
 - A failed or damaged answer changes no record. The page says so, with the time of the last good sync.
-- A purchase keeps its ID. A pending row goes only when the bank answered without an error for its account. A posted row stays, also when the bank no longer gives it. An account left out stays, marked missing. The owner's edits and imported history stay.
+- A purchase keeps its ID. A pending row goes only when the bank answered without an error for its account. A posted bank row of the last 44 days goes when its account answered without an error and no longer gives it. Older ones stay. Nothing goes if the answer is empty, or if over half of 10 or more rows would. An account left out stays, marked missing. The owner's edits and imported history stay.
 - The first answer has to join on to the older records. If known accounts or rows come back under new numbers, nothing is stored.
 
 ### No missing weeks
@@ -40,7 +40,7 @@ The import stops whole at the first bad record and names its section and place, 
 - Bank rows' amounts, dates and names cannot be edited. A transaction's category or kind can, also as a rule for rows that hold a text.
 - A typed balance is only for a cash account or card that came from statements, never one the bank feeds, and for the retirement balance. Its day is not in the future. A card takes what is owed, never below 0. Undo leaves a bank-fed account as the bank has it.
 - A loan needs a name, balance, its day and a rate from 0 to 100. Payment and due day may be empty. At most 100. Its text shows which payments it would take, and a short or everyday word is refused.
-- An empty field is "not entered", never 0. A typed 0 stays 0. A stored amount that cannot be read shows as an empty box.
+- An empty field is "not entered", never 0. A typed 0 stays 0, but a loan's monthly payment of 0 means not entered. A stored amount that cannot be read shows as an empty box.
 - The work travel switch holds for all records, and a row the owner marked keeps that choice.
 - "Income and fixed costs are right" is dated. Changing income or a commitment clears it in the same change, and undo restores both.
 

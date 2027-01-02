@@ -2,7 +2,7 @@
 
 *Last edited 2 January 2027.*
 
-The weather score of the older Burble app without its requests, used by Atlas's page. **Weather arithmetic, not a safety decision.**
+The weather score of the older Burble app without its requests, used by Atlas's page. **Weather arithmetic, not a safety decision**, and the screen says so.
 
 `board()` in weather.js gives the rows a screen may show. Checks: `node test.js` in apps/burble.
 
@@ -48,7 +48,7 @@ atlas/burble_weather.py asks two fixed hosts, api.open-meteo.com and aviationwea
 - The home position has no default. One home box filled without the other is refused. The distance is 25 to 1,000 miles.
 - atlas/burble_import.py brings them over, both whole or neither, keeps what was changed in Atlas unless told to replace it, and prints counts only. In the older app press **Manage dropzones**, **Export settings**, copy its dropzones.json, run it with `--settings` and `--places` to check, add `--url ADDRESS` to import, then delete both copies.
 
-These are never in Git. dropzones.sample.json shows the shape with made-up ocean places. A real file goes at apps/burble/dropzones.json, which Git ignores.
+Never in Git: a real apps/burble/dropzones.json (ignored). dropzones.sample.json shows the shape.
 
 ## Load boards
 
@@ -61,5 +61,5 @@ The names to pick from come from Fourway Solutions' public list at www.fourway.o
 - Off until the owner presses the switch, and off again after a restore. Off asks Burble nothing. Only the owner's sign-in may switch it or see a board.
 - Only dzm.burblesoft.com and us-displays.burblesoft.com, over https, only for kept boards, within 20 seconds and 1 MB an answer.
 - Read only while a visible page shows it, at most once a minute per board, one request at a time, and never by a timer. After a failure it waits 2, 5, then 10 minutes. After a 403 or 429 it stops for every board until **Try again**.
-- No frame, proxy, booking or sign-in at Burble. Nothing of a board is stored, logged or backed up. Names show only in an opened load, are held for a minute at most, and are dropped when the page is hidden.
+- No frame, proxy, booking or sign-in there. Nothing of a board is stored, logged or backed up. Names show only in an opened load, are held a minute, by an open page 90 seconds, and are dropped when the page is hidden.
 - An unknown board never shows as empty. A reading older than 5 minutes is marked old, and older than 30 is not shown. One failing board does not affect the others.

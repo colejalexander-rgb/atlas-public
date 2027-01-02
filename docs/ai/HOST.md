@@ -106,7 +106,7 @@ The switch is `ATLAS_CHAT`. Check first in ChatGPT's Settings, Usage that credit
 
 The switch is `ATLAS_BURBLE_WEATHER`. While someone looks, Atlas asks Open-Meteo and aviationweather.gov. Both see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. **Get the directory** asks www.fourway.org when pressed. The rules are in [burble.md](apps/burble.md).
 
-Load boards inside Atlas have a switch on the page, now on ([rules](apps/burble.md#load-boards)).
+Load boards inside Atlas have a switch on the page ([rules](apps/burble.md#load-boards)).
 
 ### New job postings
 
