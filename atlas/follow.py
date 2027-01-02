@@ -81,8 +81,10 @@ def alerting(c):
     bad = r["last"] and WORDS.get(r["last"]["outcome"])
     found = [("update",bad)] if bad else []
     if r.get("again"): found.append(("yes",AGAIN))
-    if not listening(now): found.append(("contact",QUIET_UPDATER))
-    return [("updates","healthy",[dict(source="updates",key=k,level="problem",text=t) for k,t in found],[])]
+    out = [dict(source="updates",key=k,level="problem",text=t) for k,t in found]
+    # A few minutes more, so that a newly issued sign-in has made its first report before anything rings.
+    if not listening(now): out.append(dict(source="updates",key="contact",level="unknown",grace=5*60,text=QUIET_UPDATER))
+    return [("updates","healthy",out,[])]
 def over(c,name,key): return {"yes":"The update no longer waits for your yes","contact":"The updater is reporting again"}.get(key,"The problem with the update is settled")
 def again(c,before,req,said):
     """When the owner's press was that ended without an update, because the version needs a yes that the press did not give. It

@@ -155,7 +155,7 @@ def problems(s):
     return out
 
 def filling(s):
-    """Still rising, by enough in the past day to be full within a week. One step up that then holds is told at most once."""
+    """Higher than six hours ago, and risen enough in the past day to be full within a week. One step up that holds is told once."""
     level,low,before = s.get("disk_level"),s.get("disk_low"),s.get("disk_before")
     if s["disk_pct"] is None or None in (level,low,before): return False
     rise = level-low
