@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     sign_in(page,url)
     expect("Restart" not in body() and "Approve for 10 minutes" not in body(),"a pretend restart waits for approval: "+page.locator("#workspace").inner_text()[:300])
     # REAL-2: the sections, the search and the number keys agree.
-    want = ["Today","Apps","Development","Agents","Status","Records","Settings"]
+    want = ["Today","Apps","Development","Agents","Status","Settings"]
     expect(offered()==want,f"the owner's sections: {offered()}")
     for gone in ("Work","Usage","Services","Home","Network","GigCheck"):
         expect(not any(n==gone for n in found(gone)),f"search offers {gone}")
@@ -103,16 +103,16 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     expect("sample" not in page.locator("#hosts").inner_text() and "box" in page.locator("#hosts").inner_text(),"the hosts: "+page.locator("#hosts").inner_text()[:200])
     expect("sample-computer" not in body(),"something still names the sample host")
     expect(comes(header.inner_text,"Live data")=="Live data","a hidden sample is called out: "+header.inner_text())
-    # A wide screen shows every section, and Records moves along the row when Network joins before it.
-    page.set_viewport_size(dict(width=1440,height=900)); go("Records"); page.locator("#tabs button",has_text="Records").focus()
+    # A wide screen shows every section, and Settings moves along the row when Network joins before it.
+    page.set_viewport_size(dict(width=1440,height=900)); go("Settings"); page.locator("#tabs button",has_text="Settings").focus()
     call(url,"dns/report",resolver="pihole",simulated=False,answering=True,api_ok=True,blocking="enabled"); page.evaluate("checkStatus()")
-    expect(comes(offered,["Today","Apps","Development","Agents","Status","Network","Records","Settings"])==["Today","Apps","Development","Agents","Status","Network","Records","Settings"],f"the check does not add Network: {offered()}")
-    expect(page.evaluate("document.activeElement.textContent")=="Records","the focus moved to "+page.evaluate("document.activeElement.textContent")[:40])
+    expect(comes(offered,["Today","Apps","Development","Agents","Status","Network","Settings"])==["Today","Apps","Development","Agents","Status","Network","Settings"],f"the check does not add Network: {offered()}")
+    expect(page.evaluate("document.activeElement.textContent")=="Settings","the focus moved to "+page.evaluate("document.activeElement.textContent")[:40])
     page.set_viewport_size(dict(width=390,height=844)); reread()
     expect(bar()==["Today","Apps","Development","Agents","More"],f"the phone's bar with a resolver: {bar()}")
     call(url,"services",id="web",name="Web app"); call(url,"radio/report",receiver="attic",simulated=False,decoder="ok",headers=[])
     reread()
-    expect(offered()==["Today","Apps","Development","Agents","Status","Home","Network","Records","Settings"],f"with a resolver and a receiver: {offered()}")
+    expect(offered()==["Today","Apps","Development","Agents","Status","Home","Network","Settings"],f"with a resolver and a receiver: {offered()}")
     for name,real in (("Home","Open Chrome Remote Desktop"),("Network","pihole")):
         go(name); page.get_by_text(real,exact=False).first.wait_for()
         expect(not [w for w in MADE_UP if w in body()] and "simulated" not in page.locator("#ws-content").inner_text(),f"{name}: made-up parts")
@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     page.click("#search"); page.locator("#keys summary").wait_for()
     expect(not page.evaluate(SMALL),f"the search: under 44 pixels {page.evaluate(SMALL)}"); page.click("#find-close"); page.wait_for_timeout(600)
     # REAL-6: the bar and the sizes, in both themes. REAL-8: the controls stay in reach.
-    for name in ("Today","Agents","Status","Job Search","GigCheck","Finance","Burble","Food","Income experiments","More","Development","Home","Network","Records","Settings"):
+    for name in ("Today","Agents","Status","Job Search","GigCheck","Finance","Burble","Food","Income experiments","More","Development","Home","Network","Settings"):
         for width,theme in looks(page,(320,390,768,1440)):
             if name=="More":
                 go("Status")
@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
             expect(page.get_by_text("Stop all work").is_visible(),where+": no Stop all work")
             picture(page,f"real-{name.lower()}-{width}-{theme}")
             if name=="More": page.keyboard.press("Escape")
-    page.set_viewport_size(dict(width=390,height=844)); go("Records"); expect(page.get_by_text("View recent events (owner)",exact=True).is_visible(),"Records lacks its events"); go("Settings")
+    page.set_viewport_size(dict(width=390,height=844)); go("Settings"); page.locator("#settings summary",has_text="Activity").click(); expect(page.get_by_text("View recent events (owner)",exact=True).is_visible(),"Settings lacks its events")
     for control in ("List identities","Add a limited sign-in"): expect(page.get_by_text(control,exact=True).is_visible(),"Settings lacks "+control)
     page.get_by_text("Stop all work").press("Enter"); page.get_by_text("Resume work").press("Enter"); page.get_by_text("Stop all work").wait_for()
     # REAL-8: signing out by keyboard leaves nothing of the owner's.
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     expect(not any(w in left for w in ("Web app","pihole","attic","to go this week","GigCheck records")) and page.locator("#tabs button").count()==0 and header.inner_text()=="Live data",f"after signing out: {header.inner_text()} {left[:300]}")
     # Another sign-in: no Apps, because it would see samples only, and still nothing made up.
     asked.clear(); sign_in(page,url,phone)
-    expect(offered()==["Today","Development","Status","Home","Network","Records"],f"another sign-in: {offered()}")
+    expect(offered()==["Today","Development","Status","Home","Network"],f"another sign-in: {offered()}")
     expect(bar()==["Today","Development","Status","More"],f"its bar: {bar()}")
     for name in offered():
         go(name); page.wait_for_timeout(250); expect(not [w for w in MADE_UP if w in body()],f"another sign-in, {name}: {[w for w in MADE_UP if w in body()]}")

@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         bad = page.evaluate("[...document.querySelectorAll('#tabs button:not(.more)')].filter(n=>!n.querySelector('svg')||!n.title).map(n=>n.textContent)"); expect(not bad,f"{width}: no symbol or label on {bad}")
     # A short window, as a phone on its side: most of the side is for the sections, and the one in use is in view.
     for width,height in ((844,390),(720,422),(844,340),(1280,360)):
-        page.set_viewport_size(dict(width=width,height=height)); tab(page,"Records").click(); box = page.locator("#tabs").bounding_box(); on = page.locator("#tabs [aria-current=true]").bounding_box()
+        page.set_viewport_size(dict(width=width,height=height)); tab(page,"Network").click(); box = page.locator("#tabs").bounding_box(); on = page.locator("#tabs [aria-current=true]").bounding_box()
         expect(box["height"]>height*.7 and box["y"]+box["height"]<=height,f"{width}x{height}: the sections get {box['height']:.0f} px"); expect(on["y"]>=box["y"] and on["y"]+on["height"]<=box["y"]+box["height"]+1,f"{width}x{height}: the section in use is out of view")
         expect(page.locator("#search").is_visible() and page.locator("#theme").is_visible() and not sideways(page),f"{width}x{height}: search, theme or width")
     # A refresh leaves the list of sections where it was moved to, and a long line above takes no room from the buttons.

@@ -1,8 +1,8 @@
 # Only real things on the page
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
-*State: installed. Waits for a look at the rest of the page on the owner's copy.*
+*State: installed. Waits for v2 to be installed, and for a look at the rest of the page on the owner's copy.*
 
 ## PAGE-01 v1
 
@@ -26,3 +26,14 @@
 8. REAL-8. Controls. Stop all work, the sign-ins, the devices and signing out stay reachable in every state, by keyboard too. Signing out leaves nothing of the owner's on the page.
 
 **Rollback target.** Set `ATLAS_PRACTICE=on`, or revert the implementation commit. No data changes.
+
+## PAGE-01 v2
+
+1 January 2027. The owner approved [issue 216](https://github.com/colejalexander-rgb/atlas-public/issues/216), which holds [issue 211](https://github.com/colejalexander-rgb/atlas-public/issues/211): the Records page does little, so it goes. Replaces the part of REAL-2 that names Records.
+
+1. REAL-9. No sign-in is offered a Records section, with practice on or off. No stored data, table or route changes.
+2. REAL-10. The project index is under Development, shown once there is an entry or a shared note. Each project's note is folded under it, also a note without an entry.
+3. REAL-11. The count of recorded events, recent events and denied requests are in a folded Activity card under Settings, beside who can sign in. Another sign-in sees no more than before, and no longer sees the count.
+4. REAL-12. The search leads from memory and projects to Development, and from activity, events and denied to Settings.
+
+**Rollback target.** Revert the merge commit. No data changes.

@@ -103,6 +103,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     sign_in(clean,url,to=None); clean.locator(".hero h1").wait_for()
     for name in clean.evaluate("tabs"):
         section(clean,name); quiet()
+        clean.evaluate("document.querySelectorAll('#settings details').forEach(d=>d.open=true)")
         for button in ("History of ZZ service","List identities","View recent events (owner)","View denied requests (owner)"):
             if clean.get_by_text(button,exact=True).count() and clean.get_by_text(button,exact=True).first.is_visible(): clean.get_by_text(button,exact=True).first.click()
         clean.evaluate(TYPE)

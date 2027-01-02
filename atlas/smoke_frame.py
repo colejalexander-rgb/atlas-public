@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
             wide = page.locator("#ws-content").bounding_box()["width"]; expect(wide>1390,f"FRAME-2 {what} moves the app: {wide}"); close(); expect(comes(held,"")=="" and page.get_attribute(button,"aria-expanded")=="false" and at()==["Apps","Finance"],f"FRAME-3 {what} stays, or the app is left: {held()} {at()}")
     page.click("#menu"); page.click("#apps-open"); expect(held()=="apps" and not page.locator("#tabs").is_visible(),"FRAME-3 two at a time")
     page.keyboard.press("Escape"); expect(page.evaluate("document.activeElement.id")=="apps-open","FRAME-3 Escape loses the keyboard: "+page.evaluate("document.activeElement.outerHTML.slice(0,80)"))
-    page.click("#menu"); picture(page,"frame-menu-1440"); page.locator("#tabs").get_by_text("Records",exact=True).click(); expect(at()[0]=="Records" and held()=="" and page.locator("#tabs").bounding_box()["width"]>150,"FRAME-2 a section from the menu, and the side beside it again")
+    page.click("#menu"); picture(page,"frame-menu-1440"); page.locator("#tabs").get_by_text("Work",exact=True).click(); expect(at()[0]=="Work" and held()=="" and page.locator("#tabs").bounding_box()["width"]>150,"FRAME-2 a section from the menu, and the side beside it again")
     section(page,"Apps"); page.click("#menu"); page.reload(); sign_in(page,url); expect(page.locator("#tabs").bounding_box()["width"]>150,"FRAME-2 the menu over an app changes the side of the sections")
     section(page,"Apps","Finance"); page.click("#home"); expect(at()[0]!="Apps","FRAME-2 the star leads nowhere"); section(page,"Apps","Finance")
 

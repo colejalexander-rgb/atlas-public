@@ -68,7 +68,7 @@ function goNeed(n){
 }
 // Not every sign-in has the section a row would lead to. Then the row only says it.
 const leads=n=>!['task','schedule'].includes(n.kind)||tabs.includes('Work')||!!n.agent&&tabs.includes('Agents'),way=n=>leads(n)?()=>goNeed(n):null
-const NEEDICON={approval:'Agents',feature:'Development',change:'Development',task:'Work',job:'Job Search',schedule:'Records'}
+const NEEDICON={approval:'Agents',feature:'Development',change:'Development',task:'Work',job:'Job Search',schedule:'Late'}
 // One row that leads somewhere: a symbol, what it is, one line about it and its state.
 function dayRow({key,symbol,title,line,state,tone='',go,more}){
  const b=el(go?'button':'div',''),words=el('span',''),s=el('em',state);if(go)b.type='button';b.className='day-row '+tone;b.key=key;b.onclick=go

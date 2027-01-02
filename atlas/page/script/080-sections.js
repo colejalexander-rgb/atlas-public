@@ -1,5 +1,5 @@
 // One section shows at a time. Status, the stop switch and approvals stay above all of them.
-const tabs=['Today','Apps','Development','Agents','Status','Work','Usage','Home','Network','Records','Settings'],EVERY=[...tabs]
+const tabs=['Today','Apps','Development','Agents','Status','Work','Usage','Home','Network','Settings'],EVERY=[...tabs]
 // The ones a phone keeps along the bottom. The rest wait behind More.
 const main=['Today','Apps','Development','Agents']
 const offered=d=>JSON.stringify([d.practice,d.sections,d.apps])
