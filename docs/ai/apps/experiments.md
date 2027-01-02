@@ -32,7 +32,7 @@ Paper prices are not sales: the test shows no waiting time or returns. The fee r
 
 ## Who does what
 
-An assistant researches public pages with source and date, does the sums, drafts text and says when a stop rule is met. Only Cole spends money, opens accounts, publishes, contacts people, takes payments or gives refunds.
+An assistant researches, does sums and drafts. Only Cole spends, opens accounts, publishes, contacts people, takes payments or refunds.
 
 ## Rules for every experiment
 
@@ -59,7 +59,7 @@ For the resale page (atlas/resale.py): it gives the same sums and verdict as lab
 
 ## The comparison
 
-`/v1/income/compare` holds three places: one experiment, temporary gig work and one idea (INCOME-08). An hourly figure needs a name, evidence, a stop rule, money, costs and time. A failed stop rule blocks a place. Gig work with no typed money reads GigCheck's last 56 days.
+`/v1/income/compare` holds an experiment, gig work and an idea (INCOME-08). An hourly figure needs name, evidence, stop rule, money, costs and time. A failed stop rule blocks. Gig work with no typed money reads GigCheck's last 56 days.
 
 ## Surplus auctions
 
