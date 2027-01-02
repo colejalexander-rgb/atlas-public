@@ -124,27 +124,59 @@ function dnsHistory(r){
  const n=count,older=el('details','')
  // NextDNS's reader only counts. It does not know whether DNS answered or how many devices asked.
  const line=x=>item(x.date,x.checks?nextdns(r)?many(x.checks,'reading'):'answered '+x.answered_pct+'% of '+many(x.checks,'check'):'no reading',...(x.checks?[(nextdns(r)?'Lookups ':'Queries ')+n(x.queries_total)+' · blocked '+n(x.queries_blocked)+(x.blocked_pct==null?'':' ('+x.blocked_pct+'%)')+(nextdns(r)?'':' · devices '+n(x.clients_active))]:[]))
- const out=[el('h3',r.name+', day by day (UTC)'),el('p','Counts cover the 24 hours before the last reading of each day, so they cannot be added up.'),...r.days.slice(0,7).map(line)]
+ const title=r.name+', day by day (UTC)'
+ const out=[el('p','Counts cover the 24 hours before the last reading of each day, so they cannot be added up.'),...r.days.slice(0,7).map(line)]
  if(r.days.length>7){
   older.open=dnsOpen.has(r.name);older.ontoggle=()=>{if(older.open)dnsOpen.add(r.name);else dnsOpen.delete(r.name)}
   older.append(el('summary','Older days of '+r.name),...r.days.slice(7).map(line));out.push(older)
  }
- return out
+ // Under NextDNS's graph the days wait behind one line, so the page stays short.
+ if(!nextdns(r))return [el('h3',title),...out]
+ const all=el('details',''),key=r.name+' days';all.open=dnsOpen.has(key);all.ontoggle=()=>{if(all.open)dnsOpen.add(key);else dnsOpen.delete(key)}
+ all.append(el('summary',title),...out);return [all]
+}
+// NET-02. What NextDNS's card says when it has nothing to show, or less than it should.
+const dnsWhy=r=>!r.fresh?'No reading in over 3 hours. Check the server\'s hourly timer and ~/AtlasNextDNS/log.txt.':r.api!=='ok'?'NextDNS gave no counts. ~/AtlasNextDNS/log.txt on the server says why.':r.queries_total==null?'NextDNS gave no count for these 24 hours. It may keep none for this profile.':''
+function dnsCard(r){
+ const box=el('div',''),head=el('h3',r.name+(r.simulated?' · sample data':'')),why=dnsWhy(r);box.className='panel'
+ box.append(head,el('p',!r.fresh?'unknown (stale)':r.api==='ok'?'counts are current':'counts could not be read'))
+ if(!r.days){box.append(el('p','Totals are shown only to the owner'),el('p','Last heard from '+new Date(r.heard_at).toLocaleString()));return box}
+ if(why)box.append(el('p',why))
+ const tiles=el('div','');tiles.className='tiles'
+ for(const [title,value] of [['Lookups, 24 hours',count(r.queries_total)],['Blocked, 24 hours',count(r.queries_blocked)],['Share blocked',r.blocked_pct==null?'unknown':r.blocked_pct+'%'],['Lookups this month',count(r.queries_month)]]){
+  const tile=el('div','');tile.className='tile';tile.append(el('small',title),el('strong',value));tiles.append(tile)
+ }
+ box.append(tiles,el('small','The month counts this profile alone. The free plan covers 300,000 lookups a month for the whole account, then stops blocking.'))
+ if(r.days.some(d=>d.queries_total!=null))box.append(...dnsGraph(r))
+ box.append(el('p','Last heard from '+new Date(r.heard_at).toLocaleString()))
+ return box
+}
+// One slot a day, oldest left. A day without counts is a dashed gap, never a bar of zero.
+function dnsGraph(r){
+ const days=[...r.days].reverse(),W=600,H=120,step=W/Math.max(14,days.length),most=Math.max(1,...days.map(d=>d.queries_total||0)),round=x=>x.toFixed(1)
+ const plot=drawing('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'img','aria-label':'Lookups and blocked lookups by day, '+days[0].date+' to '+days.at(-1).date+'. The figures are under Day by day.'})
+ for(const [i,d] of days.entries()){
+  const x=round(i*step+step*.15),width=round(step*.7),bar=(kind,n)=>plot.append(drawing('rect',{class:kind,x,width,y:round(H-Math.max(n?2:0,H*n/most)),height:round(Math.max(n?2:0,H*n/most))}))
+  if(d.queries_total==null)plot.append(drawing('line',{class:'bar-mean',x1:x,x2:round(i*step+step*.85),y1:H-2,y2:H-2}))
+  else{bar('bar-none',d.queries_total);bar('bar',d.queries_blocked||0)}
+ }
+ const box=el('div','');box.className='bars dns-days';box.append(plot)
+ return [box,el('small',days[0].date+' to '+days.at(-1).date+' (UTC). Full bar: lookups. Coloured part: blocked. Dashed: no counts. Tallest: '+count(Math.max(0,...days.map(d=>d.queries_total||0)))+'.')]
 }
 function dnsReadings(d,owner){
  const kinds=[d.resolvers.some(r=>!nextdns(r))&&'Pi-hole',d.resolvers.some(nextdns)&&'NextDNS'].filter(Boolean)
  const out=[el('h2',['Home DNS',kinds.join(' and ')].filter(Boolean).join(' · ')),
-  el('p',(kinds.join()==='NextDNS'?'How much was looked up and blocked.':'Whether it answers, and what it blocked.')+(bare?'':' Changes here are simulated: nothing is sent to a Pi-hole.'))]
+  el('p',(kinds.every(k=>k==='NextDNS')?'How much was looked up and blocked.':'Whether it answers, and what it blocked.')+(bare?'':' Changes here are simulated: nothing is sent to a Pi-hole.'))]
  const n=count
- for(const r of d.resolvers)out.push(nextdns(r)?item(r.name+(r.simulated?' · sample data':''),!r.fresh?'unknown (stale)':r.api==='ok'?'counts are current':'counts could not be read',
-  ...(r.days?['Last 24 hours: '+n(r.queries_total)+' lookups · blocked '+n(r.queries_blocked)+(r.blocked_pct==null?'':' ('+r.blocked_pct+'%)'),
-   'This month: '+n(r.queries_month)+' lookups in this profile. The free plan covers 300,000 a month for the whole account, then stops blocking']:['Totals are shown only to the owner']),
-  'Last heard from '+new Date(r.heard_at).toLocaleString()):item(r.name+(r.simulated?' · sample data':''),r.fresh?r.state:'unknown (stale)',
+ for(const r of d.resolvers)out.push(nextdns(r)?dnsCard(r):item(r.name+(r.simulated?' · sample data':''),r.fresh?r.state:'unknown (stale)',
   'Blocking '+r.blocking+(r.timer_seconds==null?'':', back in '+many(Math.ceil(r.timer_seconds/60),'minute')),
   !r.days?'Totals are shown only to the owner':'Queries '+n(r.queries_total)+' · blocked '+n(r.queries_blocked)+(r.blocked_pct==null?'':' ('+r.blocked_pct+'%)')+' · on blocklists '+n(r.domains_blocked)+' · devices '+n(r.clients_active),
   'Last heard from '+new Date(r.heard_at).toLocaleString()))
  for(const r of d.resolvers)if(r.days?.length)out.push(...dnsHistory(r))
- if(!d.resolvers.length)out.push(el('p','No resolver has reported.'))
+ // NET-02 NEXT-7: before any real reading the owner is told what is missing, not shown a zero.
+ if(owner&&!d.resolvers.some(r=>!r.simulated))out.push(el('p','NextDNS counts: unknown. Atlas has had no reading. It needs a NextDNS key typed on the server and the hourly timer switched on (HOST.md section 12).'))
+ else if(!d.resolvers.length)out.push(el('p','No resolver has reported.'))
+ if(d.resolvers.some(nextdns)||!d.resolvers.some(r=>!r.simulated))out.push(el('p','Only devices that use NextDNS are counted. These are lookups, not bytes, so they do not show traffic.'))
  if(owner)for(const r of d.resolvers)out.push(action('Forget '+r.name,()=>api('dns/forget',{resolver:r.name},true)))
  return out
 }

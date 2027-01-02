@@ -64,6 +64,9 @@ class Reader(unittest.TestCase):
             self.web.profiles = found; self.assertIn(f"has {len(found)} profiles",self.run_it()[0])
         self.web.profiles = [dict(id="../account")]; self.assertIn("cannot be read",self.run_it()[0]); self.assertEqual("/profiles",self.web.asked[-1][0])
         self.assertEqual(2,self.run_it("--profile","../account")[0])
+        # NEXT-1: the hourly timer names none, so a file beside the key does.
+        (self.dir/"profile").write_text("b2\n"); self.web.asked.clear(); self.run_it(); self.assertEqual("/profiles/b2/analytics/status",self.web.asked[0][0])
+        (self.dir/"profile").write_text("../account"); self.web.asked.clear(); self.assertIn("does not hold one profile",self.run_it()[0]); self.assertEqual([],self.web.asked)
     def test_what_cannot_be_counted_is_missing_and_never_zero(self):
         for odd in ([],[7],[dict(status="blocked")],rows(default=5,blocked="many"),rows(default=-1),rows(default=True),[dict(status=None,queries=1)],rows(default=1)*2):
             self.assertEqual((None,None),r.counts(odd),odd)

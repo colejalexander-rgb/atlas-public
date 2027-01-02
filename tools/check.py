@@ -17,7 +17,7 @@ SPECS = {
     'docs/ai/SPEC.md#job-01-v1': ('ebaecbf3a576', 'JOB-01 v1', {'JOB-01a','JOB-01b','JOB-01c'}),
     'docs/ai/specs/JOB-02.md': ('ebaecbf3a576', 'JOB-02 v1', {'JOB-1','JOB-2','JOB-3','JOB-4','JOB-5'}),
     'docs/ai/specs/GIG-01.md': ('ebaecbf3a576', 'GIG-01 v1', {'GIG-1','GIG-2','GIG-3'}),
-    'docs/ai/specs/NET-02.md': ('8e5d468a4785', 'NET-02 v2', {'NEXT-1','NEXT-2','NEXT-3','NEXT-4','NEXT-5','NEXT-6','NEXT-7'}),
+    'docs/ai/specs/NET-02.md': ('a713f9adca04', 'NET-02 v3', {'NEXT-1','NEXT-2','NEXT-3','NEXT-4','NEXT-5','NEXT-6','NEXT-7','NEXT-8'}),
     'docs/ai/specs/MON-02.md': ('4875a4914cfd', 'MON-02 v1', {'HEALTH-1','HEALTH-2','HEALTH-3','HEALTH-4','HEALTH-5','HEALTH-6'}),
     'docs/ai/specs/SERV-03.md': ('ebaecbf3a576', 'SERV-03 v1', {'SREAD-1','SREAD-2','SREAD-3','SREAD-4'}),
     'docs/ai/specs/SERV-06.md': ('a4d03cbca83a', 'SERV-06 v2', {'FLOW-1','FLOW-2','FLOW-3','FLOW-4','FLOW-5'}),
