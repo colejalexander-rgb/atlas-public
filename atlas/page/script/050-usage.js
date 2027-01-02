@@ -62,11 +62,12 @@ function fileUsage(){
  }
  return box
 }
-// What agents did, for the fold "Agent work". A figure that was never recorded is left out, never shown as zero.
+// What agents did, for the fold "Agent work". A figure that not every attempt recorded reads unknown, never zero.
 const minutes=ms=>(ms/60000).toFixed(1)
 function usageTotals(rows){
  return rows.map(u=>item(u.provider+' · '+(u.simulated===false?'real AI':'pretend AI'),u.passed+' of '+u.attempts+' passed',
-  [['Input ',u.fresh_tokens],['Cached ',u.cached_tokens],['Output ',u.output_tokens]].filter(([,v])=>v!=null).map(([k,v])=>k+count(v)).concat(u.duration_ms==null?[]:['Minutes '+minutes(u.duration_ms)]).join(' · ')||'Tokens and time not recorded'))
+  [u.fresh_tokens,u.cached_tokens,u.output_tokens,u.duration_ms].every(v=>v==null)?'Total tokens and time unknown: not every attempt recorded them':
+  'Input '+count(u.fresh_tokens)+' · Cached '+count(u.cached_tokens)+' · Output '+count(u.output_tokens)+' · Minutes '+(u.duration_ms==null?'unknown':minutes(u.duration_ms))))
 }
 function usageByTask(u){
  const out=[el('h3','By task'),el('p','Two separate counts: what you typed in from real sessions, and what agents did here. Missing figures read unknown.')]

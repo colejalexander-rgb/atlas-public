@@ -70,11 +70,20 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.get_by_text("Clear preview",exact=True).click()
     expect("Input 42 · Cache reads 9" not in page.locator("body").inner_text(),"preview survived clear")
     # FUEL-10: off, it claims nothing. Unknown is never zero.
-    t = text(page); expect("The gauge is off and holds nothing back" in t and "Left: unknown" in t and "Reset time unknown" in t and "No reading yet" in t and "0%" not in t,"the gauge when off: "+t)
+    t = text(page); expect("The gauge is off and holds nothing back" in t and "Left: unknown" in t and "Reset time unknown" in t and "No reading of what is left yet" in t and "0%" not in t,"the gauge when off: "+t)
     unfold(page,"Details of the gauge"); t = text(page); expect("a guess until 5" in t and "You use in a day" not in t,"the details: "+t)
     expect("Agents may not start" in t and "Switched off under Work, Providers." in t,"FUEL-13 a switched-off provider: "+t)
     for name in ("claude","codex"): post(url,f"providers/{name}/switch",revision=1,enabled=True)
     fresh(page); t = text(page); expect("Agents may start" in t and "Switched off" not in t,"FUEL-13 a provider that is on: "+t)
+    # FUEL-13: whatever else holds AI jobs is said on the card too.
+    def held(words): fresh(page); t = text(page); expect("Agents may not start" in t and words in t,f"FUEL-13 not said: {words}: {t}")
+    over = lambda: page.request.get(url+"/v1/overview",headers={"Authorization":"Bearer "+TOKEN}).json()
+    post(url,"controls/stop"); held("All work is stopped."); post(url,"controls/resume",revision=over()["controls"]["revision"])
+    post(url,"providers/claude/pause",reason="quota",detail="Made-up limit"); held("You have to resume it")
+    post(url,"providers/claude/resume",revision=next(p for p in over()["providers"] if p["name"]=="claude")["revision"])
+    post(url,"controls/heavy",revision=over()["controls"]["heavy"]["revision"],paused=True); held("Heavy jobs are paused"); post(url,"controls/heavy",revision=over()["controls"]["heavy"]["revision"],paused=False)
+    for mode,words in (("gaming","while Gaming is on"),("maintenance","Only maintenance starts now.")): post(url,"modes",revision=over()["modes"]["revision"],mode=mode); held(words)
+    post(url,"modes",revision=over()["modes"]["revision"],mode="normal"); fresh(page); expect("Agents may start" in text(page),"FUEL-13 a hold that ended stays: "+text(page))
     # FUEL-11: switched on without a reading, agents wait and it says why.
     page.get_by_text("Switch on the gauge for claude").click(); page.get_by_text("Switch off the gauge for claude").wait_for(); t = text(page); expect("Agents may not start" in t and "Nobody has read the weekly allowance yet" in t and "after a new reading" in t and card(page).locator(".week-bar").count()==0,"on without a reading: "+t)
     expect("The gauge is off" in text(page,"codex"),"the other gauge changed too")
@@ -96,8 +105,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     t = text(page,"codex"); expect("The gauge is off" in t and "Kept" not in t and "may use" not in t and card(page,"codex").locator(".week-bar .kept,.week-bar .usable").count()==0,"off with a fresh reading, it still claims to hold: "+t)
     post(url,"fuel/codex",revision=3,enabled=True,keep_early=40,keep_middle=20,keep_last=5); page.get_by_text("Switch on the gauge for codex").click(); kept(page,"codex").get_by_text("Refresh first",exact=False).wait_for(); page.evaluate("checkStatus()"); page.get_by_text("Switch off the gauge for codex").wait_for(); expect(kept(page,"codex").get_by_text("Refresh first",exact=False).count()==0,"a refusal outlives its cause")
     post(url,"costs/reading",provider="claude",observed_at=iso(time.time()),allowance_left_pct=70,resets_at=iso(now+5*86400)); page.get_by_label("Allowance left").fill(""); page.get_by_text("Add a reading").click(); early.fill("65"); page.evaluate("checkStatus()"); card(page).get_by_text("70% left",exact=True).wait_for()
-    page.route("**/v1/overview",lambda r:r.abort()); page.evaluate("checkStatus()"); card(page).get_by_text("Atlas cannot be reached",exact=False).wait_for(); expect("Agents may" not in text(page),"old figures stay while offline"); page.unroute("**/v1/overview"); page.evaluate("checkStatus()"); card(page).get_by_text("Agents may not start").wait_for()
-    page.set_viewport_size(dict(width=390,height=844)); page.evaluate("scrollTo(0,0)")
+    unfold(page,"Details of the gauge"); page.route("**/v1/overview",lambda r:r.abort()); page.evaluate("checkStatus()"); card(page).get_by_text("Atlas cannot be reached",exact=False).wait_for(); expect("Agents may" not in text(page) and "A job counts as" not in text(page),"old figures stay while offline"); page.unroute("**/v1/overview"); page.evaluate("checkStatus()"); card(page).get_by_text("Agents may not start").wait_for()
+    page.set_viewport_size(dict(width=390,height=844)); page.evaluate("document.querySelectorAll('.fuel details').forEach(d=>d.open=false);scrollTo(0,0)")
     for name in ("claude","codex"):
         box = card(page,name).get_by_text("Resets ",exact=False).first.bounding_box(); expect(box and box["y"]+box["height"]<844-70,f"FUEL-13 with readings, whether {name} lasts is below the first screen: {box}")
     for width,theme in looks(page): expect(not sideways(page),f"{width} {theme} scrolls sideways"); picture(page,f"fuel-{width}-{theme}")

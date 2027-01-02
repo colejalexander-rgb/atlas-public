@@ -45,6 +45,6 @@
 
 **Exclusions.** No automatic reading of an account, no chart of past weeks.
 
-4. FUEL-13. On a phone's first screen each provider shows what is left, when it resets and whether it lasts. Forms and settings are folded. Agents are said to be held by the stop switch, the provider's own switch or pause, the automatic hold and the gauge. Test: atlas/smoke_fuel.py.
+4. FUEL-13. On a phone's first screen each provider shows what is left, when it resets and whether it lasts. Forms and settings are folded. Agents are said to be held by the stop switch, the provider's own switch or pause, paused heavy jobs, Gaming, Maintenance, the automatic hold and the gauge. Test: atlas/smoke_fuel.py.
 
 **Rollback target.** Revert the implementation commits.

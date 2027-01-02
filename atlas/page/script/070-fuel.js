@@ -9,7 +9,7 @@ cardBox.className='cards';workFold.box.className=addFold.box.className='fold'
 const pct=v=>v==null?'unknown':(Math.round(v*10)/10)+'%',soon=t=>new Date(t*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 const readAgo=t=>{const m=Math.max(0,Math.floor((Date.now()-new Date(t))/60000));return m<1?'just now':m<60?many(m,'minute')+' ago':m<2880?many(Math.floor(m/60),'hour')+' ago':many(Math.floor(m/1440),'day')+' ago'}
 function showFuel(data,why){
- if(why){for(const c of fuelCards.values())c.figures.replaceChildren(el('p',why));return}
+ if(why){for(const c of fuelCards.values()){c.figures.replaceChildren(el('p',why));c.more.body.replaceChildren()};return}
  if(!fuelBox.children.length)fuelBox.append(el('h2','Allowance left'),cardBox)
  const owner=data.identity.scopes.includes('owner')
  for(const g of data.fuel){
@@ -34,12 +34,16 @@ function lasts(g,left){
  if(t)return (t*1000<Date.now()?'Should have run out ':'Runs out ')+soon(t)+' at this week\'s pace.'
  return g.kept_pct!=null?'Lasts until the reset at this week\'s pace.':'A new reading is needed to say if it lasts.'
 }
-// Everything that holds agents back from this provider now: the stop switch, its own switch and pause, the automatic hold and the gauge.
+// Everything that holds agents back from this provider now: the stop switch, its own switch and pause, paused heavy jobs and
+// the modes (AI jobs are heavy), the automatic hold and the gauge.
 function holds(g,data){
  const p=(data.providers||[]).find(x=>x.name===g.provider),out=[]
  if(data.controls?.stopped)out.push('All work is stopped.')
- if(p?.paused)out.push('Paused: '+p.detail+(p.resets_at_epoch?'. Resets '+soon(p.resets_at_epoch):'')+'.')
+ if(p?.paused)out.push('Paused: '+p.detail+(p.resets_at_epoch?'. Resets '+soon(p.resets_at_epoch):'')+'. '+(data.identity.scopes.includes('owner')?'You have':'The owner has')+' to resume it under Work, Providers.')
  if(p&&!p.enabled)out.push('Switched off under Work, Providers.')
+ if(data.controls?.heavy?.paused)out.push('Heavy jobs are paused under Work, and AI jobs are heavy.')
+ if(data.modes?.mode==='gaming')out.push('Heavy jobs wait while Gaming is on.')
+ if(data.modes?.mode==='maintenance')out.push('Only maintenance starts now.')
  if(data.presence?.enabled&&data.presence.holds)out.push('Automatic hold: '+data.presence.holds+(data.presence.returns_epoch?'. Until '+soon(data.presence.returns_epoch)+' at the earliest':'')+'.')
  // The card already says in large figures what is left, and the reason goes on from there.
  if(g.enabled&&!g.may_start)out.push(g.why.replace(/^[\d.]+% of the week is left\. /,'')+'. '+(g.opens_at_epoch?'The gauge opens '+soon(g.opens_at_epoch)+' at the earliest, with a reading less than an hour old.':'The gauge opens after a new reading.'))
@@ -61,13 +65,14 @@ function fuelFigures(c,g,cost,data){
  if(left==null)out.push(when)
  const state=el('p',blocked.length?'Agents may not start':'Agents may start');state.className='state '+(blocked.length?'unhealthy':'running')
  const gauge=!g.enabled?'The gauge is off and holds nothing back.':!g.may_start?'':blocked.length?'The gauge itself does not hold them back.':g.why+'.'
- out.push(state,...[...blocked,gauge].filter(Boolean).map(t=>el('p',t)),
-  el('p',!read?'No reading yet.':left==null?'The week has reset since the last reading, '+readAgo(read)+'.':'Read '+readAgo(read)+(old?', so it may be out of date.':'.')))
+ const since=g.enabled&&g.may_start&&g.jobs_since_reading?many(g.jobs_since_reading,'job')+' since the reading '+(g.jobs_since_reading===1?'counts':'count')+' as '+pct(g.jobs_since_reading*g.job_counts_as_pct)+' of the week.':''
+ out.push(state,...[...blocked,gauge,data.modes?.mode==='idle'&&!blocked.length?'In Idle, AI jobs start one a minute.':'',since].filter(Boolean).map(t=>el('p',t)),
+  el('p',!read?'No reading of what is left yet.':left==null?'The week has reset since the last reading, '+readAgo(read)+'.':'Read '+readAgo(read)+(old?', so it may be out of date.':'.')))
  c.figures.replaceChildren(...out)
  // A figure that was never measured is left out.
- const told=g.enabled&&!g.may_start&&g.why.includes(' is kept for the owner')      // then the reason holds these two figures
+ const told=g.enabled&&!g.may_start&&g.why.includes(' is kept for the owner')      // then the reason holds this figure
  c.more.body.replaceChildren(facts([...(held&&!told?[['Kept for you now',pct(g.kept_pct)]]:[]),...(held&&g.may_start&&blocked.length?[['The gauge lets agents use',pct(g.usable_pct)]]:[]),
-  ...(g.job_counts_as_pct==null||told?[]:[['A job counts as',pct(g.job_counts_as_pct)+(g.job_pct!=null?'. Measured '+pct(g.job_pct)+' over '+many(g.jobs_measured,'job')+', plus a margin':', a guess until 5 are measured')]]),
+  ...(g.job_counts_as_pct==null?[]:[['A job counts as',pct(g.job_counts_as_pct)+(g.job_pct!=null?'. Measured '+pct(g.job_pct)+' over '+many(g.jobs_measured,'job')+', plus a margin':', a guess until 5 are measured')]]),
   ...(g.owner_pct_per_day==null?[]:[['You use in a day',pct(g.owner_pct_per_day)]]),...(g.left_at_reset_pct==null?[]:[['Left at the reset, without agents',pct(g.left_at_reset_pct)]])]))
 }
 function gaugeSettings(name){
