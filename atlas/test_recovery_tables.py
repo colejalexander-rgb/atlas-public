@@ -8,6 +8,7 @@ import app, handoff, ledger, recovery, storage
 import ledger_shape, test_gig, test_job_search, test_ledger_edit, test_income, test_resale      # for their made-up records
 
 HERE = Path(__file__).parent
+TRIAL = "intake"      # QUEUE-01, a trial that the app does not load, which test_intake.py checks. The day it is loaded, its tables belong in recovery.py
 FAR = 4e9   # long after any clock these tests use
 # One live row for each table that recovery resets. Each would still give a permission, a lease or a current reading.
 LIVE = dict(
@@ -66,7 +67,8 @@ class Classified(Tables):
         tables = set(self.dump(self.path))
         # A table made on demand, like the inbox, is found in the source.
         for p in HERE.glob("*.py"):
-            if not p.name.startswith("test_"): tables |= set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+) ?\(",p.read_text(encoding="utf-8")))
+            if p.name.startswith("test_") or p.name==TRIAL+".py": continue
+            tables |= set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+) ?\(",p.read_text(encoding="utf-8")))
         both = {**recovery.RESET,**recovery.KEEP}
         self.assertEqual(set(),tables-set(both),"Say in atlas/recovery.py whether a restored copy resets or keeps this table")
         self.assertEqual(set(),set(both)-tables,"Classified in atlas/recovery.py, but no such table exists")

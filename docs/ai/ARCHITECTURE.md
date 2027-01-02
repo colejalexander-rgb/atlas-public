@@ -41,7 +41,7 @@ A program's tests are in `test_` files beside it. Every program that reports to 
 |---|---|
 | Base | app, core (identities, tasks, overview), storage (opens the database), settings, sections (what a sign-in sees), page_parts, recovery (what a restored copy resets), trial (tries a version on a copy), denials, screen and shapes (refuse secrets) |
 | Jobs of agents | worker_api, worker, isolated, limits, results, reviews, checks, checker, opinions, workflow, work_list, briefs, projects_here, proof (did the tests run to their end), reading, agents_home (the loop's container), pool, modes, presence, schedules, controls (stop switch, approvals) |
-| Agents and providers | crew, crewmap, versions, agents, loop, ways, providers, box, gate, gatekeeper, gate_relay, pauses, fuel, allowance, costs, usage, compare, asking, advisors, owners, packs, tickets |
+| Agents and providers | crew, crewmap, versions, agents, loop, ways, providers, box, gate, gatekeeper, gate_relay, pauses, fuel, allowance, costs, usage, compare, asking, advisors, owners, packs, tickets, intake|
 | Status | monitor, metrics, alerts, push, services, upkeep, resolver, radio, power, voice, passkeys, follow (own version), live |
 | Development | features, feature_steps, rules, changes, repo_tickets, needs_me, projects, handoff |
 | Finance | ledger, ledger_shape, ledger_edit, ledger_settings, ledger_import, bank, bank_merge, bank_reads |
