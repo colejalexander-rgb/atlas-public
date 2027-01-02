@@ -4,8 +4,9 @@ const liveBox=el('div',''),liveHead=el('div',''),liveState=el('small',''),liveTi
 liveBox.id='live';liveBox.hidden=true;liveHead.className='row';liveTiles.className='tiles';liveHead.append(el('h2','This computer, now'),liveState);liveBox.append(liveHead,liveTiles)
 const liveParts=[['cpu','CPU','%'],['memory','Memory','%'],['temp','Temperature',' °C']].map(([key,name,unit])=>{
  const box=el('div',''),big=el('strong','unknown'),line=drawing('polyline',{class:'plot-line'}),svg=drawing('svg',{viewBox:'0 0 200 64',preserveAspectRatio:'none','aria-hidden':'true'}),plot=el('div','')
- box.className='tile';plot.className='plot';svg.append(drawing('line',{x1:0,x2:200,y1:62,y2:62,class:'plot-base'}),line);plot.append(svg);box.append(el('small',name),big,plot);liveTiles.append(box)
- return {key,unit,box,big,line,seen:[]}
+ const rule=ruled(svg);rule.times(['1 min ago','now'])
+ box.className='tile';plot.className='plot';svg.append(line);plot.append(rule.frame,rule.axis);box.append(el('small',name),big,plot);liveTiles.append(box)
+ return {key,unit,box,big,line,rule,seen:[]}
 })
 const live={stream:null,session:0,heard:0,read:0,again:false,busy:false,wait:0,tried:0,changed:new Set(),missed:false}
 function drawLive(r){
@@ -14,14 +15,16 @@ function drawLive(r){
   p.seen.push(v);if(p.seen.length>LIVE_SPAN)p.seen.shift()
   const words=v==null?'unknown':Math.round(v)+p.unit
   if(p.big.textContent!==words)p.big.textContent=words
-  p.line.setAttribute('points',p.seen.map((v,i)=>v==null?null:((LIVE_SPAN-p.seen.length+i)/(LIVE_SPAN-1)*200).toFixed(1)+','+(62-Math.min(v,100)/100*58).toFixed(1)).filter(Boolean).join(' '))
+  const known=p.seen.filter(v=>v!=null),[from,to]=known.length?plotScale(known,p.unit):[null,null]
+  p.rule.figures(from,to,p.unit)
+  p.line.setAttribute('points',p.seen.map((v,i)=>v==null?null:((LIVE_SPAN-p.seen.length+i)/(LIVE_SPAN-1)*200).toFixed(1)+','+plotY(v,from,to).toFixed(1)).filter(Boolean).join(' '))
  }
  liveParts[2].box.hidden=liveParts[2].seen.every(v=>v==null)
 }
 // With the section, so that its place is never held on another one.
 function liveNow(name){liveBox.hidden=name!=='Status'||!credential}
 // A figure that is no longer coming is not shown as the one of now, and no line is drawn across the time without it.
-function clearLive(){for(const p of liveParts){p.seen=[];p.line.setAttribute('points','');p.big.textContent='unknown'}}
+function clearLive(){for(const p of liveParts){p.seen=[];p.line.setAttribute('points','');p.rule.figures(null);p.big.textContent='unknown'}}
 function forgetLive(){live.stream?.abort();live.stream=null;live.heard=live.tried=live.wait=live.read=usedAt=0;live.again=live.missed=false;live.changed.clear();clearLive();liveState.textContent=''}
 // Each app's own tables, and how it is read again (LIVE-01 step 2). Only the app on the screen is read: another is read when opened.
 const liveApps=[
