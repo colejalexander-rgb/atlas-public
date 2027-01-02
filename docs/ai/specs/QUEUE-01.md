@@ -18,7 +18,7 @@ Batch K4 of issue 242.
 
 **Exclusions.** Not mounted in the running Atlas, so no table, endpoint or page there. No network, GitHub writing, real model, schedule or key. The test writes the board.
 
-**Affected files.** New: atlas/intake.py and atlas/test_intake.py. Changed: lists, and test_recovery_tables.py skips unloaded trial tables.
+**Affected files.** New: atlas/intake.py and atlas/test_intake.py. Changed: lists and test_recovery_tables.py.
 
 **Way back.** Revert.
 

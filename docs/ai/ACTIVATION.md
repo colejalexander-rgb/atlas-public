@@ -97,7 +97,7 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 6. Read the attempt's log in Atlas: how many requests the gateway let out and which it refused. Compare the account's usage page.
 7. Afterwards switch Claude off in Atlas, remove the file, revoke the sign-in in the account's settings and `docker network rm atlas-gate-out`. Until the next written yes, that computer runs nothing real again.
 
-`make_signin.py` and `first_job.py` in install/first-job do steps 3 to 6. Only the owner types the one-time code in.
+`make_signin.py` and `first_job.py` in install/first-job do steps 3 to 6. Only the owner types the one-time code in. One run passed 30 December 2026, elsewhere.
 
 ### The loop, by itself
 

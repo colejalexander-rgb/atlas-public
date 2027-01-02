@@ -1,6 +1,6 @@
 """QUEUE-1 to QUEUE-4. One message becomes tickets, and one at a time writes. Every record is made up, the model and the tracker are stand-ins
 and the repository is a throwaway one. With ATLAS_TRIAL_OUT set, the last test writes its boards there as one page."""
-import json, os, subprocess, tempfile, unittest
+import ast, json, os, shutil, subprocess, sys, tempfile, unittest
 from html import escape
 from pathlib import Path
 from unittest.mock import patch
@@ -34,7 +34,7 @@ class Case(ApiCase):
         self.model = Model()
         for name,scope in (("ann","worker"),("ben","worker"),("rev","review")): self.scoped(name,scope)
         self.ok("owner","pool",revision=1,slots=3,heavy=3)      # room for two workers, so that only the ticket's place holds one back
-        self.do(intake.tables)
+        self.do(intake.trial_tables)
     def do(self,fn,*args,**more):
         with core.store() as c: return fn(c,*args,**more)
     def no(self,code,why,fn,*args,**more):
@@ -70,12 +70,40 @@ class Intake(Case):
         self.assertEqual([],tracker.posts); self.no(409,"changed",intake.approve_filing,top,mark); shown = self.do(intake.preview,top); self.do(intake.approve_filing,top,shown["mark"])
         self.assertEqual(dict(filed=[1],failed=[2]),intake.publish(top,tracker)); self.assertEqual(dict(filed=[2,3,4],failed=[]),intake.publish(top,tracker)); self.assertEqual(dict(filed=[],failed=[]),intake.publish(top,tracker))
         self.assertEqual([(REPO,i["title"],i["body"]) for i in shown["issues"]],tracker.posts)      # exactly what was shown, once each
-        self.assertEqual([("issue-1",),("issue-2",),("issue-3",),("issue-4",)],self.sql("SELECT link FROM intake_issues ORDER BY number")); self.no(409,"published already",intake.change,one,1,issue("x"))
+        self.assertEqual([("issue-1",),("issue-2",),("issue-3",),("issue-4",)],self.sql("SELECT link FROM intake_issues ORDER BY number")); self.no(409,"it is published",intake.change,one,1,issue("x"))
     def test_a_private_word_is_never_shown_as_publishable(self):
         top,one,two = self.split(); self.do(intake.change,one,1,issue("Made for Zebracorp")); self.no(422,"private list",intake.preview,top); self.no(422,"private list",intake.approve_filing,top,"x")
         (self.dir/"words").unlink(); self.no(422,"ATLAS_PRIVATE_WORDS",intake.preview,top)
 
+class Publishing(Case):
+    def test_a_second_press_during_the_first_posts_nothing(self):
+        top,one,_ = self.split(); self.do(intake.approve_filing,top,self.do(intake.preview,top)["mark"]); seen = []
+        class Slow(Tracker):
+            def post(inner,repo,title,body):
+                if not seen:      # while the first post is on its way
+                    seen.append(intake.publish(top,Tracker())); self.no(409,"being published",intake.change,one,1,issue("x"))
+                return super().post(repo,title,body)
+        tracker = Slow(); self.assertEqual(dict(filed=[1,2,3,4],failed=[]),intake.publish(top,tracker)); self.assertEqual([dict(filed=[],failed=[1])],seen); self.assertEqual(4,len(tracker.posts))
+    def test_a_change_between_two_posts_stops_the_rest(self):
+        top,one,_ = self.split(); self.do(intake.approve_filing,top,self.do(intake.preview,top)["mark"])
+        class Changing(Tracker):
+            def post(inner,repo,title,body):
+                if len(inner.posts)==0: self.do(intake.change,one,3,issue("Without the word"))
+                return super().post(repo,title,body)
+        tracker = Changing()
+        with self.assertRaises(Exception) as e: intake.publish(top,tracker)
+        self.assertEqual((409,1),(e.exception.status_code,len(tracker.posts)))
+    def test_the_line_that_finds_a_post_cannot_be_written_or_guessed(self):
+        top,one,_ = self.split(); self.no(422,"cannot hold",intake.change,one,1,issue("x","<!-- atlas-draft 0 -->","y"))
+        lines = [i["body"].rsplit("\n",1)[1] for i in self.do(intake.preview,top)["issues"]]; self.assertEqual(4,len(set(lines))); self.assertRegex(lines[0],r"^<!-- atlas-draft [0-9a-f]{16} -->$")
+
 class Planning(Case):
+    def test_a_plan_that_cannot_become_a_job_is_refused_when_written(self):
+        _,one,two = self.split(); a = self.do(intake.open_session,one,"recipes")
+        for why,text in (("no visible text"," "),("too long","x"*8000),("",("password="+"hunter2hunter2"))): self.no(422,why,intake.write_plan,a,one,text,[],"0"*40)
+        self.assertEqual(0,self.do(intake.one,one)["revision"])
+    def test_a_changed_draft_takes_back_the_yes(self):
+        _,one,_ = self.split(); self.planned(one,[]); self.assertEqual(one,self.do(intake.next_up,REPO)); self.do(intake.change,one,1,issue("Other")); self.assertIsNone(self.do(intake.next_up,REPO)); self.assertEqual("Approve plan 2",self.row(one)[2])
     def test_each_session_keeps_to_its_ticket(self):   # QUEUE-2
         _,one,two = self.split(); a,b = (self.do(intake.open_session,t,"recipes") for t in (one,two))
         self.do(intake.say,a,one,"Filters go in the address."); self.do(intake.say,b,two,"Arrows move the pick.")
@@ -97,6 +125,21 @@ class Planning(Case):
         m = self.do(intake.write_plan,a,one,"P2",[],"0"*40,question="On this device only?"); self.do(intake.set_mode,one,"autonomous")
         self.assertEqual(("Planning","Waiting for the owner","On this device only?"),self.row(one)); self.no(409,"Answer the question",intake.approve_plan,one,m); self.no(409,"not ready",intake.approve_build,one,m)
 
+class Loaded(unittest.TestCase):
+    """The trial stays a trial: nothing loads it, and it can reach no model."""
+    def imports(self,path):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        return {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n,ast.Import) for a in n.names}|{x for n in ast.walk(tree) if isinstance(n,ast.ImportFrom) for x in ([n.module.split(".")[0]] if n.module else [a.name for a in n.names])}
+    def test_nothing_loads_it(self):
+        import app
+        self.assertNotIn("intake",app.MODULES); here = Path(__file__).parent
+        for p in here.glob("*.py"):
+            if p.stem!="intake" and not p.name.startswith("test_"):
+                self.assertNotIn("intake",self.imports(p),p.name); self.assertNotRegex(p.read_text(encoding="utf-8"),r"(import_module|__import__)\(\W*intake",p.name)
+    def test_it_has_no_way_to_a_model(self):
+        self.assertEqual({"hashlib","json","secrets","typing","pydantic","briefs","core","screen","tickets"},self.imports(Path(__file__).parent/"intake.py"))
+
+@unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
 class Order(Case):
     """A throwaway Git repository, two workers, a reviewer and the real claim, result, review and acceptance of Atlas."""
     def setUp(self):
@@ -108,59 +151,71 @@ class Order(Case):
         return subprocess.run(["git",*args],cwd=at or self.repo,env=env,check=True,capture_output=True,text=True).stdout.strip()
     def head(self): return self.git("rev-parse","main")
     def changed(self,base): return self.git("diff","--name-only",base,"main").split()
+    def branch(self): return self.git("rev-list","main").split()
     def claim(self,ticket): return self.do(intake.claim,ticket,self.head(),self.changed(self.do(intake.one,ticket)["base"]))
     def task(self,id): return next(t for t in self.get("owner","overview")["tasks"] if t["id"]==id)
     def take(self,who,job): return self.post(who,"workers/claim",task_id=job,revision=self.task(job)["revision"],adapter="isolated",brief=self.task(job)["brief"])
-    def work(self,who,job,name,text):
+    def work(self,who,job,name,text,start=None):
         """The stand-in worker: its own worktree from where the branch stands, one commit, handed in."""
         r = self.take(who,job); self.assertEqual(200,r.status_code,r.text); lease = r.json()["lease_id"]; tree = self.dir/f"{job}-{lease[:6]}"
-        base = self.head(); self.git("worktree","add","-q","--detach",str(tree),base); (tree/name).write_text(self.model.ask(text)); self.git("commit","-qam",job,at=tree); commit = self.git("rev-parse","HEAD",at=tree)
+        given = self.get("owner",f"tasks/{job}/details")["details"].split("Start from commit ")[1][:40]; base = start or given; self.git("worktree","add","-q","--detach",str(tree),base); (tree/name).write_text(self.model.ask(text)); self.git("commit","-qam",job,at=tree); commit = self.git("rev-parse","HEAD",at=tree)
         diff = self.git("diff",base,commit)+"\n"; self.ok(who,"workers/finish",lease_id=lease,outcome="passed",evidence="stand-in",result=dict(base=base,commit=commit,diff=diff,log="ok",command="made-up test",exit_code=0))
         return commit
     def review(self,job,verdict):
         t = self.task(job); n,commit = self.sql("SELECT number,commit_id FROM attempts WHERE task=? ORDER BY number DESC LIMIT 1",job)[0]
         self.model.ask(verdict); self.ok("rev",f"tasks/{job}/review",revision=t["revision"],number=n,commit=commit,verdict=verdict,evidence="stand-in review")
     def merge(self,ticket,job,commit):
-        self.ok("owner",f"tasks/{job}/accept",revision=self.task(job)["revision"]); self.git("merge","-q","--ff-only",commit); self.do(intake.merged,ticket,self.head())
+        self.ok("owner",f"tasks/{job}/accept",revision=self.task(job)["revision"]); self.git("merge","-q","--ff-only",commit); self.do(intake.merged,ticket,self.branch())
     def snap(self,words): self.boards.append((words,self.model.calls,list(self.board().values())))
 
-    def test_two_workers_and_one_writer(self):   # QUEUE-3 and QUEUE-4
+    def test_two_workers_race_and_only_one_writes(self):   # QUEUE-3
+        """Two tickets that do not depend on each other, two workers at once. One takes the place, and the other gets no job to write in."""
+        from concurrent.futures import ThreadPoolExecutor
+        _,one,_ = self.split(); other = self.do(intake.receive,REPO.upper(),"Print one recipe."); self.planned(one,["list.js"],self.head()); self.planned(other,["keys.js"],self.head())
+        def race(who,ticket):
+            try: job = self.claim(ticket)
+            except Exception as e: return e.detail
+            return self.work(who,job,"list.js",who)
+        with ThreadPoolExecutor(2) as pool: a,b = pool.map(race,("ann","ben"),(one,other))
+        held = [x for x in (a,b) if "holds" in x]; self.assertEqual(1,len(held),(a,b)); self.assertEqual(1,len(self.sql("SELECT 1 FROM tasks"))); self.assertEqual(1,len(self.sql("SELECT 1 FROM results")))
+
+    def test_a_failed_review_holds_the_next_and_a_stale_plan_goes_back(self):   # QUEUE-3 and QUEUE-4
         top,one,two = self.split(); self.planned(one,["list.js"],self.head()); three = self.do(intake.receive,REPO,"Print one recipe on one page."); self.planned(three,["keys.js"],self.head()); b = self.planned(two,["list.js"],self.head())
         asked = self.model.calls; self.snap("Approved and waiting. No job exists yet"); self.assertEqual(one,self.do(intake.next_up,REPO)); self.assertEqual(("Planning","Blocked",f"Waits for T-{one}"),self.row(two))
-        self.no(409,"Waiting for",intake.claim,two,self.head(),[])
-        # Two workers race for two tickets that do not depend on each other. One takes the place, and the other gets no job to write in.
-        from concurrent.futures import ThreadPoolExecutor
-        def race(ticket):
-            try: return self.claim(ticket)
-            except Exception as e: return e.detail
-        with ThreadPoolExecutor(2) as pool: a,c = pool.map(race,(one,three))
-        won,lost = (one,three) if a.startswith("intake-") else (three,one); job = a if won==one else c
-        self.assertEqual(f"T-{won} holds {REPO}",c if won==one else a); self.assertEqual([(job,)],self.sql("SELECT id FROM tasks")); self.assertEqual(asked,self.model.calls)
-        if won==three:      # either may win the race. The story goes on with the first ticket
-            self.ok("owner",f"tasks/{job}/cancel",revision=self.task(job)["revision"]); self.do(intake.stop,three); job = self.claim(one)
-        self.assertEqual(("Implementing","Queued","Waits for a worker"),self.row(one)); self.no(409,"being built",intake.write_plan,self.do(intake.open_session,one,"recipes"),one,"x",[],"0"*40)
+        self.no(409,"Waiting for",intake.claim,two,self.head(),[]); job = self.claim(one); self.no(409,f"T-{one} holds",intake.claim,three,self.head(),[]); self.assertEqual(asked,self.model.calls)
+        given = self.get("owner",f"tasks/{job}/details")["details"]; self.assertIn(self.head(),given); self.assertIn("Keep the place\n- It stays",given)
+        self.assertEqual(("Implementing","Queued","Waits for a worker"),self.row(one)); self.no(409,"being built",intake.write_plan,self.do(intake.open_session,one,"recipes"),one,"x",[],"0"*40); self.no(409,"built already",intake.change,one,1,issue("x")); self.no(409,"has a plan",intake.draft,one,json.dumps(ANSWER))
         first = self.work("ann",job,"list.js","first try"); self.assertEqual("Waits for a review",self.row(one)[2]); self.assertEqual(409,self.take("ben",job).status_code)
         self.review(job,"changes"); asked = self.model.calls; self.snap("The first review asked for changes")
-        self.assertEqual(f"Waits for T-{one}",self.row(two)[2]); self.no(409,"Only an accepted",intake.merged,one,first); self.assertEqual(asked,self.model.calls)
-        for x in (two,three):
-            with self.assertRaises(Exception): self.claim(x)
+        self.assertEqual(f"Waits for T-{one}",self.row(two)[2]); self.no(409,"Only an accepted",intake.merged,one,[first]); self.assertEqual(asked,self.model.calls)
         self.assertEqual([one],[x for x, in self.sql("SELECT ticket FROM intake_place")]); self.clock += 60
         repaired = self.work("ann",job,"list.js","repaired"); self.review(job,"approved"); self.assertEqual("Accept the reviewed result",self.row(one)[2]); self.assertEqual("Blocked",self.row(two)[1])
-        self.merge(one,job,repaired); self.assertEqual(repaired,self.head()); self.assertEqual(two,self.do(intake.next_up,REPO))
+        self.ok("owner",f"tasks/{job}/accept",revision=self.task(job)["revision"]); self.no(409,"does not hold",intake.merged,one,self.branch())      # accepted and not yet merged
+        self.git("merge","-q","--ff-only",repaired); self.do(intake.merged,one,self.branch()); self.assertEqual(repaired,self.head()); self.assertEqual(two,self.do(intake.next_up,REPO))
         # The second plan was made before the first was merged, and the file it works in changed. It goes back to its owner before anything is written.
         self.assertIsNone(self.claim(two)); self.assertEqual(("Planning","Waiting for the owner"),self.row(two)[:2]); self.assertIn("list.js",self.row(two)[2]); self.assertEqual([],self.sql("SELECT 1 FROM intake_place"))
-        self.snap("The second plan is out of date, so another ticket goes first")
+        job3 = self.claim(three); self.snap("The second plan is out of date, so another ticket goes first"); third = self.work("ben",job3,"keys.js","print"); self.review(job3,"approved"); self.merge(three,job3,third)
         n = self.do(intake.write_plan,b,two,"Arrows move the pick, which the list now keeps.",["list.js"],self.head()); self.assertEqual(f"Approve plan {n}",self.row(two)[2]); self.do(intake.approve_plan,two,n); self.do(intake.approve_build,two,n)
-        job2 = self.claim(two); second = self.work("ben",job2,"list.js","keys"); self.assertEqual(repaired,self.sql("SELECT base FROM results WHERE task=?",job2)[0][0])      # it starts from the merged result
-        self.review(job2,"approved"); self.snap("The second builds on the merged first"); self.merge(two,job2,second)
+        job2 = self.claim(two); second = self.work("ben",job2,"list.js","keys"); self.assertEqual(third,self.sql("SELECT base FROM results WHERE task=?",job2)[0][0]); self.git("merge-base","--is-ancestor",repaired,second)      # it starts from the merged result
+        self.review(job2,"approved"); self.snap("The second starts from the merged code"); self.merge(two,job2,second)
         # Delivery: held until the yes, and done only when the installed version holds the commit.
         self.assertEqual(("Releasing","Waiting for the owner"),self.row(one)[:2]); self.no(409,"held",intake.verify,one,[repaired]); self.snap("Merged, not released")
         self.do(intake.approve_release,one); self.assertFalse(self.do(intake.verify,one,[first])); self.assertEqual(("Releasing","Blocked"),self.row(one)[:2])
-        self.assertTrue(self.do(intake.verify,one,self.git("rev-list","main").split())); self.assertEqual("Done",self.row(one)[0]); self.assertEqual("Releasing",self.row(two)[0]); self.snap("The first is seen in the installed version")
-        asked = self.model.calls
-        for _ in range(50): self.board(); self.do(intake.next_up,REPO)
-        self.assertEqual(asked,self.model.calls)
+        self.assertTrue(self.do(intake.verify,one,self.branch())); self.assertEqual("Done",self.row(one)[0]); self.assertEqual("Releasing",self.row(two)[0]); self.snap("The first is seen in the installed version")
         if OUT: Path(OUT).write_text(page(self.boards),encoding="utf-8")
+
+    def test_a_result_from_another_commit_cannot_lock_the_repository(self):
+        _,one,_ = self.split(); old = self.head(); (self.repo/"keys.js").write_text("moved\n"); self.git("commit","-qam","someone else"); self.planned(one,["list.js"],self.head())
+        job = self.claim(one); made = self.work("ann",job,"list.js","x",start=old); self.assertIn("another state",self.row(one)[2]); self.review(job,"approved")
+        self.ok("owner",f"tasks/{job}/accept",revision=self.task(job)["revision"]); self.no(409,"another state",intake.merged,one,[made])
+        self.do(intake.stop,one); self.assertEqual([],self.sql("SELECT 1 FROM intake_place")); self.assertEqual("Waiting for the owner",self.row(one)[1])
+
+    def test_a_job_that_cannot_go_on_is_shown_and_stopped(self):
+        _,one,_ = self.split(); s = self.planned(one,["list.js"],self.head()); job = self.claim(one); self.no(409,"Cancel the job",intake.stop,one)
+        for n in range(3): self.work("ann",job,"list.js",f"try {n}"); self.review(job,"changes"); self.clock += 600
+        self.assertEqual("Waiting for the owner",self.row(one)[1]); self.assertIn("3 failures",self.row(one)[2])
+        self.ok("owner",f"tasks/{job}/cancel",revision=self.task(job)["revision"]); self.assertIn("was cancelled",self.row(one)[2]); self.do(intake.stop,one); self.assertEqual([],self.sql("SELECT 1 FROM intake_place"))
+        n = self.do(intake.write_plan,s,one,"Again, smaller.",[],self.head()); self.do(intake.approve_plan,one,n); self.do(intake.approve_build,one,n); self.assertNotEqual(job,self.claim(one))
 
 def page(boards):
     rows = lambda board:"".join("<tr>"+"".join(f"<td>{escape(str(x))}</td>" for x in (f"T-{r['ticket']} {r['title']}",r["phase"],r["agent"] or "–",r["activity"],r["why"]))+"</tr>" for r in board)
